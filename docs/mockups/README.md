@@ -18,6 +18,9 @@ trial.
 | [1-start.jpg](cookie-bough/1-start.jpg) | What the game opens with |
 | [2-town.jpg](cookie-bough/2-town.jpg) | Coming to the town in the trunk |
 | [3-stair.jpg](cookie-bough/3-stair.jpg) | On the biscuit stair |
+| [4-child.jpg](cookie-bough/4-child.jpg) | The gingerbread child asks for its buttons |
+| [5-lights.jpg](cookie-bough/5-lights.jpg) | The wish has come true: the oven burns and people come out |
+| [6-after.jpg](cookie-bough/6-after.jpg) | The same bough afterwards |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

@@ -4,8 +4,8 @@ A Christmas adventure for two people at one computer. The star has fallen off
 the tree. It climbs back up through the world inside it, helps who lives there
 and lights the tree again on the way.
 
-**Status:** being built. You can walk through the first neighbourhood, Cookie
-Bough, and its lights come on as you pass. Nobody lives there yet.
+**Status:** being built. In the first neighbourhood, Cookie Bough, a gingerbread
+child has lost its three buttons. Find them, give them back and see what happens.
 
 ## Try it
 - **The trial** that chose the world: open `spike/inside-tree/index.html` with a
@@ -23,7 +23,7 @@ Bough, and its lights come on as you pass. Nobody lives there yet.
   |---|---|
   | W A S D or the arrows | Walk. Holding only forward follows the way |
   | Space | Jump. Keep it held to float |
-  | E or Enter | Shine |
+  | E or Enter | Shine. Beside the child, with all three buttons: give them back |
   | Drag with the mouse | Look round |
 
 ## What is where
