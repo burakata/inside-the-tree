@@ -1,0 +1,172 @@
+---
+name: dev-loop
+description: The single entry point for any change to the app, its content, its seed data or its prompts. Runs understand, plan, implement, review, decide, fix, verify, report and learn. Use whenever Burak asks for a new screen, a feature, a fix or a content change.
+---
+
+# Dev loop
+
+Burak's way of working, written down once so he does not have to repeat it
+in every request. The lead (the main session) runs the loop. The lead does
+not write app code: the **implementer** subagent does. Rules live in
+CLAUDE.md and docs/design.md; principles in docs/engineering.md.
+
+## 1. Understand
+
+- Read CLAUDE.md, and the documents the request touches: the scope document
+  (`docs/prd.md`), docs/design.md, docs/decisions.md, `prompts/`.
+- Read them again even if you saw them in an earlier session. They change
+  between sessions.
+- Look at what already exists before thinking about what to add: components,
+  tokens, strings, data actions, endpoints. Use the Explore subagent for wide
+  searches.
+- If a requirement is unclear, ask Burak. Do not assume.
+
+## 2. Plan
+
+- Plan the smallest change that works, built on what exists.
+- The plan names:
+  - the files to change;
+  - what is reused, and what is new and why;
+  - what is out of scope;
+  - how we will know it is done.
+- For new UI, order the work: tokens and shared components first, then the
+  screens.
+- Run scope-guard on any plan that adds or changes behaviour. Fold its
+  verdicts into the plan.
+- Show Burak the plan and wait for approval. A plan may span several pull
+  requests: once he approves it, start each next one as soon as the previous
+  one merges, without asking again.
+  - Exception: when Burak names exactly what to fix from something he has
+    already seen ("fix everything"), his request is the approval. State the
+    plan in one line and go.
+- Record every decision the plan makes in docs/decisions.md, as Proposed.
+
+## 3. Implement
+
+Every task gets its own branch, cut from an up-to-date `main`:
+
+```
+git switch main
+git pull --ff-only
+git switch -c <type>/<short-name>
+```
+
+`<type>` is `feature`, `fix`, `content`, `docs`, `setup` or `ci`. Never
+commit to `main`.
+
+Brief the implementer. It starts with no context, so the brief must stand on
+its own:
+
+```
+Goal: <what and why, in two sentences>
+Files: <files to change>
+Reuse: <existing components, tokens, strings or actions to build on>
+Do not touch: <areas that are out of scope>
+High-risk areas involved: <from docs/engineering.md, "High-risk areas", or "none">
+Done when: <checks the implementer can run itself>
+```
+
+- One implementer at a time for a given set of files.
+- User-facing text: the implementer follows the ui-copy skill.
+- The implementer never commits. When it reports, the lead commits its change
+  to the task branch, with a message that says why.
+
+**Acceptance tests first.** When a pull request closes an acceptance-test
+issue:
+1. A separate implementer run writes the black-box tests first. Brief it
+   only with the test's wording from the scope document and the endpoints or
+   screens involved, never the planned code.
+2. The lead commits those tests on their own and confirms they fail.
+3. The implementer run that writes the code is told not to edit those test
+   files.
+4. code-reviewer checks they are untouched, or that any change is justified.
+
+## 4. Review
+
+Run in parallel only the reviewers the change needs. Skip a reviewer whose
+area the change does not touch:
+
+| Reviewer | When |
+|---|---|
+| code-reviewer subagent | Every change. Give it the brief and the range `main...HEAD` |
+| security-reviewer subagent | Changes to the server, sign-in, roles, AI calls, configuration or secrets. Give it the brief and the range `main...HEAD` |
+| user-tester subagent | Changes to `prompts/`, user-facing text, seeded content or a main flow |
+| design-review skill | Changes to layout or styling: 390px and 1280px, with screenshots |
+| scope-guard subagent | Again, if the change grew beyond the approved plan |
+
+Sort the findings:
+- **must-fix:** breaks a core rule, the brief or the plan;
+- **worth considering;**
+- **noise:** drop it.
+
+## 5. Decide without waiting
+
+Waiting on Burak after every review round slows everything, and he usually
+answers "fix all". So:
+- **Fix without asking.** The lead fixes the must-fix and the worth-considering
+  findings it agrees with, without stopping for Burak. It lists what it fixed
+  and what it dropped, with a reason, in the pull request description.
+- **Ask only real product or scope decisions.** What users see, a new rule, a
+  change to the scope document. Ask one at a time, with a recommendation.
+
+## 6. Fix
+
+- Send the fixes to the implementer, and commit them as a new commit on the
+  task branch.
+- **One confirmation pass, then stop.** Run again only the reviewers whose area
+  the fixes touched, and ask them to check the fixes, not to re-review the
+  whole change. After that pass only must-fix findings block the pull
+  request. Any new polish goes into a "Follow-ups" list in the pull request
+  description, for a later change. Never start a third round for wording.
+
+## 7. Verify
+
+The lead checks the result itself:
+- The checks for what changed pass locally (CLAUDE.md, "Commands"), including
+  `powershell -File tools/check-doc-links.ps1` for docs.
+- The app does what the plan's "done when" says. Check it in the browser,
+  signed in as each role the change involves, and as someone who must be
+  refused.
+- Look at every screenshot before using it. Do not trust exit codes.
+- After the pull request is open (step 8), its required CI checks must be
+  green before you tell Burak the task is done. If one fails, fix it in a
+  new commit on the branch.
+
+## 8. Report
+
+Push the task branch and open a pull request into `main`. Committing to the
+task branch, pushing it and opening the pull request are part of every task.
+Merging into `main` is always Burak's.
+
+The pull request description, and the message to Burak, say:
+- what changed;
+- what was verified, and what was not;
+- which decisions were recorded;
+- what is left.
+
+Keep `README.md` up to date. When a change alters what it says (the status,
+what works, how to run it, what is where), update it in the same pull
+request.
+
+Rules:
+- Never push to `main` directly. Never force-push.
+- `main` only accepts a pull request whose required CI checks pass. When a
+  change adds a CI job, the same pull request asks Burak to add it to the
+  required checks.
+- Without the GitHub command-line tool (`gh`), push the branch and give
+  Burak the link to open the pull request:
+  `https://github.com/<owner>/<repo>/compare/main...<branch>?expand=1`
+- The next task starts from `main` again, after Burak has merged. Remove the
+  merged local branch with `git fetch --prune` and `git branch -d <branch>`.
+
+## 9. Learn
+
+- If Burak corrected anything during the loop, write the principle, its what
+  and its why, into docs/engineering.md, or into the agent file it concerns.
+- Every few changes, trim steering that no longer earns its place.
+
+## Not in the loop yet
+
+- **Deployment:** Burak deploys himself; the loop ends at the merged pull
+  request.
+- **Feature flags and monitoring.**

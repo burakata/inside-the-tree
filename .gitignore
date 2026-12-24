@@ -1,0 +1,8 @@
+node_modules/
+dist/
+tmp/
+.superpowers/
+.claude/settings.local.json
+.env*
+# 14 MB, stays on this computer
+spike/inside-tree/clip.mp4

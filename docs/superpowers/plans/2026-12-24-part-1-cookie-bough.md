@@ -1,0 +1,501 @@
+# Part 1, Cookie Bough: implementation plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use
+> superpowers:subagent-driven-development to implement this plan task by task,
+> within `.claude/skills/dev-loop`, which says who writes what. Steps use
+> checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** A whole small Christmas game: the star falls, helps Cookie Bough,
+rises to the top and lights the tree, for one or two players.
+
+**Architecture:** The rules of the game are plain TypeScript that knows nothing
+of the picture (`src/rules/`). A place is data (`src/places/`). Drawing, sound
+and screens read the state and never decide anything. Everything is built into
+one `index.html`.
+
+**Tech stack:** TypeScript, Three.js, esbuild, Node's own test runner,
+playwright-core driving the Chrome that is already installed.
+
+**Spec:** [the scope](../../prd.md) and [the look](../../design.md)
+
+Status: **approved** by Burak on 24 December 2026.
+
+## Global constraints
+- The core rules in CLAUDE.md and the principles in docs/engineering.md.
+- At least 45 frames a second at 1920x1080 on Burak's computer. The picture
+  is ready in under 10 seconds.
+- `dist/index.html` works with a double click and makes no request.
+- Packages, exact versions, from the npm registry: `three` 0.188.0,
+  `@types/three` 0.188.0, `typescript` 7.1.2, `esbuild` 0.28.2,
+  `playwright-core` 1.66.1, and `@fontsource/playpen-sans` 5.3.1 in step 6.
+  Nothing else without asking Burak. Installed with `npm ci --ignore-scripts`.
+- Nothing is imported from `spike/`. Its solutions may be written again.
+- Text in both languages in the same change. British spelling. No emoji.
+
+## Review focus
+What the scope does not say but a player will meet. Each has its test below.
+1. A key is still held when the window loses focus: the star stops. (1.2)
+2. The computer sleeps or the tab is hidden for minutes: the game goes on where
+   it was and nothing jumps. (1.2)
+3. Saved progress is damaged, or the browser does not allow saving: the game
+   starts afresh and can still be played. (6.1)
+4. A Turkish Q or F keyboard: the keys are found by where they are, not by the
+   letter on them. (1.2)
+5. The browser cannot draw 3D: a sentence says so instead of a dark screen.
+   (0.2)
+
+## What goes where
+
+| Path | One job |
+|---|---|
+| `src/main.ts` | The loop: keys, rules, drawing, sound |
+| `src/rules/ground.ts` | Where the star may stand |
+| `src/rules/star.ts` | How it moves |
+| `src/rules/lights.ts` | Which bulbs are on |
+| `src/rules/wishes.ts` | Things, wishes, what has been done |
+| `src/rules/robin.ts` | The second player and the hints |
+| `src/rules/ride.ts` | Garland and bauble |
+| `src/rules/story.ts` | Fall, play, rise, ending |
+| `src/rules/save.ts` | The only door to the browser's storage |
+| `src/places/cookie-bough.ts` | This neighbourhood as data |
+| `src/draw/`, `src/sound/`, `src/screens/` | Picture, sound, the few screens |
+| `tests/rules/`, `tests/acceptance/`, `tests/play/` | Rules, points A1 to A9, real keys in a real browser |
+| `tools/` | Build, play through, measure the speed |
+
+Where each point of the scope is settled:
+
+| Step | Points |
+|---|---|
+| 0 | R5, A8 |
+| 1 | R1, R2, R3, R7, R9, R10, R11, A2 |
+| 2 | R4, R8, R12, R13, R17, R19, R26, R27, A3 |
+| 3 | R15, R16, A5 |
+| 4 | R6, R18, R28, R29, R30 |
+| 5 | R25, R31, R32, R33 |
+| 6 | R14, R20, R21, R22, R23, R24, A4, A6 |
+| 7 | A1, A9 |
+| 1, 2, 4, 5 | A7, the speed, wherever something new is drawn |
+
+The numbers below follow the steps in the scope document. Each step is one
+branch and one pull request. **Lead** writes drawing and sound, **implementer**
+writes rules and tools.
+
+---
+
+## Step 0: the project (`setup/project`)
+
+### Task 0.1: repository
+**Files:** create `.gitignore`, `.gitattributes`, `README.md`,
+`.claude/settings.json`
+
+- [ ] `git init -b main`. Ignore `node_modules/`, `dist/`, `tmp/` and
+      `spike/inside-tree/clip.mp4` (14 MB, stays on this computer).
+- [ ] First commit on `main`: what is in the folder now.
+- [ ] Create the **private** GitHub repository `burakata/inside-the-tree` and
+      push `main`. Everything after this goes through pull requests.
+- [ ] `.claude/settings.json` refuses what cannot be undone or is Burak's to
+      do, for both the Bash and the PowerShell tool: `gh pr merge`,
+      `git push --force`, `git push -f`, `git push origin main`,
+      `git reset --hard`, `git clean`. GitHub protects `main` of a private
+      repository only on a paid plan, so this takes its place.
+- [ ] README: what the game is, how to open it, how to build it.
+
+### Task 0.2: build and checks (implementer)
+**Files:** create `package.json`, `tsconfig.json`, `tools/build.mjs`,
+`src/page.html`, `src/main.ts`, `tests/boundaries.test.ts`,
+`tests/play/opens.test.mjs`, `tests/play/browser.mjs`,
+`.github/workflows/checks.yml`; modify `CLAUDE.md` (Commands)
+
+**Produces**
+- `npm run build` writes `dist/index.html`, one file. `npm run check` runs the
+  type check. `npm test` runs `tests/**/*.test.ts` with `node --test`.
+  `npm run test:play` runs `tests/play/`.
+- `openGame(options?: { address?: string; width?: number; height?: number })`
+  in `browser.mjs` returns `{ page, errors, requests, close }`.
+- The built page offers `window.GAME` for the tests, only with `?test` in the
+  address.
+
+- [ ] Write `boundaries.test.ts`: no file in `src/rules/` or `src/places/`
+      imports `three`, `src/draw`, `src/sound` or `src/screens`; no file in
+      `src/` imports `spike`; the word `localStorage` is only in
+      `src/rules/save.ts` and `src/main.ts`, which hands it over.
+- [ ] Write `opens.test.mjs`, which also settles **A8**:
+
+```js
+test('opens from the file and asks nothing of the internet', async () => {
+  const g = await openGame();
+  await g.page.waitForSelector('body[data-ready]');
+  assert.deepEqual(g.errors, []);
+  assert.equal(g.requests.length, 1); // the file itself
+});
+test('says so when 3D is not available', async () => {
+  const g = await openGame({ address: '?no3d' });
+  assert.match(await g.page.innerText('body'), /could not open|açılamadı/);
+});
+```
+
+- [ ] See both fail, then write the build and a page with one lit star.
+- [ ] `checks.yml`: one job, `checks`, on every pull request and on `main`: type
+      check, tests, build, play tests, document links. Actions pinned to a
+      commit, as in Number Line.
+- [ ] All commands pass here and on GitHub. Put them in CLAUDE.md.
+
+**Done when** a double click on `dist/index.html` shows a star, and the check on
+the pull request is green.
+
+---
+
+## Step 1: Cookie Bough to walk in (`feature/cookie-bough`)
+The riskiest step: is the larger place still beautiful at full speed?
+
+### Task 1.1: where the star may stand (implementer)
+**Files:** create `src/rules/ground.ts`, `tests/rules/ground.test.ts`
+
+**Produces**
+```ts
+export type Vec = { x: number; y: number; z: number };
+export type Way = { id: string; kind: 'bough' | 'stair' | 'ledge'; points: Vec[]; half: number[]; main?: number };
+export type Pad = { id: string; at: Vec; r: number; main?: number; bounce?: number };
+export type Ground = { ways: Way[]; pads: Pad[] };
+export type Spot = { id: string; s: number; d: number; y: number; along: { x: number; z: number } };
+export const STEP_UP = 0.6, DROP = 12;
+export function spotAt(g: Ground, p: Vec): Spot | null;
+export function hold(g: Ground, from: Vec, to: Vec): Vec;
+export function trace(points: Vec[], step?: number): Vec[]; // a smooth line through a few points
+```
+The star moves freely; the ground is the union of ribbons and round pads, so
+forks need no special case. `half` is half the width at each point. `main` is
+how far along the main way a piece begins; side ways have none. `spotAt` gives
+the highest surface between `p.y - DROP` and `p.y + STEP_UP`. `hold` gives `to`
+if there is ground under it, otherwise the nearest place to `to` that has, so
+the star slides along an edge instead of stopping.
+
+- [ ] Tests, each seen to fail first:
+
+```ts
+test('an edge holds and slides', () => {
+  const p = hold(straight, { x: 0, y: 0, z: 5 }, { x: 9, y: 0, z: 6 }); // half width 2
+  assert.ok(Math.abs(p.x - 2) < 0.01 && Math.abs(p.z - 6) < 0.01);
+});
+test('a fork can be walked through without a gap', () => { /* 40 steps from one way to the other, spotAt never null */ });
+test('a way far above is not stepped onto', () => assert.equal(spotAt(bridge, { x: 0, y: 0, z: 0 })?.id, 'below'));
+test('a drop onto a way underneath is allowed', () => assert.equal(spotAt(bridge, { x: 0, y: 9, z: 0 })?.id, 'above'));
+```
+
+### Task 1.2: how it moves (implementer)
+**Files:** create `src/rules/star.ts`, `src/keys.ts`,
+`tests/rules/star.test.ts`, `tests/play/keys.test.mjs`
+
+**Produces**
+```ts
+export type Input = { x: number; z: number; jump: boolean };     // direction in the world, length at most 1
+export type Star = { p: Vec; v: Vec; air: boolean; face: number; shine: number };
+export type StarEvent = 'step' | 'jump' | 'land' | 'bounce';
+export const WALK = 6.4, JUMP = 8.6, GRAVITY = 21, FLOAT = 2.3;  // liked in the trial
+export function newStar(p: Vec): Star;
+export function stepStar(star: Star, input: Input, g: Ground, dt: number): StarEvent[];
+export function shine(star: Star): void;                          // brighter for 3 seconds
+// src/keys.ts
+export function listen(target: Window): { held: Set<string>; pressed: (code: string) => boolean };
+```
+- [ ] Rule tests: walks 6.4 in one second; a jump rises between 1.6 and 1.9;
+      holding jump never falls faster than 2.3; a pad with `bounce` throws the
+      star up; `dt` of 60 seconds moves it no further than `dt` of 0.05.
+- [ ] Play tests: `KeyW` walks on every keyboard layout, because only
+      `event.code` is read; the star stops when the window loses focus while
+      `KeyW` is held.
+
+### Task 1.3: the place as data, and A2 (implementer)
+**Files:** create `tests/acceptance/a2-wander.test.ts` first, then
+`src/places/cookie-bough.ts`, `src/places/place.ts`
+
+**Produces** `type Place = { id: string; ground: Ground; start: Vec; mainLength: number; bulbs: number[] }`
+and `cookieBough: Place`. Later steps add fields when they need them.
+
+| Piece | Kind | Length or radius | From, to |
+|---|---|---|---|
+| `landing` | pad | r 5 | where the star lands |
+| `main-bough` | bough, main | 130 | landing, ledge |
+| `ledge` | ledge, main | 60 | round the trunk, past the bakery |
+| `bakery` | pad | r 6 | halfway along the ledge |
+| `stair` | stair, main | 45 | ledge, upper bough, 14 higher |
+| `upper-bough` | bough, main | 120 | stair, clearing |
+| `clearing` | pad, main | r 8 | garland starts here |
+| `snow-twig` | bough | 35 | side of the main bough |
+| `roof-twig` | bough | 30 | from the stair, to the roofs |
+| `quiet-twig` | bough | 40 | side of the upper bough |
+| `hollow` | bough | 70 | leaves the main bough, runs under it, comes up at the ledge |
+
+The main way is about 355 long, 55 seconds at walking speed.
+
+- [ ] A2, written from its wording and committed before the place exists:
+
+```ts
+for (const seed of [1, 2, 3, 4, 5, 6, 7, 8])
+  test(`two minutes of random keys, ${seed}`, () => {
+    const visited = wander(cookieBough, seed, 120); // checks spotAt() is never null, at every step
+    assert.ok(visited.size >= 3);
+  });
+test('from every piece the start can be reached again', () => { /* walk the joins from each piece */ });
+```
+
+### Task 1.4: the picture (lead)
+**Files:** create `src/draw/` (`shade.ts`, `post.ts`, `needles.ts`, `tree.ts`,
+`town.ts`, `room.ts`, `star.ts`, `quality.ts`), `src/rules/lights.ts`,
+`tests/rules/lights.test.ts`, `src/sound/notes.ts`
+
+**Produces** `passBulbs(front: number, at: number, bulbs: number[]): { front: number; lit: number[] }`,
+where a bulb comes on 4.5 ahead of the star and `lit` is what came on just now.
+
+- [ ] Test `passBulbs`: walking back never turns a bulb off; no bulb is given
+      twice; each one plays the next note.
+- [ ] Draw in this order, looking after each: boughs and snow, needles, trunk
+      with ledge and stair, houses and bakery, bulbs, room outside, star.
+- [ ] The first three points of "Better than the trial" in docs/design.md:
+      finer needles near the star, footprints, soft shadows from the star's
+      light, and a smooth fade of whatever stands in front of it.
+- [ ] Only what is near is drawn in full. Far boughs and the four neighbourhoods
+      above are painted once.
+
+### Task 1.5: the view (lead)
+**Files:** create `src/draw/view.ts`
+
+**Produces** `follow(view: View, star: Star, spot: Spot, look: { x: number; y: number }, dt: number): void`
+and `view.yaw`, which `main.ts` uses to turn keys into a direction.
+
+- [ ] It turns with the way the star is walking along. At a fork it stays with
+      the way the star is on until it is clearly on another.
+- [ ] Play test: holding only `KeyW` from the landing reaches the clearing.
+
+### Task 1.6: check by playing (lead)
+**Files:** create `tools/play.mjs`, `tools/speed.mjs`,
+`.claude/skills/verify/SKILL.md`; modify `CLAUDE.md`
+
+**Produces**
+- `npm run play` plays the way through with real keys, saves pictures to `tmp/`
+  and fails on any error.
+- `npm run speed` walks the main way at 1920x1080 and prints frames a second for
+  every part. It fails if any whole second is under 45, or loading takes over 10
+  seconds.
+- The verify skill, in a dozen lines: build, play the change with real keys, try
+  to break it (opposite keys, leaving halfway, the same thing twice, the window
+  resized, a hidden tab), measure the speed if anything drawn has changed, look
+  at the pictures, say what was run and what was not.
+
+- [ ] Both tools pass on Burak's computer.
+- [ ] Three new pictures beside the approved ones, for Burak.
+
+**If the speed is not reached,** in this order: fewer layers of needles far
+away, more painted into the background, lower detail at the edges of the view.
+If it is still not reached, stop and show Burak two pictures with their speeds.
+How much beauty to give up is his decision.
+
+**Done when** the way feels good to walk and both tools pass. **Burak tries
+it.**
+
+---
+
+## Step 2: the gingerbread child (`feature/buttons`)
+
+### Task 2.1: wishes (implementer)
+**Files:** create `tests/acceptance/a3-any-order.test.ts` first, then
+`src/rules/wishes.ts`, `tests/rules/wishes.test.ts`; modify
+`src/places/place.ts`, `src/places/cookie-bough.ts`
+
+**Produces**
+```ts
+export type Thing = { id: string; at: Vec; cover?: 'snow' | 'dark' };
+export type Wish = { id: string; needs: string[]; giveTo?: string; big?: boolean };
+export type Progress = { front: number; found: string[]; granted: string[]; doors: number[]; ended: boolean };
+export function fresh(): Progress;
+export function uncover(t: Thing, by: 'jump' | 'robin' | 'shine'): boolean; // snow: jump or robin, dark: shine
+export function take(p: Progress, t: Thing, open: boolean): boolean;
+export function settle(p: Progress, wishes: Wish[], near?: string): Wish | null; // the wish that has just come true
+export type Deed = { does: 'give' | 'open' | 'board' | 'shine'; id?: string };
+export function deedAt(p: Progress, place: Place, at: Vec): Deed;                 // what E does here (R8)
+```
+What lies open is picked up by touching it. `deedAt` looks 2.5 around the star
+and gives `shine` where there is nothing to do.
+`Place` gains `things: Thing[]`, `wishes: Wish[]` and
+`residents: { id: string; at: Vec }[]`.
+
+- [ ] A3: all six orders of the three buttons, with and without the robin, end
+      with `settle(p, wishes, 'ginger')?.id === 'buttons'`. After every single
+      action, each button is either found or stands on ground that can be
+      reached.
+- [ ] Rule tests: nothing is granted with two buttons; a wish comes true once;
+      `deedAt` gives `give` beside the child with three buttons, `shine` on an
+      empty bough.
+- [ ] Buttons: `button-plain` on the upper bough, `button-snow` at the end of
+      `snow-twig`, `button-dark` in a pine cone in the `hollow`.
+
+### Task 2.2: the child, the bakery, the light (lead)
+**Files:** create `src/draw/ginger.ts`, `src/draw/bubble.ts`,
+`src/draw/things.ts`, `src/sound/music.ts`; modify `src/draw/town.ts`,
+`src/draw/star.ts`
+
+- [ ] The child waits near the trunk. Its bubble shows three empty circles that
+      fill in.
+- [ ] R27: it runs to the bakery, the oven lights, the light sweeps through Cookie
+      Bough from there (R12), the view turns to show it, people come out.
+- [ ] R13: one point of the star glows and its light reaches further.
+- [ ] Biscuit that looks baked, icing that shines, steam from the bakery.
+- [ ] R17 and R19: residents sweep, bake and wave; the wish adds its instruments
+      to the music.
+- [ ] `npm run play` finds the buttons and gives them back; the speed also holds
+      while the light sweeps.
+
+---
+
+## Step 3: two players (`feature/robin`)
+
+### Task 3.1: the robin and the hints (implementer)
+**Files:** create `tests/acceptance/a5-in-view.test.ts` first, then
+`src/rules/robin.ts`, `tests/rules/robin.test.ts`
+
+**Produces**
+```ts
+export type Robin = { x: number; y: number; carries: string | null }; // place on the screen, -1 to 1
+export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number): void;
+export function reach(r: Robin, seen: { id: string; x: number; y: number; far: number }[]): string | null;
+export function stepHint(h: { quiet: number }, progressed: boolean, dt: number): boolean;
+```
+The robin lives on the picture, not in the world: up is up. It is held between
+-0.85 and 0.85 across and -0.6 and 0.8 up. Enter sends it to the nearest thing
+within 0.25 of it on the picture and 16 of the star. It does what there is to do
+and comes back. What it carries counts as found when it is back beside the star,
+and is never dropped.
+
+- [ ] A5: ten minutes of random keys never take it out of those limits.
+- [ ] Hints: nothing for 19.9 seconds, one at 20, then quiet again for 20.
+
+### Task 3.2: the bird (lead)
+**Files:** create `src/draw/robin.ts`; modify `src/main.ts`, `src/keys.ts`
+
+- [ ] Two players: W A S D, Space and E for the star; arrows and Enter for the
+      robin. Chirping makes something useful nearby twinkle. One player: the
+      robin follows and gives the hint. Until step 6, `?players=2` chooses.
+- [ ] `npm run play` finishes the wish with both sets of keys held at once.
+
+**Done when** it works at one keyboard. **Burak and the person he plays with try
+it.**
+
+---
+
+## Step 4: off the main way (`feature/side-ways`)
+
+### Task 4.1: rides, chimneys, doors (implementer)
+**Files:** create `src/rules/ride.ts`, `tests/rules/ride.test.ts`; modify
+`src/rules/wishes.ts`, `src/places/cookie-bough.ts`
+
+**Produces**
+```ts
+export type Ride = { id: string; points: Vec[]; seconds: number; to: Vec; bulbs: { t: number; side: -1 | 1 }[] };
+export type Riding = { id: string; t: number; lean: number; lit: number[] };
+export function stepRide(r: Riding, ride: Ride, x: number, dt: number, robin?: boolean): boolean; // true at the end
+export function openDoor(p: Progress, n: number): boolean; // true the first time
+```
+- [ ] The garland takes 30 seconds, ends at the landing, and cannot fail with any
+      keys. Leaning left lights the left bulbs. With the robin both sides light. It
+      starts only when the player steps in, and can be ridden again (R6).
+- [ ] Wishes `mouse` (first ride) and `chimneys` (three pads with `bounce` on the
+      roofs, reached from `roof-twig`) come true without going back to anyone.
+- [ ] Doors 3 and 8 beside the main way, 12 on `quiet-twig`, 17 in the `hollow`,
+      21 above the roofs, for a bounce or the robin.
+
+### Task 4.2: the picture (lead)
+**Files:** create `src/draw/garland.ts`, `src/draw/mouse.ts`,
+`src/draw/doors.ts`, `src/draw/touch.ts`
+
+- [ ] The walnut shell ride as in the trial, with the mouse, and faster turns.
+- [ ] Smoke, a lit window and someone waving for each chimney.
+- [ ] Five tiny scenes: beetles at cards, a snail wrapping a present, a ladybird
+      knitting, ants singing carols, a caterpillar asleep in a matchbox.
+- [ ] R18: baubles bounce and ring, boughs drop their snow, needles brush aside.
+- [ ] The speed holds on the ride.
+
+---
+
+## Step 5: beginning and end (`feature/story`)
+
+### Task 5.1: the order of things (implementer)
+**Files:** create `src/rules/story.ts`, `tests/rules/story.test.ts`
+
+**Produces**
+```ts
+export type Scene = 'title' | 'fall' | 'play' | 'ride' | 'rise' | 'top' | 'ending' | 'after';
+export type StoryEvent = 'start' | 'landed' | 'board' | 'arrived' | 'bauble' | 'place' | 'done' | 'inside' | 'again';
+export function next(scene: Scene, event: StoryEvent, p: Progress): Scene; // unknown events change nothing
+```
+- [ ] The bauble comes only once the big wish has come true. `inside` leads from
+      `after` to `play` with the tree lit. `again` gives fresh progress.
+
+### Task 5.2: fall, rise, ending (lead)
+**Files:** create `src/draw/cat.ts`, `src/draw/fall.ts`, `src/draw/rise.ts`,
+`src/draw/ending.ts`
+
+- [ ] R25: paw, fall past the sleeping neighbourhoods, soft landing. A key skips
+      it from the second time on.
+- [ ] R31: 40 seconds up in the bauble, the other four points glowing one by one.
+- [ ] R32: one press, light down the whole tree, the view goes out through the
+      boughs, morning, the cat opens one eye. Door 24: everyone who was helped,
+      round a tiny tree of their own.
+- [ ] The room comes alive: a fire that flickers, snow past the window, the cat
+      breathing.
+- [ ] The speed holds in the ending. This is where the trial fell to 35.
+
+**Done when** the game can be played from beginning to end.
+
+---
+
+## Step 6: around the game (`feature/screens`)
+
+### Task 6.1: saving and words (implementer)
+**Files:** create `tests/acceptance/a4-carry-on.test.ts` first, then
+`src/rules/save.ts`, `src/screens/strings/en.ts`, `src/screens/strings/tr.ts`,
+`src/screens/language.ts`, `tests/rules/save.test.ts`,
+`tests/rules/strings.test.ts`
+
+**Produces**
+```ts
+export type Language = 'en' | 'tr';
+export type Settings = { language: Language; sound: boolean; music: boolean; players: 1 | 2 };
+export type Saved = { version: 1; progress: Progress; settings: Settings };
+export function load(store: Pick<Storage, 'getItem'>, browser: string): Saved;
+export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; // false if not allowed
+```
+- [ ] A4: after each wish and door, `load` gives back exactly what `keep` was
+      given.
+- [ ] Broken text, another version, a missing field and a store that throws all
+      give fresh progress, and the game goes on.
+- [ ] `tr-TR` gives Turkish, `en-GB` and `de` give English. Both languages have
+      the same keys and none is empty.
+
+### Task 6.2: the screens (lead)
+**Files:** create `src/screens/` (`title.ts`, `pause.ts`, `ending.ts`,
+`tag.ts`, `style.css`)
+
+- [ ] Title, pause and ending as in docs/design.md, with the tag button, the font
+      inside the file, one or two players, sound, music and the language switch.
+- [ ] Starting again asks first. Escape pauses. Leaving the window pauses.
+- [ ] R24: with reduced motion no blur, no shaking, no leaning view.
+- [ ] Every button can be used with the keyboard alone.
+- [ ] The design-review skill, in both languages at 390px and 1280px (**A6**).
+
+---
+
+## Step 7: phone and finish (`feature/phone`)
+
+### Task 7.1: touch (lead)
+**Files:** create `src/touch.ts`, `tests/play/touch.test.mjs`; modify
+`src/draw/quality.ts`
+
+- [ ] Drag on the left walks, drag on the right looks, two round buttons.
+- [ ] `npm run phone` shows the game to a phone on the same home network. **Burak
+      tries it on his phone.** Below 30 frames a second after lowering the
+      detail, he decides whether the phone moves to the future register.
+
+### Task 7.2: is Part 1 done?
+- [ ] A1 to A9 one by one, each with what was seen. A1 needs someone who has not
+      seen the game, and A9 needs Burak.
+- [ ] README says how to play. `spike/` is removed if Burak agrees.
