@@ -123,6 +123,11 @@ export function lookAround(view: View, x: number, y: number): void {
   view.look.y = clamp(view.look.y + y * 0.004, -0.24, 0.95); // any lower and the eye would be under the snow
 }
 
+// Back behind the star at once, after the view has been somewhere else.
+export function rejoin(view: View, star: Star): void {
+  place(view, star, 1);
+}
+
 // Puts the view where it belongs at once, as at the start.
 export function settle(view: View, g: Ground, star: Star): void {
   view.on = null;

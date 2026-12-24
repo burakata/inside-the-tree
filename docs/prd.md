@@ -140,6 +140,9 @@ Burak approves it.
 - **R10 Ways fork.** Boughs, stairs and clearings join into a small network
   with side ways, loops and short cuts. The main way of a neighbourhood takes
   about a minute from end to end.
+- **R35 A map for whoever wants to look.** A small button in the corner, or the
+  M key, opens it large. The same again closes it. It has no words: a small star
+  shows where you are and the place to go to glows. The game waits meanwhile.
 
 ### Light
 - **R11** Bulbs on the main way come on as the star passes, each with the next
@@ -148,7 +151,8 @@ Burak approves it.
   neighbourhood and the view turns to show it. The whole tree lights only once,
   in the ending.
 - **R13** One of the star's five points then glows, and its light reaches
-  further. This is the only sign of progress. There is no other counter.
+  further. This is the only sign of progress. There is no other counter, and the
+  map (R35) counts nothing either.
 
 ### The robin, for the second player
 - **R14** The title screen offers one player or two. The choice can be changed
@@ -238,8 +242,8 @@ Not needed to finish.
 
 | | Star | Robin (two players) |
 |---|---|---|
-| Keyboard, one player | Arrow keys or W A S D, Space to jump, E or Enter for the rest, mouse to look | |
-| Keyboard, two players | W A S D, Space, E | Arrow keys, Enter |
+| Keyboard, one player | Arrow keys or W A S D, Space to jump, E or Enter for the rest, M for the map, mouse to look | |
+| Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter |
 | Phone, one player | Drag on the left to walk, drag on the right to look, two round buttons | |
 
 ## Ways to build the world
@@ -272,6 +276,7 @@ Each step is one pull request and can be tried when it is done.
 | 0 | The repository, the project rules in CLAUDE.md, the build and the checks | |
 | 1 | Cookie Bough to walk in, the view, the lights that come on, the speed | Does the larger place stay beautiful at 45 frames a second? The riskiest part, so first |
 | 2 | The gingerbread child, the buttons, the neighbourhood lighting up | Is helping someone as good as walking? |
+| 2b | The map | Does it help to find the way without making the world smaller? |
 | 3 | The robin and two players | Is it fun together? |
 | 4 | The garland and the mouse, the chimneys, the doors, things to touch | Is there enough to do off the main way? |
 | 5 | The fall, the bauble, the ending seen from outside | |

@@ -1,0 +1,46 @@
+// What residents wish for, the small things that are found for them, and what has happened so far.
+import type { Place } from '../places/place.ts';
+import type { Vec } from './ground.ts';
+
+export type Thing = { id: string; at: Vec; cover?: 'snow' | 'dark' }; // something small to be found
+export type Wish = { id: string; from: string; needs: string[] }; // from: id of the resident, needs: ids of things
+export type Resident = { id: string; at: Vec };
+export type Progress = { front: number; open: string[]; found: string[]; granted: string[] };
+
+export const NEAR = 3.2, TOUCH = 1.4, GLOW = 5; // distances from the star's feet
+export const HAND = 5.5; // from how far it gives: from anywhere on the way beside a resident
+
+export function fresh(): Progress {
+  return { front: 0, open: [], found: [], granted: [] };
+}
+
+const within = (a: Vec, b: Vec, far: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= far;
+
+/** Takes the cover off what is near: snow by a jump that lands within NEAR of it or by the robin, dark by a star that shines within GLOW. Gives the ids that came open just now. */
+export function uncover(p: Progress, things: Thing[], at: Vec, by: 'jump' | 'robin' | 'shine'): string[] {
+  const cover = by === 'shine' ? 'dark' : 'snow', far = by === 'shine' ? GLOW : NEAR;
+  const came = things.filter((t) => t.cover === cover && !p.open.includes(t.id) && !p.found.includes(t.id) && within(at, t.at, far))
+    .map((t) => t.id);
+  p.open.push(...came);
+  return came;
+}
+
+/** Picks up whatever lies open within TOUCH. Gives the ids found just now. */
+export function take(p: Progress, things: Thing[], at: Vec): string[] {
+  const got = things.filter((t) => (!t.cover || p.open.includes(t.id)) && !p.found.includes(t.id) && within(at, t.at, TOUCH))
+    .map((t) => t.id);
+  p.found.push(...got);
+  return got;
+}
+
+/** The wish that could come true here and now: its resident is within HAND and all it needs has been found. */
+export function canGive(p: Progress, place: Pick<Place, 'wishes' | 'residents'>, at: Vec): Wish | null {
+  return place.wishes.find((wish) => !p.granted.includes(wish.id)
+    && wish.needs.every((id) => p.found.includes(id))
+    && place.residents.some((r) => r.id === wish.from && within(at, r.at, HAND))) ?? null;
+}
+
+/** Makes it come true, once. */
+export function grant(p: Progress, wish: Wish): void {
+  if (!p.granted.includes(wish.id)) p.granted.push(wish.id);
+}

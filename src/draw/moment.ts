@@ -1,0 +1,38 @@
+// The view while the big wish comes true: it runs with the child to the bakery, then goes back and up to show the lights.
+import * as THREE from 'three';
+import { smoothstep, vec } from './shapes.ts';
+
+export type Moment = {
+  lasts: number; // seconds from the wish until the view is back with the star
+  /** Moves the camera on from where it was. Gives how far it has left the star, from 0 to 1. */
+  show(camera: THREE.PerspectiveCamera, child: THREE.Vector3, since: number): number;
+};
+export const BLINK = 0.4; // seconds in which the picture gets dark before it is somewhere else, and light again after
+
+const LEAVES = 1.5, SHOWS = 6;
+
+/** `starts`: when the child begins to run. `arrives`: when it is at the bakery. */
+export function createMoment(starts: number, arrives: number): Moment {
+  const from = vec(), before = new THREE.Quaternion(), eye = vec(), aim = vec(), lasts = arrives + SHOWS;
+  let begun = -1;
+  return {
+    lasts,
+    show(camera, child, since) {
+      if (since < begun || begun < 0) {
+        from.copy(camera.position);
+        before.copy(camera.quaternion);
+      }
+      begun = since;
+      const part = smoothstep(since, starts, starts + LEAVES);
+      // Outside the ledge, level with the child. Then away from the trunk and up, but below the boughs over the square.
+      const back = smoothstep(since, arrives + 0.7, lasts), up = 1 - (1 - back) ** 2, turn = Math.atan2(child.z, child.x) + 0.12 - 0.16 * back;
+      const far = 20 + 5.5 * back;
+      eye.set(Math.cos(turn) * far, child.y + 3.2 + 2.6 * up, Math.sin(turn) * far);
+      aim.copy(child).add(vec(0, 1 + 2.5 * back, 0));
+      camera.position.lerpVectors(from, eye, part);
+      camera.lookAt(aim);
+      camera.quaternion.slerpQuaternions(before, camera.quaternion.clone(), part);
+      return part;
+    },
+  };
+}

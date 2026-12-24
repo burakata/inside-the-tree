@@ -2,25 +2,29 @@
 import * as THREE from 'three';
 import { WALK, type Star, type StarEvent } from '../rules/star.ts';
 import { AIR, air } from './shade.ts';
+import { haze } from './spark.ts';
 
-export type StarFigure = { root: THREE.Group; show(star: Star, events: StarEvent[], dt: number): void };
+export type StarFigure = { root: THREE.Group; show(star: Star, events: StarEvent[], points: number, dt: number): void }; // points: how many of its points glow
 
 const POINTS = 5, AROUND = 120, RINGS = 16, WAIST = 0.56, THICK = 0.4;
+const TIP = Math.PI / 2 - (Math.PI * 2) / POINTS; // where the first point to glow is: the one on the right, seen from the front
 
 export function createStar(): StarFigure {
-  const root = new THREE.Group(), body = new THREE.Group();
+  const root = new THREE.Group(), body = new THREE.Group(), tip = haze('#ffd27a');
   const glow = glowing();
   const star = new THREE.Mesh(starShape(), glow);
   star.scale.setScalar(0.66);
   star.position.y = 0.94;
   const face = createFace(), legs = createLegs();
-  star.add(face.root, createHat());
+  tip.mesh.position.set(Math.cos(TIP) * 0.86, Math.sin(TIP) * 0.86, 0);
+  tip.mesh.scale.setScalar(1.7);
+  star.add(face.root, createHat(), tip.mesh);
   body.add(star, ...legs);
   root.add(body);
-  let squash = 0, still = 0;
+  let squash = 0, still = 0, lit = 0;
   return {
     root,
-    show({ p, v, air: flying, face: turn, stride, shine }, events, dt) {
+    show({ p, v, air: flying, face: turn, stride, shine }, events, points, dt) {
       const time = air.uTime.value, speed = Math.hypot(v.x, v.z), move = Math.min(speed / WALK, 1), swing = Math.sin(stride);
       if (events.includes('jump') || events.includes('bounce')) squash = -0.2;
       if (events.includes('land')) squash = 0.3;
@@ -37,6 +41,9 @@ export function createStar(): StarFigure {
       });
       face.blink(time % 3.7 < 0.12);
       glow.uniforms.uHot!.value = Math.min(shine, 1);
+      lit += (points - lit) * (1 - Math.exp(-1.5 * dt));
+      glow.uniforms.uPoints!.value = lit;
+      tip.power.value = Math.min(lit, 1) * (1.1 + 0.15 * Math.sin(time * 2.6));
     },
   };
 }
@@ -103,11 +110,12 @@ const VERTEX = /* glsl */ `
 // Lit from within: deep orange in the middle, a bright rim, one soft highlight.
 function glowing(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, uHot: { value: 0 } },
-    vertexShader: VERTEX,
+    uniforms: { ...air, uHot: { value: 0 }, uPoints: { value: 0 } },
+    vertexShader: VERTEX.replace('void main() {', 'varying vec2 vHere;\n  void main() {\n    vHere = position.xy;'),
     fragmentShader: /* glsl */ `
-      uniform float uTime, uHot;
+      uniform float uTime, uHot, uPoints;
       varying vec3 vNormal, vWorld;
+      varying vec2 vHere;
       void main() {
         vec3 n = normalize(vNormal), v = normalize(cameraPosition - vWorld);
         float facing = max(dot(n, v), 0.0);
@@ -115,6 +123,11 @@ function glowing(): THREE.ShaderMaterial {
         c += vec3(1.0, 0.55, 0.16) * pow(1.0 - facing, 2.6) * 0.55;
         float shine = max(dot(reflect(-v, n), normalize(vec3(-0.35, 0.85, 0.35))), 0.0);
         c += vec3(1.0, 0.94, 0.8) * pow(shine, 26.0) * 0.35;
+        // Which point this is, counted from the top to the left. They come on in turn, and the one under the hat is the last.
+        float point = floor(mod((atan(vHere.y, vHere.x) - 1.5708 + 0.6283) / 1.2566, 5.0));
+        float turn = point < 0.5 ? 4.0 : point < 1.5 ? 1.0 : point < 2.5 ? 2.0 : point < 3.5 ? 3.0 : 0.0;
+        float on = clamp(uPoints - turn, 0.0, 1.0) * smoothstep(0.38, 0.8, length(vHere));
+        c = mix(c, vec3(4.2, 3.5, 2.3) * (1.0 + 0.12 * sin(uTime * 2.6)), on);
         c *= 0.95 + 0.05 * sin(uTime * 3.0) + uHot * 0.9;
         gl_FragColor = vec4(c, 1.0);
       }`,

@@ -1,5 +1,6 @@
 // A small music box, made with the browser's own oscillators. Each bulb that lights plays the next note.
 import type { StarEvent } from '../rules/star.ts';
+import { playOn } from './band.ts';
 
 // "Deck the Halls" (traditional), as steps of the major scale. 4s is a half tone above 4.
 const LINE = '5 4 3 2 1 2 3 1 2 3 4 2 3 2 1 0 1';
@@ -7,7 +8,18 @@ const CAROL = [LINE, LINE, '2 3 4 2 3 4 5 2 3 4s 5 6 7 8 7 6 5', '5 4 3 2 1 2 3 
   .map((step) => [-1, 0, 2, 4, 5, 7, 9, 11, 12][Number(step[0])]! + (step.endsWith('s') ? 1 : 0));
 const F4 = 349.23, LOUD = 0.55;
 
-export type Sound = { wake(): void; hush(quiet: boolean): void; note(bulb: number, after: number): void; shine(): void; moves(events: StarEvent[]): void };
+export type Sound = {
+  wake(): void;
+  hush(quiet: boolean): void;
+  note(bulb: number, after: number): void;
+  shine(): void;
+  moves(events: StarEvent[]): void;
+  opens(cover: 'snow' | 'dark'): void; // snow slides off, or a cone lights up
+  found(count: number): void; // the first, second or third thing for a wish
+  joy(): void; // a wish has come true
+  sweep(): void; // the lights run through the whole neighbourhood
+  band(): void; // from now on there is music
+};
 
 export function createSound(): Sound {
   // Built while the game loads, because building it takes a quarter of a second or more.
@@ -32,6 +44,19 @@ export function createSound(): Sound {
       if (bulb % 4 === 0) box?.ping(step - 12, 0.07, after, 2.2);
     },
     shine: () => [19, 24].forEach((step, i) => box?.ping(step, 0.11, i * 0.07)),
+    opens(cover) {
+      if (cover === 'snow') box?.crunch(3, 0.35);
+      else [7, 12, 16].forEach((step, i) => box?.ping(step, 0.07, i * 0.09, 2));
+    },
+    found: (count) => [0, 4, 7, 12].slice(0, count + 1).forEach((step, i) => box?.ping(step + 12, 0.15, i * 0.1, 2)),
+    joy: () => [12, 16, 19, 24, 19, 24, 28].forEach((step, i) => box?.ping(step, 0.15, i * 0.11, 2)),
+    sweep() {
+      for (let i = 0; i < 16; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09, i * 0.16, 2.4);
+      box?.ping(-24, 0.3, 0, 4);
+    },
+    band() {
+      if (box) playOn(CAROL, box.voice);
+    },
     moves(events) {
       for (const event of events) {
         if (event === 'step') box?.crunch(1);
@@ -87,33 +112,48 @@ function openBox() {
     });
   }
 
+  function grains(long: number, pitch: number, loud: number, at = 0) {
+    const source = context.createBufferSource(), band = context.createBiquadFilter(), volume = context.createGain();
+    source.buffer = noise(long, 1, 2);
+    band.type = 'bandpass';
+    band.frequency.value = pitch;
+    volume.gain.value = loud;
+    source.connect(band).connect(volume).connect(out);
+    source.start(at);
+  }
+
+  function strike(step: number, loud: number, start: number, long: number, tones: [number, number][], type: OscillatorType) {
+    for (const [times, part] of tones) {
+      const tone = context.createOscillator(), volume = context.createGain();
+      tone.type = type;
+      tone.frequency.value = F4 * 2 ** (step / 12) * times;
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(loud * part, start + 0.004);
+      volume.gain.exponentialRampToValueAtTime(0.0002, start + long / Math.sqrt(times));
+      tone.connect(volume);
+      volume.connect(out);
+      volume.connect(echo);
+      tone.start(start);
+      tone.stop(start + long);
+    }
+  }
+
   return {
     context,
     // One struck metal tongue: the note and three quieter ones above it.
     ping(step: number, loud: number, after = 0, long = 1.5) {
-      const start = context.currentTime + after;
-      for (const [times, part] of [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]] as const) {
-        const tone = context.createOscillator(), volume = context.createGain();
-        tone.frequency.value = F4 * 2 ** (step / 12) * times;
-        volume.gain.setValueAtTime(0, start);
-        volume.gain.linearRampToValueAtTime(loud * part, start + 0.004);
-        volume.gain.exponentialRampToValueAtTime(0.0002, start + long / Math.sqrt(times));
-        tone.connect(volume);
-        volume.connect(out);
-        volume.connect(echo);
-        tone.start(start);
-        tone.stop(start + long);
-      }
+      strike(step, loud, context.currentTime + after, long, [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]], 'sine');
     },
-    // A foot in the snow.
-    crunch(loud: number) {
-      const source = context.createBufferSource(), band = context.createBiquadFilter(), volume = context.createGain();
-      source.buffer = noise(0.07, 1, 2);
-      band.type = 'bandpass';
-      band.frequency.value = 1500 + Math.random() * 900;
-      volume.gain.value = 0.11 * loud;
-      source.connect(band).connect(volume).connect(out);
-      source.start();
+    voice: {
+      now: () => context.currentTime,
+      // A wooden bar: short and round.
+      wood: (step: number, loud: number, at: number) => strike(step, loud, at, 0.42, [[1, 1], [4, 0.16]], 'sine'),
+      pluck: (step: number, loud: number, at: number) => strike(step, loud, at, 0.7, [[1, 1], [2, 0.25]], 'triangle'),
+      shake: (loud: number, at: number) => grains(0.05, 5200, loud, at),
+    },
+    // A foot in the snow, or a lot of snow at once.
+    crunch(loud: number, long = 0.07) {
+      grains(long, 1500 + Math.random() * 900, 0.11 * loud);
     },
   };
 }

@@ -81,7 +81,8 @@ Check every screen at 390px and 1280px.
 |---|---|---|
 | Title | The star's bough fills the height, name at the top, buttons below | The same view, wider. Name and buttons on the left, the trunk town on the right |
 | Play | Star in the lower middle, more height above it. Round buttons at the lower right | Star in the lower middle |
-| While playing | Nothing on screen but the pause button at the top right. The star's own points show how far you are | The same |
+| While playing | Nothing on screen but the pause button at the top right and the map button beside it. The star's own points show how far you are | The same |
+| Map | Full screen, the way from bottom to top | A large card in the middle, the game dimmed behind |
 | Pause | Full screen | A card in the middle, the game dimmed behind |
 | Ending | The whole tree in the room, buttons below | The whole tree in the room, buttons at the side |
 
@@ -90,8 +91,8 @@ ending screens. It is not shown during play, because play has no words. Check
 buttons and cards in both languages at both sizes.
 
 ## Components to build once and reuse
-Tag button (main, second, quiet), round touch button, picture bubble, pause
-card.
+Tag button (main, second, quiet), round touch button, picture bubble, card
+(pause, map).
 
 ## Approved pictures
 From the trial, 23 December 2026, liked by Burak. New work is held beside

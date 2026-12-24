@@ -2,18 +2,23 @@
 import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
 import type { Spot } from '../rules/ground.ts';
+import type { Errand } from '../rules/errand.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
+import type { Progress } from '../rules/wishes.ts';
 import { createBaubles } from './baubles.ts';
 import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
 import { createCookies } from './cookies.ts';
 import { createLamps } from './lamps.ts';
+import { createLife } from './life.ts';
 import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
 import { createRoom } from './room.ts';
 import { air } from './shade.ts';
-import { vec } from './shapes.ts';
+import { clamp, lerp, vec } from './shapes.ts';
+import { steam } from './spark.ts';
 import { createStar } from './star.ts';
+import { createThings } from './things.ts';
 import { createTown } from './town.ts';
 import { createTracks } from './tracks.ts';
 import { COLOURS, createTree } from './tree.ts';
@@ -21,26 +26,32 @@ import { createWays } from './ways.ts';
 
 export type World = {
   resize(wide: number, high: number): void;
-  show(star: Star, spot: Spot | null, front: number, events: StarEvent[], dt: number): void;
+  // `since`: seconds since the big wish came true. `away`: how far the view has left the star for the child, from 0 to 1.
+  show(star: Star, spot: Spot | null, progress: Progress, since: number, away: number, events: StarEvent[], dt: number): void;
+  child: THREE.Vector3; // where the child is that the view may follow
   draw(camera: THREE.PerspectiveCamera): void;
   share(): number; // how much of the needles is drawn just now
 };
 
-const LATER = 400; // the other boughs light up after everything on the way
+const LATER = 1000; // the rest of the tree lights up long after the neighbourhood
+const HERE = 24; // a bough this near to a way belongs to the neighbourhood. No less than a lamp reaches
 
-export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World {
+export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: Errand): World {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.ts does the colour
   const scene = new THREE.Scene(), lamps = createLamps(), centre = place.ground.pads.at(-1)!.at;
 
   // First every light is put in its place, then the shapes are made and lit by them.
   const garland = createGarland(place, COLOURS);
-  const tree = createTree(place.ground, (p) => LATER + p.distanceTo(vec(centre.x, centre.y, centre.z)));
+  // When the wish comes true the light runs outwards from the oven, over all boughs of the neighbourhood.
+  const oven = vec(place.oven.at.x, place.oven.at.y, place.oven.at.z);
+  const tree = createTree(place.ground, (p, near) => near < HERE ? Math.min(place.oven.from + p.distanceTo(oven), place.oven.to) : LATER + p.distanceTo(vec(centre.x, centre.y, centre.z)));
   const town = createTown(place, lamps), cookies = createCookies(place, lamps);
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const needles = createNeedles(lamps), ways = createWays(place.ground, town.mounds), star = createStar(), tracks = createTracks(), baubles = createBaubles(place.ground, tree);
-  scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), cookies.build(), baubles.build(lamps), star.root);
+  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), ways = createWays(place.ground, [...town.mounds, ...life.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place.ground, tree);
+  const things = createThings(place, lamps), smoke = steam(town.chimney);
+  scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), cookies.build(), baubles.build(lamps), star.root, things.root, life.root, smoke.points);
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
     if (group) scene.add(group);
@@ -52,7 +63,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
     ...cookies.halos,
   ]));
   scene.updateMatrixWorld();
-  scene.traverse((thing) => { thing.matrixAutoUpdate = thing === star.root || isInside(thing, star.root); });
+  scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root].some((root) => isInside(thing, root)); });
 
   const post = createPost(renderer);
   let wide = 1, high = 1;
@@ -69,18 +80,24 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
   return {
     resize,
     share: () => detail.share,
-    show(who, spot, front, events, dt) {
+    child: life.child,
+    show(who, spot, progress, since, away, events, dt) {
+      const { front, granted } = progress;
       quality.watch(dt);
       air.uTime.value += dt;
       air.uFront.value = front;
-      air.uStar.value.set(who.p.x, who.p.y + 0.95, who.p.z);
-      air.uPower.value = 1 + Math.min(who.shine, 1) * 2.4 + Math.sin(air.uTime.value * 3) * 0.03;
-      air.uGround.value = spot?.y ?? who.p.y;
+      life.show(progress, since, who, air.uEye.value, dt);
+      things.show(progress, who, life.child, since, dt);
+      smoke.power.value = clamp(front - place.oven.from, 0, 1);
+      // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.
+      air.uStar.value.set(who.p.x, who.p.y + 0.95, who.p.z).lerp(life.child, away);
+      air.uPower.value = lerp(1 + granted.length * 0.35 + Math.min(who.shine, 1) * 2.4, 0.45, away) + Math.sin(air.uTime.value * 3) * 0.03;
+      air.uGround.value = lerp(spot?.y ?? who.p.y, life.child.y - 0.7, away);
       const near = [...garland.posts].sort((a, b) => a.distanceToSquared(air.uStar.value) - b.distanceToSquared(air.uStar.value));
       air.uPosts.value.forEach((post1, i) => post1.copy(near[i]!));
       if (events.includes('step')) tracks.step(who);
       if (events.includes('land')) tracks.land(who);
-      star.show(who, events, dt);
+      star.show(who, events, granted.length, dt);
     },
     draw(camera) {
       air.uEye.value.copy(camera.position);
