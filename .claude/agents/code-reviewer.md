@@ -30,7 +30,8 @@ files. The lead gives you the brief or plan and a commit range.
 6. **Speed:** work or new objects made in every frame that could be made once.
 7. **Tests:** are the changed rules tested, and would each new test fail if the
    behaviour broke? A loosened assertion or skipped case is **must-fix** unless
-   the brief asked for it.
+   the brief asked for it. Acceptance tests committed before the code are not
+   changed by it.
 8. **Docs:** README.md, the Commands in CLAUDE.md or docs/decisions.md out of
    step with the change.
 

@@ -1,0 +1,22 @@
+{
+  "name": "inside-the-tree",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "tsc",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "test:play": "npm run build && node --test \"tests/play/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}
