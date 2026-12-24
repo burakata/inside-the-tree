@@ -13,7 +13,10 @@ export function listen(target: Window): {
     fresh.clear();
   };
   target.addEventListener('keydown', (event) => {
-    if (event.target instanceof HTMLButtonElement && (event.code === 'Enter' || event.code === 'Space')) return; // they press the button
+    if (event.target instanceof HTMLButtonElement && (event.code === 'Enter' || event.code === 'Space')) {
+      if (event.repeat) event.preventDefault(); // they press the button, but only once while they are held
+      return;
+    }
     if (NO_SCROLLING.has(event.code)) event.preventDefault();
     held.add(event.code);
     if (!event.repeat) fresh.add(event.code);

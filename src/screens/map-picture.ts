@@ -83,7 +83,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
 
   // Snow and biscuit never have a quite straight edge. The same place always has the same one.
   function wobble(x: number, z: number): number {
-    return ((noise3(x * 0.55, 3, z * 0.55) - 0.5) * 8 + (noise3(x * 1.7, 9, z * 1.7) - 0.5) * 1.8) * u;
+    return ((noise3(x * 0.55, 3, z * 0.55) - 0.5) * 1.3 + (noise3(x * 1.7, 9, z * 1.7) - 0.5) * 0.3) * scale;
   }
 
   // What lies along a piece of a way, `part` as wide as the way and with round ends.
@@ -129,7 +129,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
   function clearing({ at: p, r, main }: Pad): string {
     const square = main === undefined, { under, dark, light } = GROUND[square ? 'biscuit' : 'snow'], [edge, inside] = front >= (main ?? oven.from) ? light : dark, c = on(p);
     const oval = (part: number, colour: string, down = 0) => filled(Array.from({ length: 60 }, (_, i) => {
-      const turned = (i / 60) * Math.PI * 2, x = Math.cos(turned), y = Math.sin(turned), far = r * scale * part + wobble(x * r, y * r);
+      const turned = (i / 60) * Math.PI * 2, x = Math.cos(turned), y = Math.sin(turned), far = r * scale * part + wobble(x * r * 0.6, y * r * 0.6);
       return { x: c.x + x * far, y: c.y + down + y * far * look.deep };
     }), colour);
     return oval(1, under, 0.9 * look.high * scale) + oval(1, edge!) + oval(0.76, inside!);

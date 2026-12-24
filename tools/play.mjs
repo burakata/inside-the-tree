@@ -82,9 +82,10 @@ async function playTheWish() {
     await keyboard.press('KeyM');
     await page.waitForTimeout(500);
     await picture(`map-${name}`);
+    const opened = await page.locator('.card').isVisible();
     await keyboard.press('KeyM');
     await page.waitForTimeout(200);
-    say(`the map opens and closes, ${name}`, await page.locator('.card').isHidden());
+    say(`the map opens and closes, ${name}`, opened && await page.locator('.card').isHidden());
   };
   const held = new Set();
   const hold = async (keys) => {
@@ -141,6 +142,7 @@ async function playTheWish() {
     await hold([]);
     await picture('give');
     await keyboard.press('KeyE');
+    await page.waitForTimeout(200); // the game hears it with its next picture
     say('the child gets its buttons', (await now()).granted.join() === 'buttons');
     for (const second of [3, 5, 7, 9, 11]) {
       await page.waitForTimeout(2000);

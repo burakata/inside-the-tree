@@ -76,6 +76,41 @@ for (const key of ['Enter', 'Space']) {
   });
 }
 
+test('a key that is held down presses the button only once', async () => {
+  await page.keyboard.press('Tab');
+  await page.keyboard.down('Enter');
+  await opens();
+  await page.keyboard.down('Enter'); // the second one is sent as a repeat
+  await frames(3);
+  assert.equal(await open(), true, 'Enter closed it again');
+  await page.keyboard.up('Enter');
+  await page.keyboard.press('Escape');
+  await closes();
+
+  await page.keyboard.down('Space'); // held to float, while the other hand clicks
+  await page.getByRole('button', { name: 'Map' }).click();
+  await opens();
+  await page.keyboard.down('Space');
+  await page.keyboard.up('Space');
+  await frames(3);
+  assert.equal(await open(), true, 'letting go of Space closed it again');
+});
+
+test('the picture follows the size of the window while the map is open', async () => {
+  await page.keyboard.press('KeyM');
+  await opens();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.waitForFunction(() => document.querySelector('.picture svg').getBoundingClientRect().width === window.innerWidth && Math.abs(window.GAME.view.camera.aspect - 390 / 700) < 0.01, null, { timeout: 30_000 });
+  const drawn = await page.evaluate(() => { // one pixel of the game behind it, read in the same turn as it is drawn
+    window.dispatchEvent(new Event('resize'));
+    const copy = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    copy.drawImage(document.querySelector('body > canvas'), 0, 0);
+    return copy.getImageData(100, 100, 1, 1).data[3];
+  });
+  await page.setViewportSize({ width: 640, height: 360 });
+  assert.equal(drawn, 255, 'nothing behind the card');
+});
+
 test('keys held or pressed while the map is open do nothing afterwards', async () => {
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => Math.hypot(window.GAME.star.v.x, window.GAME.star.v.z) > 3, null, { timeout: 30_000 });
