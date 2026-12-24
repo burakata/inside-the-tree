@@ -59,6 +59,9 @@ Read before planning: `docs/prd.md` (the single source of scope) and
 - Record every product or technical decision in docs/decisions.md.
 
 ## Commands
-They arrive with the first pull request. Until then only this one works, and
-only once the folder is a git repository:
+- Install: `npm ci --ignore-scripts`
+- Build into `dist/index.html`: `npm run build`
+- Type-check: `npm run check`
+- Tests: `npm test`
+- Play tests in Chrome (builds first): `npm run test:play`
 - Check links in the docs: `powershell -File tools/check-doc-links.ps1`

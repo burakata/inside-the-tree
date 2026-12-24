@@ -4,7 +4,8 @@ A Christmas adventure for two people at one computer. The star has fallen off
 the tree. It climbs back up through the world inside it, helps who lives there
 and lights the tree again on the way.
 
-**Status:** being built. There is nothing to play yet except the trial below.
+**Status:** being built. The game itself only shows the star so far. There is a
+trial you can play.
 
 ## Try it
 - **The trial** that chose the world: open `spike/inside-tree/index.html` with a

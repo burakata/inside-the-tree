@@ -16,6 +16,7 @@ export async function openGame({ address = '', width = 640, height = 360, no3d =
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('request', (r) => requests.push(r.url()));
   if (no3d) await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await page.goto(GAME + address);
+  // Without this a missing build would leave the browser open and the tests would hang.
+  try { await page.goto(GAME + address); } catch (e) { await browser.close(); throw e; }
   return { page, errors, requests, close: () => browser.close() };
 }

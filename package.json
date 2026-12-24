@@ -6,6 +6,12 @@
   "engines": {
     "node": ">=24"
   },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "tsc",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "test:play": "npm run build && node --test \"tests/play/**/*.test.mjs\""
+  },
   "devDependencies": {
     "@types/three": "0.188.0",
     "esbuild": "0.28.2",
