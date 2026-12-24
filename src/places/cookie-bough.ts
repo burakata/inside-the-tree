@@ -1,6 +1,7 @@
 // Cookie Bough: from the bough where the star lands, round the trunk past the bakery, up to the clearing.
 // The trunk stands at 0, 0. Lengths are in metres of the small world: the star is about 1.8 tall.
-import { beside, lengthOf, trace, type Ground, type Solid, type Vec, type Way } from '../rules/ground.ts';
+import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
+import type { Thing } from '../rules/wishes.ts';
 import type { Place } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -66,11 +67,27 @@ const land: Ground = {
   ],
 };
 
-// Iced cookies on the side without lights. Not at the trunk, and not over or beside a side way, where the star would walk into their feet.
+// The gingerbread child stands off the rim, on the cookies' side, far enough out that nobody walks into it.
+const ginger = beside(land, 121, -3.2).p;
+
+// Its three sugar buttons, each lying on the snow.
+const lying = (p: Vec): Vec => ({ ...p, y: spotAt(land, p)!.y });
+const twig = land.ways.find((way) => way.id === 'snow-twig')!;
+const things: Thing[] = [
+  { id: 'button-plain', at: lying(beside(land, 288, 0).p) },
+  { id: 'button-snow', at: lying(ahead(land, { id: twig.id, s: lengthOf(twig) - 1.2 } as Spot, 0)), cover: 'snow' },
+  // In a pine cone at the bottom of the hollow, to one side, so that there is room to walk past.
+  { id: 'button-dark', at: lying(at(43.25, -6.2, 6.92)), cover: 'dark' },
+];
+
+// The oven at the bakery. The main way is all lit before its light starts on the rest, further along than any of it.
+const oven = { at: lying(round(145, 10.9, 3.6)), from: mainLength + 14, to: mainLength + 14 + 105 };
+
+// Iced cookies on the side without lights. Not at the gingerbread child, not at the trunk, and not over or beside a side way, where the star would walk into their feet.
 const bySideWay = (p: Vec) => land.ways.some(({ main: on, points, half }) => on === undefined
   && points.some((q, i) => Math.abs(q.y - p.y) < 3 && Math.hypot(q.x - p.x, q.z - p.z) < half[i]! + 1.2));
 const cookies = Array.from({ length: Math.floor((mainLength - GATE.main) / 14.8) }, (_, i) => beside(land, GATE.main + (i + 1) * 14.8, -2.75).p)
-  .filter((p) => Math.hypot(p.x, p.z) > 14 && !bySideWay(p));
+  .filter((p) => Math.hypot(p.x, p.z) > 14 && Math.hypot(p.x - ginger.x, p.z - ginger.z) >= 4 && !bySideWay(p));
 
 // Three houses round the square, with their doors at its edge.
 const square = land.pads.find((pad) => pad.id === 'bakery')!;
@@ -86,6 +103,7 @@ const solids = [
   ...cookies.map((p) => upright(p, 0.6, 2.2)),
   ...[-1, 1].map((m) => upright(beside(land, GATE.main, m * GATE.tower).p, 0.6, 4)),
   ...houses.map((house) => upright(house.at, 1.45 * house.size, 4)),
+  upright(things.find((thing) => thing.id === 'button-dark')!.at, 0.45, 2), // the pine cone
   { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
 ];
 
@@ -101,4 +119,8 @@ export const cookieBough: Place = {
   bulbs: posts.slice(1).flatMap((_, i) =>
     Array.from({ length: EACH }, (_, k) => FIRST_POST + (i + (k + 0.5) / EACH) * BETWEEN)),
   ground: { ...land, solids },
+  things,
+  oven,
+  residents: [{ id: 'ginger', at: ginger }],
+  wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }],
 };

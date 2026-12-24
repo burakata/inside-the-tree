@@ -5,7 +5,7 @@ import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { BODY, spotAt } from '../../src/rules/ground.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
 
-const { ground, houses, cookies, gate } = cookieBough, solids = ground.solids!;
+const { ground, houses, cookies, gate, things, residents, oven, bulbs } = cookieBough, solids = ground.solids!;
 
 test('whoever walks at a thing from any side never ends up inside it', () => {
   for (const { x, z, r, y } of solids.slice(0, -1)) {
@@ -23,4 +23,29 @@ test('whoever walks at a thing from any side never ends up inside it', () => {
 
 test('the gate, the cookies and the houses are there', () => {
   assert.ok(gate.main < 15 && cookies.length > 10 && houses.length === 3, `${gate.main} ${cookies.length} ${houses.length}`);
+});
+
+test('nobody can walk into the gingerbread child, and no cookie crowds it', () => {
+  const { at } = residents[0]!;
+  for (let turn = 0; turn < 6.2; turn += 0.1) {
+    assert.equal(spotAt(ground, { x: at.x + Math.sin(turn) * 0.6, y: at.y, z: at.z + Math.cos(turn) * 0.6 }), null);
+  }
+  assert.ok(cookies.every((p) => Math.hypot(p.x - at.x, p.z - at.z) >= 4));
+});
+
+test('the buttons lie on the ground, and there is room past the pine cone', () => {
+  for (const { id, at } of things) assert.ok(Math.abs(spotAt(ground, at)!.y - at.y) < 0.01, `${id} floats or is buried`);
+  const snowy = things.find((t) => t.cover === 'snow')!.at, end = ground.ways.find((w) => w.id === 'snow-twig')!.points.at(-1)!;
+  assert.ok(Math.abs(Math.hypot(snowy.x - end.x, snowy.z - end.z) - 1.2) < 0.05, 'not 1.2 m before the end of the twig');
+  const dark = things.find((t) => t.cover === 'dark')!.at, cone = solids.find((s) => s.x === dark.x && s.z === dark.z)!;
+  const spot = spotAt(ground, dark)!, off = Math.abs(spot.d);
+  assert.ok(Math.abs(off - 1.1) < 0.05, `${off} from the middle line`);
+  assert.ok(spot.half + off - cone.r - BODY > 1, 'too narrow on the other side');
+});
+
+test('the oven can be stood at, and its light starts beyond the last bulb', () => {
+  const { at, from, to } = oven;
+  assert.ok(Math.abs(spotAt(ground, at)!.y - at.y) < 0.01);
+  for (const { x, z, r } of solids) assert.ok(Math.hypot(at.x - x, at.z - z) - r >= 0.5, `too close to the thing at ${x}, ${z}`);
+  assert.ok(from > Math.max(...bulbs) && to > from);
 });

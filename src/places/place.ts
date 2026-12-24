@@ -1,5 +1,6 @@
 // What a neighbourhood is made of. A new one is a new file with one of these in it.
 import type { Ground, Vec } from '../rules/ground.ts';
+import type { Resident, Thing, Wish } from '../rules/wishes.ts';
 
 export type Place = {
   id: string;
@@ -12,4 +13,10 @@ export type Place = {
   sights: Vec[]; // what the view turns towards while the star passes
   posts: number[]; // where the string of bulbs is held up, measured along the main way
   bulbs: number[]; // where a bulb hangs, measured the same way
+  things: Thing[];
+  wishes: Wish[];
+  residents: Resident[];
+  // Where the child runs when it has its buttons back, and between which points the light then runs on from
+  // there through the rest of the neighbourhood.
+  oven: { at: Vec; from: number; to: number };
 };
