@@ -34,16 +34,17 @@ export function standing(parts: Parts, at: Vec, r: number, lamps: Lamps): Free {
 }
 
 const GHOST = 0.4; // how much is left of what hides the star
+const SPECK = 110; // so many times further away than it is wide, a thing is only a few dots and is not drawn
 
-/** Fades what is between the eye and the star to a ghost, and leaves it out when it is so close that it would fill the picture. */
+/** Leaves out what is too far to be made out. Fades what is between the eye and the star to a ghost, and leaves it out when it is so close that it would fill the picture. */
 export function stepAside(free: Free[], eye: Vec, star: Vec): void {
   // The last part of the line to the star, a little more than r, does not count: the star may stand at the door.
   const x = star.x - eye.x, z = star.z - eye.z, long = x * x + z * z + 0.01, far = Math.sqrt(long);
   for (const { group, at, r, shown } of free) {
     const t = Math.min(Math.max(((at.x - eye.x) * x + (at.z - eye.z) * z) / long, 0), 1 - (1.2 * r) / far), clear = (off: number) => smoothstep(off, r, r * 1.75);
-    const least = GHOST * smoothstep(Math.hypot(eye.x - at.x, eye.z - at.z), r * 1.75, r * 3);
+    const away = Math.hypot(eye.x - at.x, eye.z - at.z), least = GHOST * smoothstep(away, r * 1.75, r * 3);
     shown.value = Math.abs(eye.y - at.y) > 9 ? 1 : least + (1 - least) * clear(Math.hypot(eye.x + x * t - at.x, eye.z + z * t - at.z));
-    group.visible = shown.value > 0.01;
+    group.visible = shown.value > 0.01 && away < r * SPECK;
   }
 }
 
