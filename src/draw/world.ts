@@ -83,7 +83,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
     draw(camera) {
       air.uEye.value.copy(camera.position);
       town.hide(camera.position);
-      baubles.reflect(renderer, scene, star.root);
+      baubles.reflect(renderer, scene, camera, star.root);
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
       post.finish(camera);

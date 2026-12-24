@@ -8,7 +8,7 @@ import { dice, join, paint, vec } from './shapes.ts';
 import { trunkRadius, type Tree } from './tree.ts';
 
 type Bauble = { p: THREE.Vector3; r: number; colour: string; cord: number };
-export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, star: THREE.Object3D): void };
+export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, star: THREE.Object3D): void };
 
 const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff', '#ff6a1c'];
 // The large ones beside the main way: how far along it, how far to the right, how high, how big.
@@ -16,7 +16,7 @@ const LARGE: [number, number, number, number, string][] = [
   [9, 8, 1.7, 2.1, '#ff1c22'], [27, -8, 2.2, 1.5, '#19b88a'], [82, 6.6, 1.9, 1.9, '#ffb02e'], [112, 6.2, 2.4, 1.6, '#ff5a8a'],
   [252, 6.6, 1.9, 2.1, '#2f8cff'], [292, 6.8, 2.2, 1.8, '#ff1c22'], [318, -7.4, 1.8, 1.7, '#ffb02e'],
 ];
-const MIRROR = 256, REST = 4; // one side of the mirror picture is renewed every REST frames
+const MIRROR = 256, REST = 10; // one side of the mirror picture is renewed every REST frames, because that frame takes longer
 
 export function createBaubles(ground: Ground, tree: Tree): Baubles {
   const { roll, pick } = dice(55), way = ground.ways.flatMap((w) => w.points).concat(ground.pads.map((pad) => pad.at));
@@ -44,13 +44,15 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
     build(lamps) {
       const root = new THREE.Group(), glass = glassMaterial(picture.texture);
       const metal = new THREE.Mesh(lamps.bake(join([...large, ...small].flatMap(fittings))), solid('gold'));
-      hidden.push(drawGlass(large, 56, glass), drawGlass(small, 26, glass), metal);
+      hidden.push(drawGlass(large, 56, glass), drawGlass(small, 20, glass), metal);
       root.add(...hidden);
       return root;
     },
-    // Looks round from the large bauble nearest to the eye, one side of six at a time.
-    reflect(renderer, scene, star) {
-      const eye = air.uEye.value.clone(), now = large.reduce((a, b) => (a.p.distanceToSquared(eye) < b.p.distanceToSquared(eye) ? a : b));
+    // Looks round from the nearest large bauble in view, one side of six at a time.
+    reflect(renderer, scene, camera, star) {
+      const eye = camera.position, ahead1 = camera.getWorldDirection(vec()), inView = large.filter(({ p, r }) => vec().subVectors(p, eye).dot(ahead1) > -r);
+      if (!inView.length) return;
+      const now = inView.reduce((a, b) => (a.p.distanceToSquared(eye) < b.p.distanceToSquared(eye) ? a : b));
       const all = now !== nearest && !nearest;
       nearest = now;
       if (!all && frame++ % REST) return;

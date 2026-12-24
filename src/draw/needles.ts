@@ -13,9 +13,9 @@ type Frond = { shape: THREE.BufferGeometry; stems: number; needles: number; full
 
 // `full` is how near, in metres, every needle is still drawn; `least` is the part of them that is drawn at any distance.
 const PLANS = {
-  close: { rows: 58, sides: 8, sideRows: 24, wide: 0.0046, long: 0.165, bits: 6, full: 8, least: 0.07 },
-  near: { rows: 34, sides: 6, sideRows: 14, wide: 0.0075, long: 0.175, bits: 4, full: 12, least: 0.13 },
-  far: { rows: 15, sides: 4, sideRows: 7, wide: 0.0135, long: 0.21, bits: 3, full: 17, least: 0.26 },
+  close: { rows: 58, sides: 8, sideRows: 24, wide: 0.0046, long: 0.165, bits: 6, full: 6, least: 0.06 },
+  near: { rows: 34, sides: 6, sideRows: 14, wide: 0.0075, long: 0.175, bits: 4, full: 9, least: 0.11 },
+  far: { rows: 15, sides: 4, sideRows: 7, wide: 0.0135, long: 0.21, bits: 3, full: 13, least: 0.24 },
 } satisfies Record<string, FrondPlan>;
 export type FrondKind = keyof typeof PLANS;
 
@@ -149,7 +149,7 @@ export function createNeedles(lamps: Lamps): Needles {
       const part = clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1) * (0.45 + 0.55 * detail.share);
       material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
       material.uniformsNeedUpdate = true;
-      const stems = part < 0.2 ? Math.round(frond.stems * 0.5) : frond.stems;
+      const stems = part < 0.4 ? Math.round(frond.stems * 0.5) : frond.stems;
       shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
     };
     return mesh;
