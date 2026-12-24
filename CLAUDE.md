@@ -64,4 +64,6 @@ Read before planning: `docs/prd.md` (the single source of scope) and
 - Type-check: `npm run check`
 - Tests: `npm test`
 - Play tests in Chrome (builds first): `npm run test:play`
+- Play the whole way with real keys, pictures in `tmp/`: `npm run play`
+- Measure the speed at 1920x1080 on Burak's computer: `npm run speed`
 - Check links in the docs: `powershell -File tools/check-doc-links.ps1`

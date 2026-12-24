@@ -4,8 +4,8 @@ A Christmas adventure for two people at one computer. The star has fallen off
 the tree. It climbs back up through the world inside it, helps who lives there
 and lights the tree again on the way.
 
-**Status:** being built. The game itself only shows the star so far. There is a
-trial you can play.
+**Status:** being built. You can walk through the first neighbourhood, Cookie
+Bough, and its lights come on as you pass. Nobody lives there yet.
 
 ## Try it
 - **The trial** that chose the world: open `spike/inside-tree/index.html` with a
@@ -18,6 +18,13 @@ trial you can play.
   ```
 
   Then open `dist/index.html` with a double click.
+
+  | Keys | |
+  |---|---|
+  | W A S D or the arrows | Walk. Holding only forward follows the way |
+  | Space | Jump. Keep it held to float |
+  | E or Enter | Shine |
+  | Drag with the mouse | Look round |
 
 ## What is where
 | | |

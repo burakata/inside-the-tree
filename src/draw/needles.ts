@@ -13,9 +13,9 @@ type Frond = { shape: THREE.BufferGeometry; stems: number; needles: number; full
 
 // `full` is how near, in metres, every needle is still drawn; `least` is the part of them that is drawn at any distance.
 const PLANS = {
-  close: { rows: 58, sides: 8, sideRows: 24, wide: 0.0046, long: 0.165, bits: 6, full: 7, least: 0.09 },
-  near: { rows: 34, sides: 6, sideRows: 14, wide: 0.0075, long: 0.175, bits: 4, full: 11, least: 0.14 },
-  far: { rows: 15, sides: 4, sideRows: 7, wide: 0.0135, long: 0.21, bits: 3, full: 15, least: 0.34 },
+  close: { rows: 58, sides: 8, sideRows: 24, wide: 0.0046, long: 0.165, bits: 6, full: 8, least: 0.07 },
+  near: { rows: 34, sides: 6, sideRows: 14, wide: 0.0075, long: 0.175, bits: 4, full: 12, least: 0.13 },
+  far: { rows: 15, sides: 4, sideRows: 7, wide: 0.0135, long: 0.21, bits: 3, full: 17, least: 0.26 },
 } satisfies Record<string, FrondPlan>;
 export type FrondKind = keyof typeof PLANS;
 
@@ -104,7 +104,7 @@ const material = new THREE.ShaderMaterial({
       vec3 n = normalize(mat3(instanceMatrix) * normal);
       vec3 c = mix(vec3(0.010, 0.040, 0.030), mix(vec3(0.045, 0.165, 0.075), vec3(0.030, 0.140, 0.105), iMore.y), aTip);
       c = mix(c, vec3(0.50, 0.60, 0.72), iMore.z * smoothstep(0.1, 0.9, n.y) * smoothstep(0.25, 1.0, aTip));
-      vec3 later = iLater * lit(iMore.x);
+      vec3 later = iLater * reached(iMore.x);
       vec3 light = night(n) + iAlways * (0.45 + 0.55 * max(n.y, 0.0)) + later * (0.36 + 0.64 * max(dot(n, iToward), 0.0)) + starlight(p, n, 0.5) * 1.25;
       light += (later + iAlways) * 0.55 * pow(max(dot(normalize(p - uEye), iToward), 0.0), 3.0);
       vC = throughAir(c * light * mix(0.38, 1.0, smoothstep(0.0, 0.7, aTip)) * 1.55, p);
@@ -144,7 +144,7 @@ export function createNeedles(lamps: Lamps): Needles {
     const ball = mesh.boundingSphere!;
     mesh.onBeforeRender = () => {
       const away = Math.max(0.1, ball.center.distanceTo(air.uEye.value) - ball.radius * 0.7);
-      const part = clamp((frond.full * detail.share) / away, frond.least, 1) * (0.45 + 0.55 * detail.share);
+      const part = clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1) * (0.45 + 0.55 * detail.share);
       material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
       material.uniformsNeedUpdate = true;
       const stems = part < 0.2 ? Math.round(frond.stems * 0.5) : frond.stems;

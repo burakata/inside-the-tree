@@ -78,7 +78,8 @@ export const AIR = /* glsl */ `
     float k = t < 0.93 ? smoothstep(0.55, 1.6, distance(p, uEye + line * t)) : 1.0;
     return min(k, smoothstep(0.9, 3.2, distance(p, uEye)));
   }
-  float lit(float when) { return smoothstep(-1.2, 1.2, uFront - when); }
+  float lit(float when) { return smoothstep(-1.2, 1.2, uFront - when); } // a bulb
+  float reached(float when) { return smoothstep(-2.5, 4.5, uFront - when); } // what it shines on: slower, or its light has a hard edge
 `;
 
 const VERTEX = /* glsl */ `
@@ -226,7 +227,7 @@ export function solid(material: Material, { fades = false, bothSides = false } =
           c *= mix(vec3(1.0), vec3(0.48, 0.55, 0.74), deep);
           shade = shadows() * underStar();
         }` : ''}
-        vec3 lamps = vAlways + vLater * smoothstep(-2.5, 4.5, uFront - vWhen); // slower than the bulbs, or the light has a hard edge
+        vec3 lamps = vAlways + vLater * reached(vWhen);
         vec3 light = night(n) + lamps;
         if (keep > 0.0) light = gentle(light, keep);
         light += starlight(vP, n, soft) ${snow ? '* 0.62 * shade' : ''};
