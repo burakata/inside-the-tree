@@ -28,3 +28,20 @@ test('the picture does not keep changing when a little more is just too much', (
   }
   assert.ok(changes < 25, `${changes} changes in five minutes`);
 });
+
+test('one late frame now and then is not a slow computer', () => {
+  detail.share = 1;
+  let least = 1;
+  const quality = createQuality(() => (least = Math.min(least, quality.scale))), before = quality.scale;
+  for (let i = 0; i < 15; i++) {
+    run(quality, 60, 20);
+    quality.watch(0.13);
+  }
+  assert.ok(least >= before && detail.share === 1, `fell to ${least} and ${detail.share}`);
+});
+
+test('a computer that shows three frames a second gets less to draw too', () => {
+  const quality = createQuality(() => {}), before = quality.scale;
+  run(quality, 3, 40);
+  assert.ok(quality.scale < before, `still ${quality.scale}`);
+});

@@ -13,7 +13,7 @@ export function createQuality(changed: () => void): Quality {
   const quality: Quality = {
     scale: 0.7, // of the full size of the window, in each direction
     watch(seconds) {
-      if (seconds > 0.25) return; // the page was hidden or something else held it up
+      seconds = Math.min(seconds, 0.05); // one late frame is something else holding the page up; many of them still count
       if (settled < SETTLING) {
         settled += seconds;
         return;

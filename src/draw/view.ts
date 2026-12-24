@@ -44,8 +44,9 @@ export function wayForward(view: View, g: Ground, star: Star, distance: number):
   const spot = view.on;
   if (!spot || (!spot.along.x && !spot.along.z)) return view.yaw;
   const to = ahead(g, spot, view.back ? -distance : distance), x = to.x - star.p.x, z = to.z - star.p.z;
-  if (Math.hypot(x, z) > 1.2) return Math.atan2(x, z);
-  const turn = view.back ? -1 : 1; // at the very end: keep looking the way it pointed
+  const turn = view.back ? -1 : 1, before = (x * spot.along.x + z * spot.along.z) * turn > 0;
+  if (before && Math.hypot(x, z) > 1.2) return Math.atan2(x, z);
+  // At the end and past it: keep looking the way it pointed, or the star would turn back for the end again and again.
   return Math.atan2(spot.along.x * turn, spot.along.z * turn);
 }
 

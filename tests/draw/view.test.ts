@@ -49,6 +49,37 @@ test('whoever turns round in the clearing walks straight out of it again', () =>
   assert.equal(view.on?.id, 'upper-bough');
 });
 
+test('holding only forward leads out of a side way at both ends', () => {
+  const hollow = ground.ways.find(({ id }) => id === 'hollow')!.points;
+  for (const [back, goal] of [[false, 'ledge'], [true, 'main-bough']] as const) {
+    const star = newStar(hollow[hollow.length >> 1]!), view = createView();
+    settle(view, ground, star);
+    view.back = back;
+    let time = 0;
+    for (; time < 25 && view.on?.id !== goal; time += STEP) {
+      stepStar(star, { ...inTheWorld(view, ground, star, FORWARD), jump: false }, ground, STEP);
+      follow(view, ground, star, STEP);
+    }
+    assert.equal(view.on?.id, goal, `stopped at ${JSON.stringify(star.p)}`);
+  }
+});
+
+test('whoever holds forward at the end of a twig comes to rest there, and the view with them', () => {
+  for (const id of ['snow-twig', 'roof-twig', 'quiet-twig']) for (const back of [false, true]) {
+    const points = ground.ways.find((way) => way.id === id)!.points, star = newStar(points[points.length >> 1]!), view = createView();
+    settle(view, ground, star);
+    view.back = back;
+    let turned = 0;
+    for (let time = 0; time < 20 && view.on?.id === id; time += STEP) {
+      const yaw = view.yaw;
+      stepStar(star, { ...inTheWorld(view, ground, star, FORWARD), jump: false }, ground, STEP);
+      follow(view, ground, star, STEP);
+      if (time > 17) turned += Math.abs(Math.atan2(Math.sin(view.yaw - yaw), Math.cos(view.yaw - yaw)));
+    }
+    assert.ok(turned < 0.5, `${id}: the view shook by ${turned} in three seconds`);
+  }
+});
+
 // A star on the upper bough with the view behind it, and hands on the keys and the mouse.
 function onTheBough() {
   const star = newStar(ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-60)!), view = createView();
