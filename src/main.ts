@@ -1,6 +1,13 @@
 import * as THREE from 'three';
-import { createStar } from './draw/star.ts';
+import { follow, createView, inTheWorld, lookAround, resize as resizeView, settle } from './draw/view.ts';
+import { createWorld } from './draw/world.ts';
+import { listen } from './keys.ts';
+import { cookieBough } from './places/cookie-bough.ts';
+import { mainAt, spotAt } from './rules/ground.ts';
+import { passBulbs } from './rules/lights.ts';
+import { newStar, shine, stepStar } from './rules/star.ts';
 import { languageOf, words } from './screens/language.ts';
+import { createSound } from './sound/notes.ts';
 
 const language = languageOf(navigator.language);
 document.documentElement.lang = language;
@@ -8,7 +15,7 @@ const canvas = document.querySelector('canvas')!;
 
 function createRenderer(): THREE.WebGLRenderer | null {
   try {
-    return new THREE.WebGLRenderer({ canvas, antialias: true });
+    return new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
@@ -22,28 +29,47 @@ function sayItCannotOpen() {
 }
 
 function start(renderer: THREE.WebGLRenderer) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#141d38');
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  camera.position.set(0, 1.4, 6);
-  camera.lookAt(0, 1, 0);
-  const star = createStar();
-  scene.add(star.root);
+  const { ground, start: from, bulbs } = cookieBough;
+  const star = newStar(from), keys = listen(window), view = createView(), world = createWorld(renderer, cookieBough), sound = createSound();
+  let front = 0;
 
-  const resize = () => {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
+  const fit = () => {
+    resizeView(view, window.innerWidth, window.innerHeight);
+    world.resize(window.innerWidth, window.innerHeight);
   };
-  window.addEventListener('resize', resize);
-  resize();
+  window.addEventListener('resize', fit);
+  fit();
+  settle(view, ground, star);
+  window.addEventListener('keydown', () => sound.wake());
+  canvas.addEventListener('pointerdown', (event) => {
+    sound.wake();
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.buttons) lookAround(view, event.movementX, event.movementY);
+  });
 
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, renderer } });
+  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world } });
 
-  renderer.setAnimationLoop((milliseconds) => {
-    star.tick(milliseconds / 1000);
-    renderer.render(scene, camera);
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.max(0.001, (now - last) / 1000);
+    last = now;
+    if (keys.pressed('KeyE') || keys.pressed('Enter')) {
+      shine(star);
+      sound.shine();
+    }
+    const events = stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: keys.held.has('Space') }, ground, dt);
+    follow(view, ground, star, Math.min(dt, 0.05));
+    const spot = spotAt(ground, star.p), at = spot && mainAt(ground, spot);
+    if (at !== null) {
+      const passed = passBulbs(front, at, bulbs);
+      front = passed.front;
+      for (const bulb of passed.lit) sound.note(bulb);
+    }
+    sound.moves(events);
+    world.show(star, spot, front, events, dt);
+    world.draw(view.camera);
     document.body.dataset.ready = '';
   });
 }

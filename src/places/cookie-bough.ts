@@ -15,8 +15,8 @@ const STAIR = steps(11, (part) => round(296 + 225 * part, 10.8, 4.6 + 14 * part)
 
 // One smooth line, cut into pieces afterwards, so that there is no corner where they meet.
 const MAIN = trace([
-  at(88, 1.4, 6), at(79, 1, 7), at(71, 0.5, 14), at(68.5, 0.1, 26), at(59, 0, 34.5), at(49.5, 0.1, 28),
-  at(45.5, 0.3, 14), at(41, 0.7, 0), at(31.5, 1.2, -10), at(21.5, 1.8, -11.8), at(14.8, 2.3, -6.5),
+  at(72, 1.4, 1), at(63.5, 1, 2.5), at(57.5, 0.5, 11), at(57, 0.1, 25), at(49, 0, 36.5), at(39.5, 0.1, 31),
+  at(37, 0.3, 16), at(35.5, 0.7, 1), at(29.5, 1.2, -11), at(21, 1.8, -13), at(14.8, 2.3, -6.5),
   ...LEDGE, ...STAIR,
   at(-12.2, 18.9, -1.5), at(-17, 19.2, -8.5), at(-26, 19.8, -13), at(-36, 20.8, -8), at(-45, 22, 2),
   at(-56, 22.6, 5), at(-65, 22.6, -3), at(-69, 23, -15), at(-74, 24, -27), at(-84, 25, -36),
@@ -50,7 +50,7 @@ const posts = Array.from({ length: Math.floor((mainLength - 14) / BETWEEN) + 1 }
 
 export const cookieBough: Place = {
   id: 'cookie-bough',
-  start: at(86, 1.4, 6),
+  start: at(70, 1.4, 1.2),
   mainLength,
   posts,
   bulbs: posts.slice(1).flatMap((_, i) =>
@@ -58,16 +58,16 @@ export const cookieBough: Place = {
   ground: {
     ways: [
       ...main,
-      side('snow-twig', 1.6, [at(67.5, 0.1, 28), at(73.5, 0.6, 36), at(72, 1.4, 47), at(61, 2.2, 53.5)]),
+      side('snow-twig', 1.6, [at(56, 0.1, 27.5), at(63, 0.6, 35), at(63.5, 1.4, 46), at(54, 2.2, 54.5)]),
       side('hollow', 1.8, [
-        at(61, 0, 34), at(60.5, -1.4, 24.5), at(57.5, -4.2, 14.5), at(50.5, -6.2, 8), at(40, -6.6, 11),
-        at(31, -5, 20.5), at(22, -2.6, 22), at(13, 0.2, 18), round(66, 11.7, 3.05),
+        at(50, 0, 36), at(50, -1.4, 26.5), at(48.5, -4.2, 15.5), at(43, -6.2, 8), at(34, -6.6, 9.5),
+        at(27, -5, 18), at(20, -2.6, 21.5), at(12.5, 0.2, 18), round(66, 11.7, 3.05),
       ]),
       side('roof-twig', 1.5, [round(462, 10.8, 14.9), at(-5, 14.9, 18), at(-12, 14.2, 21.5), at(-20.5, 12.8, 20), at(-25.5, 11.6, 14)]),
       side('quiet-twig', 1.7, [at(-46, 22.1, 3), at(-50, 23.4, 14), at(-46, 24.8, 26), at(-36, 26, 34)]),
     ],
     pads: [
-      { id: 'landing', at: at(87, 1.4, 6), r: 5, main: 0 },
+      { id: 'landing', at: at(71, 1.4, 1), r: 5, main: 0 },
       { id: 'bakery', at: round(148, 18, 3.6), r: 6 },
       { id: 'clearing', at: at(-85.5, 25, -37.5), r: 8, main: mainLength },
     ],

@@ -1,0 +1,40 @@
+// Keeps the picture smooth: when the computer cannot keep up, it draws a little less, and more again when it can.
+import { detail } from './needles.ts';
+
+const SLOW = 21, VERY_SLOW = 28, EASY = 16.9; // milliseconds a frame takes
+const LEAST = { scale: 0.5, share: 0.5 };
+
+export type Quality = { scale: number; watch(seconds: number): void };
+
+export function createQuality(changed: () => void): Quality {
+  let sum = 0, count = 0, calm = 0;
+  const quality: Quality = {
+    scale: 0.75, // of the full size of the window, in each direction
+    watch(seconds) {
+      if (seconds > 0.25) return; // the page was hidden or something else held it up
+      sum += seconds;
+      count++;
+      if (sum < 1) return;
+      const time = (sum / count) * 1000;
+      sum = count = 0;
+      if (time > SLOW) less(time > VERY_SLOW);
+      else if (time < EASY && ++calm > 4) more();
+    },
+  };
+  const less = (much: boolean) => {
+    calm = 0;
+    if (quality.scale > 0.62) quality.scale = Math.max(0.62, quality.scale * (much ? 0.86 : 0.93));
+    else if (detail.share > LEAST.share) detail.share = Math.max(LEAST.share, detail.share - (much ? 0.2 : 0.1));
+    else if (quality.scale > LEAST.scale) quality.scale = Math.max(LEAST.scale, quality.scale * 0.93);
+    else return;
+    changed();
+  };
+  const more = () => {
+    calm = 0;
+    if (detail.share < 1) detail.share = Math.min(1, detail.share + 0.1);
+    else if (quality.scale < 1) quality.scale = Math.min(1, quality.scale * 1.06);
+    else return;
+    changed();
+  };
+  return quality;
+}
