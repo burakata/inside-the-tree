@@ -16,17 +16,18 @@ export type Flight = {
   root: THREE.Group;
   beak: THREE.Vector3; // where it holds what it carries
   near: number; // how much smaller it is drawn than it is, see `Pose`
+  key: Key | null; // the key it shows just now
   /** With two players. `deep`: how deep in the picture the thing is that it has been sent to, or null. */
   steered(camera: THREE.PerspectiveCamera, robin: Robin, deep: number | null, star: Star, dt: number): void;
   /** With one player. `child`: whom it goes along with instead while the view does. True when it has come to where it shows the way. */
   beside(camera: THREE.PerspectiveCamera, star: Star, hat: THREE.Vector3, child: THREE.Vector3 | null, dt: number): boolean;
   sing(): void;
-  /** Shows the way along `path`, and the key that helps where the star is. */
-  lead(path: THREE.Vector3[], key: Key | null): void;
-  enough(): void; // something has moved forward
+  /** Shows the way along `path`. `helps` gives the key that helps where the star is just then: while there is one, it stays and shows it. */
+  lead(path: THREE.Vector3[], helps: () => Key | null): void;
+  enough(): void; // that has been done
 };
 
-const HERE = 7, IN_FRONT = 3.1; // metres from the eye: where it flies with two players, and where it is drawn, in front of everything
+const HERE = 7, IN_FRONT = 3.1, CLEAR = 5.5; // metres from the eye: where it flies with two players, where it is drawn, so that nothing hides it, and how near it comes, or it would hide the star
 const SHOWS = 5, SONG = 0.42; // seconds it shows the way, and in which its beak opens and shuts
 const AHEAD = 6, BACK = 2.8, SEEN = 14, CLOSE = 9; // metres: how far along the way it flies, or towards the eye, how far its sparks run, and from how near it flies to the thing itself
 const PATIENCE = 0.9, LOST = 14; // seconds the star stands still before it sits down, and metres after which it no longer flies back but is there
@@ -39,7 +40,7 @@ export function createFlight(lamps: Lamps): Flight {
   const pose: Pose = { p, eye: air.uEye.value, near: 1, turn: 0, dive: 0, lean: 0, look: 0, wing: 0, fold: 0, sing: 0, lamp };
   let before: { x: number; y: number } | null = null; // where it was on the picture
   let beat = 0, song = 9, side = -1, depth = HERE; // side: 1 when it flies to the right on the picture
-  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, key: Key | null = null;
+  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps: () => Key | null = () => null;
   let still = 0, sits = false, rest = 0, wants = 0, hop = 9;
   root.add(bird.root, sparks.points, press.mesh, glow.mesh);
 
@@ -47,6 +48,7 @@ export function createFlight(lamps: Lamps): Flight {
     root,
     beak: bird.beak,
     near: 1,
+    key: null,
 
     steered(camera, robin, deep, star, dt) {
       if (deep !== null) depth = deep;
@@ -63,7 +65,7 @@ export function createFlight(lamps: Lamps): Flight {
       flap(Math.hypot(goes, climbs), climbs, dt);
       p.copy(fromPicture(camera, robin.x, robin.y, far));
       p.y += 0.03 * Math.sin(beat - 0.8);
-      show(camera, star, IN_FRONT / far, dt);
+      show(camera, star, far, dt);
     },
 
     beside(camera, star, hat, child, dt) {
@@ -99,17 +101,17 @@ export function createFlight(lamps: Lamps): Flight {
         arrived = true;
         flight.sing();
       }
-      show(camera, star, 1, dt);
+      show(camera, star, onPicture(camera, p).deep, dt);
       return comes;
     },
 
     sing: () => { song = 0; },
-    lead(along, helps) {
-      [path, key, shown, arrived] = [along, helps, 0, false];
+    lead(along, key) {
+      [path, helps, shown, arrived] = [along, key, 0, false];
       const line = [p.clone(), ...cut(along, 1.5, SEEN)];
       if (line.length > 1) sparks.along(line, along.length > 0 && lengthOf(along) <= SEEN);
     },
-    enough: () => { shown = Math.max(shown, SHOWS - 0.4); },
+    enough: () => { shown = SHOWS; },
   };
   return flight;
 
@@ -140,11 +142,13 @@ export function createFlight(lamps: Lamps): Flight {
     pose.fold = lerp(pose.fold, 1, eased(12, dt));
   }
 
-  // Where it waits to be followed: a little way along the path, or at the end if that is near.
+  // Where it waits to be followed: a little way along the path from where the star is now, or at the end if that is near.
   function spot(star: Star, f: THREE.Vector3): THREE.Vector3 {
-    if (lengthOf(path) <= CLOSE) return path.at(-1)!;
-    const there = cut(path, AHEAD, AHEAD + 1)[0]!, back = (there.x - star.p.x) * f.x + (there.z - star.p.z) * f.z < -1; // towards the eye only a little, or it would be past it
-    return (back ? cut(path, BACK, BACK + 1)[0]! : there).clone().setY((back ? star.p.y : there.y) + 1);
+    const off = path.map((q) => Math.hypot(q.x - star.p.x, q.y - star.p.y, q.z - star.p.z)), rest = path.slice(off.indexOf(Math.min(...off)));
+    if (lengthOf(rest) <= CLOSE) return path.at(-1)!;
+    const there = cut(rest, AHEAD, AHEAD + 1)[0]!, back = (there.x - star.p.x) * f.x + (there.z - star.p.z) * f.z < -1; // towards the eye only a little, or it would be past it
+    const at = back ? cut(rest, BACK, BACK + 1)[0]! : there;
+    return vec(at.x - f.z * 0.9, back ? star.p.y + 0.5 : Math.max(at.y, star.p.y) + 1.3, at.z + f.x * 0.9); // not right behind the star, as it is seen, and low where the way comes towards the eye, or it would hide what is beside the star
   }
 
   // It calls the star, then looks where they should go, and round again.
@@ -154,13 +158,15 @@ export function createFlight(lamps: Lamps): Flight {
   }
 
   function keepInView(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {
-    const { x, y, deep } = onPicture(camera, at), far = Math.max(deep, 3);
-    if (deep < 3 || Math.abs(x) > 0.8 || y > 0.75 || y < -0.6) at.copy(fromPicture(camera, clamp(deep < 0 ? -x : x, -0.8, 0.8), clamp(deep < 0 ? -y : y, -0.6, 0.75), far));
+    const { x, y, deep } = onPicture(camera, at), far = Math.max(deep, CLEAR);
+    if (deep < CLEAR || Math.abs(x) > 0.8 || y > 0.75 || y < -0.6) at.copy(fromPicture(camera, clamp(deep < 0 ? -x : x, -0.8, 0.8), clamp(deep < 0 ? -y : y, -0.6, 0.75), far));
   }
 
-  function show(camera: THREE.PerspectiveCamera, star: Star, near: number, dt: number): void {
+  function show(camera: THREE.PerspectiveCamera, star: Star, deep: number, dt: number): void {
+    const near = deep > IN_FRONT ? IN_FRONT / deep : 1;
     song += dt;
-    shown += dt;
+    const key = flight.key = shown < SHOWS ? helps() : null;
+    shown = key ? Math.min(shown + dt, SHOWS / 2) : shown + dt;
     pose.sing = song < SONG ? Math.abs(Math.sin((song / SONG) * Math.PI * 3)) : 0;
     pose.near = flight.near = near;
     pose.eye.copy(camera.position);
@@ -170,7 +176,7 @@ export function createFlight(lamps: Lamps): Flight {
     glow.mesh.scale.setScalar(2.3 * near);
     glow.power.value = 0.16 + 0.3 * pose.sing;
     sparks.show(dt);
-    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, shown < SHOWS ? key : null, air.uTime.value, dt);
+    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, key, air.uTime.value, dt);
   }
 }
 

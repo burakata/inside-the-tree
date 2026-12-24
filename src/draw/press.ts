@@ -6,7 +6,7 @@ import { clamp } from './shapes.ts';
 export type Key = 'KeyE' | 'Space';
 export type Press = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, key: Key | null, time: number, dt: number): void };
 
-const SIDE = 76, GAP = 84, DEEP = 10; // a key, from one to the next, and how far it goes down
+const SIDE = 92, GAP = 98, DEEP = 11; // a key, from one to the next, and how far it goes down
 const QUIET = ['#e4d8c4', '#bcaa8f', INK], BRIGHT = ['#ffc65c', '#bd7624', '#4a2a10'];
 const KEYS: Key[] = ['KeyE', 'Space'];
 
@@ -16,12 +16,12 @@ export function createPress(): Press {
     pen.setTransform(1, 0, 0, 1, 0, (i * 2 + j) * HIGH);
     paper(pen);
     if (key === 'KeyE') {
-      ['A', 'S', 'D'].forEach((letter, k) => cap(184 + k * GAP, 165, letter));
-      cap(184 + GAP - 24, 77, 'W');
-      cap(184 + GAP * 2 - 24, 77, 'E', down, BRIGHT);
+      ['A', 'S', 'D'].forEach((letter, k) => cap(172 + k * GAP, 168, letter));
+      cap(172 + GAP - 28, 70, 'W');
+      cap(172 + GAP * 2 - 28, 70, 'E', down, BRIGHT);
     } else {
-      ['A', 'S', 'D', 'F'].forEach((letter, k) => cap(130 + k * GAP, 77, letter));
-      cap(256, 165, '', down, BRIGHT, 330);
+      ['A', 'S', 'D', 'F'].forEach((letter, k) => cap(109 + k * GAP, 70, letter));
+      cap(256, 168, '', down, BRIGHT, 330);
     }
   }));
   drawn();
@@ -37,7 +37,7 @@ export function createPress(): Press {
     box(DEEP, side!);
     box(down - 2, top!);
     pen.fillStyle = ink!;
-    pen.font = '800 42px system-ui, sans-serif';
+    pen.font = '800 52px system-ui, sans-serif';
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
     pen.fillText(letter, x, y - DEEP / 2 + down);

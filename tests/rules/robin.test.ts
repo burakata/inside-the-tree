@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newRobin, reach, stepErrand, stepHint, stepRobin, type Robin, type RobinEvent, type Seen } from '../../src/rules/robin.ts';
+import { newHint, newRobin, reach, stepErrand, stepHint, stepRobin, type Hint, type Robin, type RobinEvent, type Seen } from '../../src/rules/robin.ts';
 import { fresh, type Thing } from '../../src/rules/wishes.ts';
 
 const FRAME = 1 / 50, STILL = { x: 0, y: 0 };
@@ -149,29 +149,78 @@ test('a new errand right after a broken off one begins where the robin is', () =
   assert.equal(fly(r, seeing('snowy', 0.8, -0.5), 2, p)?.did, 'snow'); // fly() sees to it that it does not jump
 });
 
-// The number of the frames that gave a hint.
-function hints(h: { quiet: number }, seconds: number, frame = 0.05): number[] {
+// One frame in which something happens. True if it gave a hint.
+function step(h: Hint, what: Partial<Parameters<typeof stepHint>[1]> = {}, dt = 0.05): boolean {
+  return stepHint(h, { forward: false, finished: false, busy: false, ...what }, dt);
+}
+
+// The times of the frames that gave a hint.
+function hints(h: Hint, seconds: number, frame = 0.05, what: Parameters<typeof step>[1] = {}): number[] {
   const given: number[] = [];
-  for (let i = 1; i <= Math.round(seconds / frame); i++) if (stepHint(h, false, frame)) given.push(i * frame);
+  for (let i = 1; i <= Math.round(seconds / frame); i++) if (step(h, what, frame)) given.push(i * frame);
   return given.map((time) => Math.round(time * 100) / 100);
 }
 
 test('a hint after 20 quiet seconds, and the next 20 seconds later', () => {
   for (const frame of [0.05, 0.02]) {
-    assert.deepEqual(hints({ quiet: 0 }, 19.9, frame), []);
-    assert.deepEqual(hints({ quiet: 0 }, 45, frame), [20, 40]);
+    assert.deepEqual(hints(newHint(), 19.9, frame), []);
+    assert.deepEqual(hints(newHint(), 45, frame), [20, 40]);
   }
 });
 
 test('progress starts the count again', () => {
-  const h = { quiet: 0 };
+  const h = newHint();
   hints(h, 15);
-  assert.equal(stepHint(h, true, 0.05), false);
+  assert.equal(step(h, { forward: true }), false);
   assert.deepEqual(hints(h, 25), [20]);
 });
 
 test('one frame of ten minutes gives no hint', () => {
-  const h = { quiet: 0 };
-  assert.equal(stepHint(h, false, 600), false);
+  const h = newHint();
+  assert.equal(step(h, {}, 600), false);
   assert.ok(h.quiet <= 0.05);
+  assert.equal(step(h, { finished: true }, 600), false);
+  assert.equal(step(h, {}, 600), false);
+});
+
+// The frame that finishes something is the first of the 0.9 seconds.
+test('one hint 0.9 seconds after something is finished, and the next 20 seconds after that', () => {
+  for (const [frame, after] of [[0.05, 0.85], [1 / 30, 0.87]] as const) { // at 1/30 a tiny bit of the 0.9 is left over
+    const h = newHint();
+    hints(h, 19.5);
+    assert.equal(step(h, { finished: true }, frame), false);
+    assert.deepEqual(hints(h, 25, frame), [after, after + 20]);
+  }
+});
+
+test('something finished again before the hint puts it off, and there is only one', () => {
+  const h = newHint();
+  step(h, { finished: true });
+  assert.deepEqual(hints(h, 0.5), []);
+  step(h, { finished: true });
+  assert.deepEqual(hints(h, 5), [0.85]);
+});
+
+test('other progress does not cancel what is to be shown soon', () => {
+  const h = newHint();
+  step(h, { finished: true });
+  step(h, { forward: true });
+  assert.deepEqual(hints(h, 5), [0.8]);
+});
+
+test('while the view is with the child nothing is shown, and the hint waits until 0.9 seconds after', () => {
+  for (const finished of ['before', 'during']) {
+    const h = newHint();
+    step(h, { finished: true, busy: finished === 'during' });
+    if (finished === 'before') hints(h, 0.5);
+    assert.deepEqual(hints(h, 30, 0.05, { busy: true }), [], finished);
+    assert.deepEqual(hints(h, 25), [0.9, 20.9], finished);
+  }
+});
+
+test('the 20 seconds do not run while the view is with the child, and start again after', () => {
+  const h = newHint();
+  hints(h, 15);
+  assert.deepEqual(hints(h, 30, 0.05, { busy: true }), []);
+  assert.deepEqual(hints(h, 25), [20]);
 });

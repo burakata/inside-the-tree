@@ -1,19 +1,16 @@
 import * as THREE from 'three';
+import { createCompanion } from './companion.ts';
 import { BLINK, createMoment } from './draw/moment.ts';
-import { lifted } from './draw/flight.ts';
-import { landing, type Helper } from './draw/things.ts';
-import { follow, createView, inTheWorld, lookAround, onPicture, rejoin, resize as resizeView, settle } from './draw/view.ts';
+import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, settle } from './draw/view.ts';
 import { createWorld } from './draw/world.ts';
-import { ARROWS, LETTERS, listen } from './keys.ts';
+import { LETTERS, listen } from './keys.ts';
 import { cookieBough } from './places/cookie-bough.ts';
 import { errand, JOY } from './rules/errand.ts';
-import { goalOf, keyAt } from './rules/goal.ts';
+import { goalOf } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
-import { paths } from './rules/path.ts';
-import { newRobin, reach, stepErrand, stepHint, stepRobin, type Robin } from './rules/robin.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
-import { canGive, fresh, grant, take, uncover, type Thing } from './rules/wishes.ts';
+import { canGive, fresh, grant, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
 import { createMap } from './screens/map.ts';
 import { createSound } from './sound/notes.ts';
@@ -42,8 +39,9 @@ function start(renderer: THREE.WebGLRenderer) {
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
   const star = newStar(from), keys = listen(window), view = createView([...cookieBough.sights, residents[0]!.at]), world = createWorld(renderer, cookieBough, trip), sound = createSound();
   const map = createMap(cookieBough, words(language).map, turnMap);
-  // Two players: the letters are the star's and the arrows the robin's. One: the star has both, and the robin comes along.
-  const address = new URLSearchParams(location.search), robin = address.get('players') === '2' ? newRobin() : null, wayTo = paths(ground), hint = { quiet: 0 };
+  const address = new URLSearchParams(location.search), players = address.get('players') === '2' ? 2 : 1;
+  const companion = createCompanion({ place: cookieBough, star, progress, keys, view, world, sound }, players);
+  const hands = players === 2 ? [LETTERS] : undefined; // the star's. With two players the arrows and Enter are the robin's
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
@@ -66,7 +64,7 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (address.has('test')) Object.assign(window, { GAME: { star, robin, hint, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
+  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
@@ -74,14 +72,14 @@ function start(renderer: THREE.WebGLRenderer) {
     last = now;
     if (keys.pressed('KeyM') || (map.open() && keys.pressed('Escape'))) turnMap();
     if (map.open()) return; // the game waits
-    const enter = keys.pressed('Enter'), e = keys.pressed('KeyE') || (enter && !robin), space = keys.pressed('Space'), watching = since < ends, before = moved();
+    const enter = keys.pressed('Enter'), e = keys.pressed('KeyE') || (enter && players === 1), space = keys.pressed('Space'), watching = since < ends;
     if (watching && (e || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
     else if (!watching && e) act();
     const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
-      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction(robin ? [LETTERS] : undefined)), jump: space || keys.held.has('Space') }, ground, dt);
+      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction(hands)), jump: space || keys.held.has('Space') }, ground, dt);
     find(events);
     lightUp(dt);
-    let away = 0;
+    let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
     else if (watching && since >= ends) rejoin(view, star);
     else follow(view, ground, star, Math.min(dt, 0.05));
@@ -89,17 +87,12 @@ function start(renderer: THREE.WebGLRenderer) {
     if (at !== null) {
       const passed = passBulbs(progress.front, at, bulbs);
       progress.front = passed.front;
+      lit = passed.lit.length > 0;
       passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
-    const helper = robin ? flyRobin(robin, enter, dt) : { reaches: null, carries: null };
-    const forward = moved() > before;
-    if (forward) world.robin.enough();
-    if (!robin) {
-      if (stepHint(hint, forward || watching, dt)) showTheWay();
-      if (world.robin.beside(view.camera, star, world.hat, away ? world.child : null, dt)) sound.chirp();
-    }
-    world.show(star, spot, progress, since, away, events, { ...helper, beak: world.robin.beak, near: world.robin.near }, dt);
+    const helper = companion.step({ enter, lit, watching: since < ends, child: away ? world.child : null }, dt);
+    world.show(star, spot, progress, since, away, events, helper, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';
   });
@@ -124,44 +117,10 @@ function start(renderer: THREE.WebGLRenderer) {
     sound.joy();
   }
 
-  // How much has happened so far. It only ever grows.
-  function moved() {
-    return progress.front + progress.open.length + progress.found.length + progress.granted.length;
-  }
-
-  // Enter sends the robin to the small thing near it. Where there is none, it chirps and shows the way.
-  function flyRobin(it: Robin, enter: boolean, dt: number): Pick<Helper, 'reaches' | 'carries'> {
-    const seen = things.filter((thing) => !progress.found.includes(thing.id) && thing.id !== it.carries).map((thing) => {
-      const at = landing(thing, progress);
-      return { id: thing.id, ...onPicture(view.camera, at), far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
-    }).filter(({ x, y, deep }) => deep > 1 && Math.abs(x) < 1 && Math.abs(y) < 1);
-    const { x, y } = keys.direction([ARROWS]), busy = it.errand !== null || it.carries !== null;
-    stepRobin(it, { x: x / view.camera.aspect, y }, dt); // as fast across as up
-    if (enter && !busy) {
-      it.errand = reach(it, seen);
-      if (!it.errand) showTheWay();
-    }
-    const did = stepErrand(it, progress, things, seen, onPicture(view.camera, { ...star.p, y: star.p.y + 1.3 }), dt);
-    if (did?.did === 'snow') sound.opens('snow');
-    if (did?.did === 'dark') showTheWay();
-    if (did?.did === 'took') sound.chirp();
-    if (did?.did === 'brought') sound.found(progress.found.length);
-    world.robin.steered(view.camera, it, seen.find((thing) => thing.id === it.errand)?.deep ?? null, star, dt);
-    return { reaches: busy ? null : reach(it, seen), carries: it.carries };
-  }
-
-  function showTheWay() {
-    sound.chirp();
-    world.robin.sing();
-    const goal = goalOf(progress, cookieBough, star.p), thing = things.find(({ id }) => id === goal.id);
-    // After the last wish there is nothing to lead to yet.
-    if (goal.id && since >= ends) world.robin.lead(lifted(wayTo(star.p, goal.at), thing ? landing(thing, progress) : { ...goal.at, y: goal.at.y + 1.2 }), keyAt(progress, cookieBough, star.p));
-  }
-
   function find(events: StarEvent[]) {
     const opened = [...(events.includes('land') ? uncover(progress, things, star.p, 'jump') : []), ...(star.shine > 0 ? uncover(progress, things, star.p, 'shine') : [])];
     for (const id of opened) sound.opens(things.find((thing) => thing.id === id)!.cover!);
-    const lying = robin?.carries ? things.filter((thing: Thing) => thing.id !== robin.carries) : things;
+    const lying = things.filter(({ id }) => id !== companion.robin?.carries); // not from under the robin's beak
     if (take(progress, lying, star.p).length) sound.found(progress.found.length);
   }
 

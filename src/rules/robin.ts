@@ -19,6 +19,7 @@ const SPEED = 1.6; // across the picture in a second
 const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
 const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
 const HINT = 20; // seconds without progress
+const PAUSE = 0.9; // seconds between something finished and the hint, so that both are seen
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
 
 const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -115,10 +116,17 @@ function place(r: Robin, to: { x: number; y: number }, done: number): void {
   r.y = at.y;
 }
 
-/** Counts the seconds in which nothing has moved forward. True once when there have been enough for a hint. */
-export function stepHint(h: { quiet: number }, progressed: boolean, dt: number): boolean {
-  h.quiet = progressed ? 0 : h.quiet + Math.min(dt, LONGEST);
-  if (h.quiet < HINT - 1e-6) return false; // many short frames do not add up exactly
-  h.quiet = 0;
+export type Hint = { quiet: number; soon: number }; // seconds without progress, and until it shows what comes next (0: nothing to show)
+export const newHint = (): Hint => ({ quiet: 0, soon: 0 });
+
+/** Whether the robin shows the way now: a moment after something has been finished, and when nothing has moved forward for a while. */
+export function stepHint(h: Hint, now: { forward: boolean; finished: boolean; busy: boolean }, dt: number): boolean {
+  dt = Math.min(dt, LONGEST);
+  if (now.finished || (now.busy && h.soon > 0)) h.soon = PAUSE; // busy: the whole moment again once the view is back
+  h.quiet = now.forward || now.finished || now.busy ? 0 : h.quiet + dt;
+  if (now.busy) return false;
+  const due = h.soon > 0 && (h.soon -= dt) < 1e-6; // many short frames do not add up exactly
+  if (!due && h.quiet < HINT - 1e-6) return false;
+  h.quiet = h.soon = 0;
   return true;
 }

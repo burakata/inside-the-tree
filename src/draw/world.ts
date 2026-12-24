@@ -4,7 +4,7 @@ import type { Place } from '../places/place.ts';
 import type { Spot } from '../rules/ground.ts';
 import type { Errand } from '../rules/errand.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
-import type { Progress } from '../rules/wishes.ts';
+import { canGive, type Progress } from '../rules/wishes.ts';
 import { createBaubles } from './baubles.ts';
 import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
 import { createCookies } from './cookies.ts';
@@ -91,7 +91,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       quality.watch(dt);
       air.uTime.value += dt;
       air.uFront.value = front;
-      life.show(progress, since, who, air.uEye.value, dt);
+      life.show(progress, since, who, air.uEye.value, robin.key !== null && canGive(progress, place, who.p) !== null, dt);
       things.show(progress, who, helper, life.child, since, dt);
       smoke.power.value = clamp(front - place.oven.from, 0, 1);
       // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.
