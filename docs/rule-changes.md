@@ -30,7 +30,6 @@ The rules in force are the files themselves; this page is not updated with them.
 | `security-reviewer` agent | No server, sign-in, private data or secret keys | The app has any of those. It is then one of the most valuable |
 | Deny by default, scope every query (engineering §12, §13) | No endpoints and no database | There is a server that knows more than one user |
 | Security and "Content and prompts" in CLAUDE.md: secrets stay on the server and are never committed, prompts live in files | No secrets and no prompts | There is a server, a key or an AI. Never drop the first one then |
-| `main` only accepts a pull request whose required checks pass (dev-loop) | GitHub enforces that for a private repository only on a paid plan. What is left is "the checks must be green before you call it done" | GitHub can enforce it. That is better than any rule |
 | Configure what varies (engineering §11) | No providers and one way to run it | There is an AI, email or hosting provider |
 | `ai-prompt` skill | No AI in the game | The app sends prompts to a model |
 | `ship-check` skill | Made for a deployed service with users and an administrator | Real users sign in to something you run |
@@ -49,13 +48,14 @@ The rules in force are the files themselves; this page is not updated with them.
 | KISS, DRY and YAGNI present but unnamed; no rule on structure | Named at the top of docs/engineering.md, and §4 added: one job per piece, rules apart from drawing, small parts and not class families | §4 is single responsibility, one level of abstraction and composition, written for this game with an example. A general slogan changes little |
 | Core rules as a bare list | Most carry their reason | See point 3 above |
 | High-risk areas (engineering §4) were access, seed data and prompts | "Take extra care here" (§12) names moving, wishes, saving and speed | These break without breaking the build. Every project needs its own list |
+| `main` only accepts a pull request whose required checks pass (dev-loop) | The same, now enforced by a ruleset on GitHub | A tool holds better than a sentence. GitHub offers it for public repositories, and for private ones only on a paid plan |
 | Agents and skills full of web-app wording | Rewritten for a game | An instruction about things that do not exist confuses |
 
 ## Added
 
 | Rule | Why |
 |---|---|
-| Blocked commands in `.claude/settings.json`: merging, force-pushing, pushing to `main`, throwing away work | They cannot be undone or are Burak's to do. **This is a reminder, not a wall:** it stops the usual spelling, but not every other way of writing the same command. Branch protection on GitHub is the real thing, where the plan allows it |
+| Blocked commands in `.claude/settings.json`: merging, force-pushing, pushing to `main`, throwing away work | They cannot be undone or are Burak's to do. **This is a reminder, not a wall:** it stops the usual spelling, but not every other way of writing the same command. The ruleset on GitHub is the wall for `main` |
 | Automatic checks for hard rules: what may import what, where storage is used, no requests to other sites | So that nobody has to remember them |
 | A `verify` skill, with the first playable step | It says how to run and try the real thing, for every later session |
 

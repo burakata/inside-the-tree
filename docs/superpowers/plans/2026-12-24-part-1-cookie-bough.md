@@ -91,14 +91,13 @@ writes rules and tools.
 - [ ] `git init -b main`. Ignore `node_modules/`, `dist/`, `tmp/` and
       `spike/inside-tree/clip.mp4` (14 MB, stays on this computer).
 - [ ] First commit on `main`: what is in the folder now.
-- [ ] Create the **private** GitHub repository `burakata/inside-the-tree` and
+- [ ] Create the GitHub repository `burakata/inside-the-tree` and
       push `main`. Everything after this goes through pull requests.
 - [ ] `.claude/settings.json` refuses what cannot be undone or is Burak's to
       do, for both the Bash and the PowerShell tool: `gh pr merge`,
       `git push --force`, `git push -f`, `git push origin main`,
-      `git reset --hard`, `git clean`. GitHub protects `main` of a private
-      repository only on a paid plan. This catches the usual spelling of those
-      commands, not every one.
+      `git reset --hard`, `git clean`. This catches the usual spelling of those
+      commands, not every one. A ruleset on GitHub protects `main` itself.
 - [ ] README: what the game is, how to open it, how to build it.
 
 ### Task 0.2: build and checks (implementer)
