@@ -20,7 +20,7 @@ type Cookies = {
 };
 
 export function createCookies(place: Place, lamps: Lamps): Cookies {
-  const { roll, pick } = dice(31), OPEN = place.gate.open, free: Free[] = [];
+  const { roll, pick } = dice(31), OPEN = place.gate.tower - 0.55, free: Free[] = [];
   const side = (main: number, left: number) => {
     const { p, out } = beside(place.ground, main, left);
     return { p: vec(p.x, p.y, p.z), out: vec(out.x, 0, out.z) };
@@ -31,7 +31,7 @@ export function createCookies(place: Place, lamps: Lamps): Cookies {
 
   const { p: foot, out } = side(place.gate.main, 0), facing = Math.atan2(-out.z, out.x); // its x points to the left of the way
   const stand = new THREE.Matrix4().compose(foot.setY(top(place.ground, foot)), new THREE.Quaternion().setFromAxisAngle(UP, facing), vec(1, 1, 1));
-  const glows = [-1, 1].flatMap((m) => [-1, 1].map((n) => vec(m * (OPEN + 0.55), 1.7, n * 1.25).applyMatrix4(stand)));
+  const glows = [-1, 1].flatMap((m) => [-1, 1].map((n) => vec(m * place.gate.tower, 1.7, n * 1.25).applyMatrix4(stand)));
   for (const p of glows) lamps.add(p, '#ffd9ae', 1.5, ALWAYS);
 
   return {
@@ -40,7 +40,7 @@ export function createCookies(place: Place, lamps: Lamps): Cookies {
       const root = new THREE.Group(), materials = oven(), flat = solid('biscuit');
       root.add(baked([moved(gate(), stand)], materials, lamps));
       for (const m of [-1, 1]) {
-        const at = new THREE.Matrix4().makeTranslation(m * (OPEN + 0.55), 0, 0).premultiply(stand);
+        const at = new THREE.Matrix4().makeTranslation(m * place.gate.tower, 0, 0).premultiply(stand);
         free.push(standing(moved(tower(), at), vec().setFromMatrixPosition(at), 0.85, lamps));
       }
       place.cookies.forEach((at, i) => free.push(standing(cookie(at, i), at, 0.45, lamps)));

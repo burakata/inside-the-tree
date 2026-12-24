@@ -2,7 +2,7 @@
 // It is painted once, while loading, on the inside of a box round the whole world. And the air in between.
 import * as THREE from 'three';
 import type { Needles, Twig } from './needles.ts';
-import { AIR, air } from './shade.ts';
+import { AIR, air, GLOWS } from './shade.ts';
 import { dice, UP, vec } from './shapes.ts';
 import { round } from './tree.ts';
 
@@ -140,6 +140,7 @@ function glitter(): THREE.Points {
     fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC * smoothstep(1.0, 0.1, length(gl_PointCoord - 0.5) * 2.0), 1.0); }',
   }));
   dust.frustumCulled = false;
+  dust.renderOrder = GLOWS;
   return dust;
 }
 
@@ -163,6 +164,7 @@ function moonbeams(): THREE.Mesh[] {
   });
   return [[62, 26, 22, 9, 0.3], [44, 27, 4, 7, 1.2], [20, 28, 26, 8, 2.1], [-34, 46, -20, 10, 1.8], [-62, 46, -4, 9, 0.6]].map(([x, y, z, wide, turn]) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, 70), beam);
+    m.renderOrder = GLOWS;
     m.rotation.set(0.34, turn!, 0.36, 'YXZ');
     m.position.set(x!, y!, z!);
     return m;

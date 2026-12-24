@@ -1,4 +1,4 @@
-// What stands on the bough is where nobody walks through it, and leaves room to get past.
+// Nobody walks through what stands on the bough. That there is room to get past is tested by A2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';

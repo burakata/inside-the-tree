@@ -198,6 +198,9 @@ const SNOW_HELPERS = /* glsl */ `
     return light;
   }`;
 
+// What is see-through is drawn in this order: things that stand free after what may be seen behind them, light in the air after both.
+export const FREE = 1, GLOWS = 2;
+
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
 // How a thing gets out of the way: with a hole where the star is behind it, or whole, by `shown`.

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Vec } from '../rules/ground.ts';
 import type { Lamps } from './lamps.ts';
-import { AIR, air, solid, type Material } from './shade.ts';
+import { AIR, air, FREE, type Material, solid } from './shade.ts';
 import { join, paint, smoothstep, vec } from './shapes.ts';
 
 export const DOUGH = ['#a9622c', '#9c5827', '#b56d35'], BISCUIT = ['#c98545', '#c07a3a', '#d08f50', '#b9733c'], ICING = '#fbf1e6';
@@ -29,7 +29,7 @@ export type Free = { group: THREE.Group; at: Vec; r: number; shown: { value: num
 
 export function standing(parts: Parts, at: Vec, r: number, lamps: Lamps): Free {
   const shown = { value: 1 }, group = baked([parts], oven(shown), lamps);
-  for (const mesh of group.children) mesh.renderOrder = 1; // after what may be seen through it
+  for (const mesh of group.children) mesh.renderOrder = FREE;
   return { group, at, r, shown };
 }
 
@@ -37,10 +37,10 @@ const GHOST = 0.4; // how much is left of what hides the star
 
 /** Fades what is between the eye and the star to a ghost, and leaves it out when it is so close that it would fill the picture. */
 export function stepAside(free: Free[], eye: Vec, star: Vec): void {
-  // The last part of the line to the star does not count: the star may stand at the door.
-  const x = star.x - eye.x, z = star.z - eye.z, long = x * x + z * z + 0.01;
+  // The last part of the line to the star, a little more than r, does not count: the star may stand at the door.
+  const x = star.x - eye.x, z = star.z - eye.z, long = x * x + z * z + 0.01, far = Math.sqrt(long);
   for (const { group, at, r, shown } of free) {
-    const t = Math.min(Math.max(((at.x - eye.x) * x + (at.z - eye.z) * z) / long, 0), 0.7), clear = (off: number) => smoothstep(off, r, r * 1.75);
+    const t = Math.min(Math.max(((at.x - eye.x) * x + (at.z - eye.z) * z) / long, 0), 1 - (1.2 * r) / far), clear = (off: number) => smoothstep(off, r, r * 1.75);
     const least = GHOST * smoothstep(Math.hypot(eye.x - at.x, eye.z - at.z), r * 1.75, r * 3);
     shown.value = Math.abs(eye.y - at.y) > 9 ? 1 : least + (1 - least) * clear(Math.hypot(eye.x + x * t - at.x, eye.z + z * t - at.z));
     group.visible = shown.value > 0.01;

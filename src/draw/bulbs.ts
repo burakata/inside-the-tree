@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { beside } from '../rules/ground.ts';
 import type { Place } from '../places/place.ts';
 import type { Lamps } from './lamps.ts';
-import { AIR, air, solid } from './shade.ts';
+import { AIR, air, GLOWS, solid } from './shade.ts';
 import { dice, join, lerp, paint, vec } from './shapes.ts';
 
 export type Bulb = { p: THREE.Vector3; colour: string; when: number; size: number };
@@ -158,5 +158,6 @@ export function drawHalos(halos: Halo[]): THREE.Points {
       }`,
   }));
   points.frustumCulled = false;
+  points.renderOrder = GLOWS;
   return points;
 }

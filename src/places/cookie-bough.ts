@@ -45,7 +45,7 @@ function side(id: string, half: number, line: Vec[]): Way {
 }
 
 const main = mainPieces(), mainLength = main.reduce((sum, way) => sum + lengthOf(way), 0);
-const GATE = { main: 9.7, open: 2.7 }, FIRST_POST = 13.4, BETWEEN = 7.4, EACH = 4; // the lights begin behind the gate, with four bulbs between two posts
+const GATE = { main: 9.7, tower: 3.25 }, FIRST_POST = 13.4, BETWEEN = 7.4, EACH = 4; // the lights begin behind the gate, with four bulbs between two posts
 const posts = Array.from({ length: Math.floor((mainLength - FIRST_POST - 8) / BETWEEN) + 1 }, (_, i) => FIRST_POST + i * BETWEEN);
 
 const land: Ground = {
@@ -84,7 +84,7 @@ const upright = ({ x, y, z }: Vec, r: number, high: number): Solid => ({ x, y, z
 const solids = [
   ...posts.map((far) => upright(beside(land, far).p, 0.15, 3)),
   ...cookies.map((p) => upright(p, 0.6, 2.2)),
-  ...[-1, 1].map((m) => upright(beside(land, GATE.main, m * (GATE.open + 0.55)).p, 0.6, 4)),
+  ...[-1, 1].map((m) => upright(beside(land, GATE.main, m * GATE.tower).p, 0.6, 4)),
   ...houses.map((house) => upright(house.at, 1.45 * house.size, 4)),
   { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
 ];
