@@ -10,12 +10,17 @@ const F4 = 349.23, LOUD = 0.55;
 export type Sound = { wake(): void; hush(quiet: boolean): void; note(bulb: number, after: number): void; shine(): void; moves(events: StarEvent[]): void };
 
 export function createSound(): Sound {
+  // Built while the game loads, because building it takes a quarter of a second or more.
   let box: ReturnType<typeof openBox> | null = null;
+  try {
+    box = openBox();
+  } catch {
+    // A computer without sound plays in silence.
+  }
   return {
     // Browsers allow sound only after the first key or click.
     wake() {
-      box ??= openBox();
-      void box.context.resume();
+      void box?.context.resume();
     },
     // Nothing plays on behind another tab.
     hush(quiet) {

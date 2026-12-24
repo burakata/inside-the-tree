@@ -11,7 +11,7 @@ test('a computer that cannot keep up gets less to draw within seconds, and as mu
   const quality = createQuality(() => {}), before = quality.scale;
   run(quality, 60, 2);
   run(quality, 30, 4);
-  assert.ok(quality.scale < before - 0.1, `still ${quality.scale}`);
+  assert.ok(quality.scale < before - 0.05, `still ${quality.scale}`);
   run(quality, 60, 60);
   assert.ok(quality.scale >= before && detail.share === 1, `stuck at ${quality.scale} and ${detail.share}`);
 });

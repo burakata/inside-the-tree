@@ -42,4 +42,4 @@ and the scope document disagree, the scope document wins.
 | 2026-12-24 | The ledge and the stair are made of biscuits and icing | The neighbourhood is called Cookie Bough, and everything is made of something | Proposed |
 | 2026-12-24 | The layout of a place is written by the lead, with the rules and tests written by the implementer | Where a bough bends is decided by looking at it | Proposed |
 | 2026-12-24 | Light from bulbs and windows is worked out once while loading and stored in the shapes | Hundreds of lamps cost nothing while playing. This is what makes 45 frames a second possible | Proposed |
-| 2026-12-24 | When the computer cannot keep up, the picture gets a little less sharp first, and loses needles after that. It gets both back when there is room | Losing a little sharpness is seen less than losing needles | Proposed |
+| 2026-12-24 | When the computer cannot keep up, the picture gets a little less sharp first, and loses needles after that. It begins with little of both and gets more when there is room | Losing a little sharpness is seen less than losing needles, and a picture that jerks is seen more than either | Proposed |

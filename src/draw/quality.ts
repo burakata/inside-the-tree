@@ -1,4 +1,5 @@
 // Keeps the picture smooth: when the computer cannot keep up, it draws a little less, and more again when it can.
+// It begins with little, because more needles are hardly noticed and a picture that jerks is.
 import { detail } from './needles.ts';
 
 const SLOW = 20.5, VERY_SLOW = 26, EASY = 18.3; // milliseconds a frame takes; most screens show one every 16.7
@@ -11,7 +12,7 @@ export type Quality = { scale: number; watch(seconds: number): void };
 export function createQuality(changed: () => void): Quality {
   let sum = 0, count = 0, settled = 0, calm = 0, patience = PATIENCE, trying = false;
   const quality: Quality = {
-    scale: 0.7, // of the full size of the window, in each direction
+    scale: 0.6, // of the full size of the window, in each direction
     watch(seconds) {
       seconds = Math.min(seconds, 0.05); // one late frame is something else holding the page up; many of them still count
       if (settled < SETTLING) {

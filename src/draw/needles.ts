@@ -4,8 +4,8 @@ import type { Lamps } from './lamps.ts';
 import { AIR, air } from './shade.ts';
 import { clamp, dice, UP, vec, type Dice } from './shapes.ts';
 
-// How much is drawn. quality.ts lowers `share` on a slow computer; mirrors draw with a small one.
-export const detail = { share: 1 };
+// How much is drawn. quality.ts changes `share` to suit the computer; mirrors draw with a small one.
+export const detail = { share: 0.6 };
 
 export type Twig = { p: THREE.Vector3; way: THREE.Vector3; size: number; frost: number };
 type FrondPlan = { rows: number; sides: number; sideRows: number; wide: number; long: number; bits: number; full: number; least: number };
