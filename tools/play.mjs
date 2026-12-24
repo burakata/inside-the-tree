@@ -3,7 +3,8 @@
 //   changes the size of the window.
 // wish: finds the three buttons off and on the main way, gives them to the gingerbread child and watches the lights.
 //   Looks at the map before, in between and after.
-// `npm run play` plays both, `npm run play wish` only one.
+// two: the same with two players. The keys of both are held at once all the way, and the robin fetches the third button.
+// `npm run play` plays all, `npm run play wish` only one.
 import { mkdir } from 'node:fs/promises';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { beside } from '../src/rules/ground.ts';
@@ -15,6 +16,7 @@ const parts = process.argv.slice(2);
 await mkdir('tmp', { recursive: true });
 if (!parts.length || parts.includes('way')) await playTheWay();
 if (!parts.length || parts.includes('wish')) await playTheWish();
+if (!parts.length || parts.includes('two')) await playTheWish('two');
 
 function say(what, good = true) {
   console.log(good ? 'ok  ' : 'FAIL', what);
@@ -73,11 +75,11 @@ async function playTheWay() {
   }
 }
 
-async function playTheWish() {
-  const { ground, things, residents, oven, mainLength } = cookieBough;
-  const { page, errors, close } = await openGame({ address: '?test', width: 1280, height: 720 }), { keyboard } = page;
+async function playTheWish(who = 'one') {
+  const { ground, things, residents, oven, mainLength } = cookieBough, two = who === 'two';
+  const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720 }), { keyboard } = page;
   const now = () => page.evaluate(() => ({ ...window.GAME.star.p, yaw: window.GAME.view.yaw + window.GAME.view.look.x, ...window.GAME.progress, watching: window.GAME.watching() }));
-  const picture = (name) => page.screenshot({ path: `tmp/play-${name}.png` });
+  const picture = (name) => page.screenshot({ path: `tmp/play-${two ? 'two-' : ''}${name}.png` });
   const map = async (name) => {
     await keyboard.press('KeyM');
     await page.waitForTimeout(500);
@@ -88,7 +90,9 @@ async function playTheWish() {
     say(`the map opens and closes, ${name}`, opened && await page.locator('.card').isHidden());
   };
   const held = new Set();
-  const hold = async (keys) => {
+  // The second player flies in circles while the first one walks.
+  const hold = async (star, robin = two && star.length ? [['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][Math.floor(Date.now() / 600) % 4]] : []) => {
+    const keys = [...star, ...robin];
     for (const key of held) if (!keys.includes(key)) { held.delete(key); await keyboard.up(key); }
     for (const key of keys) if (!held.has(key)) { held.add(key); await keyboard.down(key); }
   };
@@ -103,6 +107,24 @@ async function playTheWish() {
         await page.waitForTimeout(40);
       }
     }
+  };
+  // Flies the robin to a thing with the arrows, and sends it there.
+  const send = async (at) => {
+    const off = () => page.evaluate(({ x, y, z }) => {
+      const { robin, view } = window.GAME, p = view.camera.position.clone().set(x, y + 0.5, z).project(view.camera);
+      return { x: p.x - robin.x, y: p.y - robin.y };
+    }, at);
+    for (const since = Date.now(); Date.now() - since < 12_000;) {
+      const { x, y } = await off();
+      if (Math.hypot(x, y) < 0.15) break;
+      await hold([], [...(Math.abs(x) > 0.08 ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(Math.abs(y) > 0.08 ? [y > 0 ? 'ArrowUp' : 'ArrowDown'] : [])]);
+      await page.waitForTimeout(30);
+    }
+    await keyboard.press('Enter');
+    await page.waitForTimeout(700);
+    await picture('fetches');
+    await page.waitForTimeout(1600);
+    await hold([]);
   };
   const main = (from, to, step = 5) => Array.from({ length: Math.floor(Math.abs(to - from) / step) + 1 }, (_, i) => beside(ground, from + Math.sign(to - from) * i * step, 0).p);
   const along = (id) => ground.ways.find((way) => way.id === id).points.filter((_, i) => i % 9 === 0);
@@ -133,8 +155,9 @@ async function playTheWish() {
     say('the second shows when the star shines', (await now()).found.length === 2);
 
     await walk(hollow.filter((p) => p.x < 41));
-    await walk([...main(nearest(hollow.at(-1)), 284), thing('button-plain')], 1.3);
-    say('the third lies on the way', (await now()).found.length === 3);
+    await walk([...main(nearest(hollow.at(-1)), 284), ...(two ? [] : [thing('button-plain')])], 1.3);
+    if (two) await send(thing('button-plain'));
+    say(two ? 'the robin fetches the third' : 'the third lies on the way', (await now()).found.length === 3);
     await hold([]);
     await picture('three');
     await map('three');
@@ -146,6 +169,7 @@ async function playTheWish() {
     say('the child gets its buttons', (await now()).granted.join() === 'buttons');
     for (const second of [3, 5, 7, 9, 11]) {
       await page.waitForTimeout(2000);
+      if (two) await keyboard.press('Enter');
       await picture(`lights-${second}`);
     }
     await page.waitForFunction(() => !window.GAME.watching(), null, { timeout: 20_000 });

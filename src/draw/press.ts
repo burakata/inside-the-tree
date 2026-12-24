@@ -12,6 +12,7 @@ const KEYS: Key[] = ['KeyE', 'Space'];
 
 export function createPress(): Press {
   const { mesh, pen, picture, drawn } = createNote(KEYS.length * 2);
+  (mesh.material as THREE.Material).depthFunc = THREE.AlwaysDepth; // in front of everything: a cane before it would hide the one thing that helps
   KEYS.forEach((key, i) => [0, DEEP].forEach((down, j) => {
     pen.setTransform(1, 0, 0, 1, 0, (i * 2 + j) * HIGH);
     paper(pen);

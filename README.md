@@ -6,7 +6,8 @@ and lights the tree again on the way.
 
 **Status:** being built. In the first neighbourhood, Cookie Bough, a gingerbread
 child has lost its three buttons. Find them, give them back and see what happens.
-A map shows where you are and where to go.
+A map shows where you are and where to go. A robin comes along and shows the way,
+or a second player flies it.
 
 ## Try it
 - **The trial** that chose the world: open `spike/inside-tree/index.html` with a
@@ -18,15 +19,18 @@ A map shows where you are and where to go.
   npm run build
   ```
 
-  Then open `dist/index.html` with a double click.
+  Then open `dist/index.html` with a double click. For two players, until the
+  title screen asks: add `?players=2` to the end of the address and press Enter.
 
-  | Keys | |
-  |---|---|
-  | W A S D or the arrows | Walk. Holding only forward follows the way |
-  | Space | Jump. Keep it held to float |
-  | E or Enter | Shine. Beside the child, with all three buttons: give them back |
-  | Drag with the mouse | Look round |
-  | M, or the button at the top right | The map. The same again closes it, and so does Escape |
+  | Keys | One player | Two players |
+  |---|---|---|
+  | W A S D | Walk. Holding only forward follows the way | The star walks |
+  | The arrows | Walk | The robin flies |
+  | Space | Jump. Keep it held to float | The same |
+  | E | Shine. Beside the child, with all three buttons: give them back | The same |
+  | Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
+  | Drag with the mouse | Look round | The same |
+  | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
 
 ## What is where
 | | |
