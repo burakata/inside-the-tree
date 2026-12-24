@@ -305,34 +305,35 @@ it.**
 **Produces**
 ```ts
 export type Thing = { id: string; at: Vec; cover?: 'snow' | 'dark' };
-export type Wish = { id: string; needs: string[]; giveTo?: string; big?: boolean };
-export type Progress = { front: number; found: string[]; granted: string[]; doors: number[]; ended: boolean };
+export type Wish = { id: string; from: string; needs: string[] };
+export type Resident = { id: string; at: Vec };
+export type Progress = { front: number; open: string[]; found: string[]; granted: string[] };
 export function fresh(): Progress;
-export function uncover(t: Thing, by: 'jump' | 'robin' | 'shine'): boolean; // snow: jump or robin, dark: shine
-export function take(p: Progress, t: Thing, open: boolean): boolean;
-export function settle(p: Progress, wishes: Wish[], near?: string): Wish | null; // the wish that has just come true
-export type Deed = { does: 'give' | 'open' | 'board' | 'shine'; id?: string };
-export function deedAt(p: Progress, place: Place, at: Vec): Deed;                 // what E does here (R8)
+export function uncover(p: Progress, things: Thing[], at: Vec, by: 'jump' | 'robin' | 'shine'): string[];
+export function take(p: Progress, things: Thing[], at: Vec): string[];
+export function canGive(p: Progress, place: Pick<Place, 'wishes' | 'residents'>, at: Vec): Wish | null; // what E does here (R8)
+export function grant(p: Progress, wish: Wish): void;
+export function sweep(front: number, until: number, dt: number): number; // lights.ts
 ```
-What lies open is picked up by touching it. `deedAt` looks 2.5 around the star
-and gives `shine` where there is nothing to do.
-`Place` gains `things: Thing[]`, `wishes: Wish[]` and
-`residents: { id: string; at: Vec }[]`.
+What lies open is picked up by touching it. Where nothing can be given, E makes
+the star shine. Doors, rides and the ending join `Progress` in the steps that
+build them.
+`Place` gains `things`, `wishes` and `residents`.
 
 - [ ] A3: all six orders of the three buttons, with and without the robin, end
-      with `settle(p, wishes, 'ginger')?.id === 'buttons'`. After every single
+      with `canGive` beside the child giving the wish `buttons`. After every single
       action, each button is either found or stands on ground that can be
       reached.
-- [ ] Rule tests: nothing is granted with two buttons; a wish comes true once;
-      `deedAt` gives `give` beside the child with three buttons, `shine` on an
-      empty bough.
+- [ ] Rule tests: nothing can be given with two buttons; a wish comes true once;
+      snow opens for a jump and not for walking, the dark for shining.
 - [ ] Buttons: `button-plain` on the upper bough, `button-snow` at the end of
       `snow-twig`, `button-dark` in a pine cone in the `hollow`.
 
 ### Task 2.2: the child, the bakery, the light (lead)
-**Files:** create `src/draw/ginger.ts`, `src/draw/bubble.ts`,
-`src/draw/things.ts`, `src/sound/music.ts`; modify `src/draw/town.ts`,
-`src/draw/star.ts`
+**Files:** create `src/draw/folk.ts` (gingerbread people), `src/draw/life.ts`
+(what they do), `src/draw/bubble.ts`, `src/draw/things.ts`, `src/draw/spark.ts`;
+modify `src/draw/town.ts`, `src/draw/star.ts`, `src/draw/view.ts`,
+`src/sound/notes.ts`
 
 - [ ] The child waits near the trunk. Its bubble shows three empty circles that
       fill in.
@@ -344,6 +345,22 @@ and gives `shine` where there is nothing to do.
       to the music.
 - [ ] `npm run play` finds the buttons and gives them back; the speed also holds
       while the light sweeps.
+
+---
+
+## Step 2b: the map (`feature/map`)
+R35, decided by Burak after this plan was approved.
+
+- [ ] `src/rules/goal.ts` (implementer): the place to go to now, from `Progress`
+      and `Place`: the nearest button not found yet, then the child, then the end
+      of the main way. Tests for each.
+- [ ] `src/screens/map.ts` (lead): drawn from the place's own ways, so that it is
+      always true. The way winds up round the trunk, lit where the light has been.
+      A small star with its hat, the glowing place to go to, the bakery and the
+      gate as small pictures. No words.
+- [ ] A button of at least 44px at the top right and the M key open and close it,
+      Escape closes it. The game waits meanwhile, and held keys are let go.
+- [ ] Checked at 390px and 1280px, and with the keyboard alone.
 
 ---
 
