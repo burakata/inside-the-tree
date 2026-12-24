@@ -40,13 +40,16 @@ function start(renderer: THREE.WebGLRenderer) {
   window.addEventListener('resize', fit);
   fit();
   settle(view, ground, star);
+  star.face = view.yaw + Math.PI; // it greets whoever opens the game
   window.addEventListener('keydown', () => sound.wake());
+  document.addEventListener('visibilitychange', () => sound.hush(document.hidden));
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault()); // a menu would swallow the release of a held key
   canvas.addEventListener('pointerdown', (event) => {
     sound.wake();
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (event.buttons) lookAround(view, event.movementX, event.movementY);
+    if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
   if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world, front: () => front } });
@@ -59,13 +62,13 @@ function start(renderer: THREE.WebGLRenderer) {
       shine(star);
       sound.shine();
     }
-    const events = stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: keys.held.has('Space') }, ground, dt);
+    const events = stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: keys.pressed('Space') || keys.held.has('Space') }, ground, dt);
     follow(view, ground, star, Math.min(dt, 0.05));
     const spot = spotAt(ground, star.p), at = spot && mainAt(ground, spot);
     if (at !== null) {
       const passed = passBulbs(front, at, bulbs);
       front = passed.front;
-      for (const bulb of passed.lit) sound.note(bulb);
+      passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
     world.show(star, spot, front, events, dt);

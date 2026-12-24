@@ -13,6 +13,7 @@ export const air = {
   uPosts: { value: Array.from({ length: MARKS }, () => new THREE.Vector3(0, -999, 0)) },
   uTracks: { value: null as THREE.Texture | null },
   uGround: { value: 0 }, // height of the ground under the star
+  uPixels: { value: 800 }, // how many pixels high something one metre tall is, seen from one metre away
 };
 
 // Four layers of noise in one picture that repeats: r broad, g middle, b fine, a finest.
@@ -48,7 +49,7 @@ const noise = (() => {
 export const uNoise = { value: noise };
 
 export const AIR = /* glsl */ `
-  uniform float uTime, uFront, uPower;
+  uniform float uTime, uFront, uPower, uPixels;
   uniform vec3 uStar, uEye;
   // What the air looks like in a direction: dark below, blue moonlight above.
   vec3 airColour(vec3 way) {

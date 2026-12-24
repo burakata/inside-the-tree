@@ -8,7 +8,7 @@ import { dice, join, paint, vec } from './shapes.ts';
 import { trunkRadius, type Tree } from './tree.ts';
 
 type Bauble = { p: THREE.Vector3; r: number; colour: string; cord: number };
-export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void };
+export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, star: THREE.Object3D): void };
 
 const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff', '#ff6a1c'];
 // The large ones beside the main way: how far along it, how far to the right, how high, how big.
@@ -49,23 +49,27 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
       return root;
     },
     // Looks round from the large bauble nearest to the eye, one side of six at a time.
-    reflect(renderer, scene) {
+    reflect(renderer, scene, star) {
       const eye = air.uEye.value.clone(), now = large.reduce((a, b) => (a.p.distanceToSquared(eye) < b.p.distanceToSquared(eye) ? a : b));
       const all = now !== nearest && !nearest;
       nearest = now;
       if (!all && frame++ % REST) return;
-      const target = renderer.getRenderTarget(), share = detail.share;
+      if (cube.coordinateSystem !== renderer.coordinateSystem) { // points the six cameras, once
+        cube.coordinateSystem = renderer.coordinateSystem;
+        cube.updateCoordinateSystem();
+      }
+      const target = renderer.getRenderTarget(), share = detail.share, away = [...hidden, star]; // the glass draws the star itself
       cube.position.copy(now.p);
       cube.updateMatrixWorld(true);
       air.uEye.value.copy(now.p);
       detail.share = 0.12;
-      for (const thing of hidden) thing.visible = false;
+      for (const thing of away) thing.visible = false;
       for (let i = 0; i < (all ? 6 : 1); i++) {
         renderer.setRenderTarget(picture, side);
         renderer.render(scene, cube.children[side] as THREE.PerspectiveCamera);
         side = (side + 1) % 6;
       }
-      for (const thing of hidden) thing.visible = true;
+      for (const thing of away) thing.visible = true;
       detail.share = share;
       air.uEye.value.copy(eye);
       renderer.setRenderTarget(target);
@@ -127,7 +131,7 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
     void main() {
       vec3 n = normalize(vN), v = normalize(uEye - vP), r = reflect(-v, n);
       float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-      vec3 seen = min(textureCube(uMirror, vec3(-r.x, r.y, r.z)).rgb, vec3(9.0)), tint = mix(vColour, vec3(1.0), 0.10 + rim * 0.65);
+      vec3 seen = min(textureCube(uMirror, r).rgb, vec3(9.0)), tint = mix(vColour, vec3(1.0), 0.10 + rim * 0.65);
       vec3 c = vColour * (0.035 + night(n) * 0.40 + starlight(vP, n, 0.15) * 0.22) + seen * tint * (0.95 + rim * 0.6);
       vec2 me = star(r, uStar + vec3(0.0, 0.2, 0.0) - vP);
       c = mix(c, vec3(1.0, 0.62, 0.20) * 1.7 * mix(vColour, vec3(1.0), 0.55), me.x) + vec3(1.0, 0.6, 0.25) * tint * me.y * uPower;

@@ -1,9 +1,9 @@
 // The view turns the keys into directions, so it decides whether a child who only holds "forward" gets anywhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createView, follow, inTheWorld, settle } from '../../src/draw/view.ts';
+import { createView, follow, inTheWorld, lookAround, settle } from '../../src/draw/view.ts';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import type { Vec } from '../../src/rules/ground.ts';
+import { spotsAt, type Vec } from '../../src/rules/ground.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
 
 const { ground, start } = cookieBough, STEP = 1 / 60;
@@ -47,4 +47,69 @@ test('whoever turns round in the clearing walks straight out of it again', () =>
   assert.equal(view.on?.id, 'clearing');
   walk(BACK, 5);
   assert.equal(view.on?.id, 'upper-bough');
+});
+
+// A star on the upper bough with the view behind it, and hands on the keys and the mouse.
+function onTheBough() {
+  const star = newStar(ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-60)!), view = createView();
+  settle(view, ground, star);
+  const hold = (x: number, y: number, seconds: number, drag = 0) => {
+    const length = Math.hypot(x, y) || 1;
+    for (let time = 0; time < seconds; time += STEP) {
+      if (drag) lookAround(view, drag * STEP, 0);
+      stepStar(star, { ...inTheWorld(view, ground, star, { x: x / length, y: y / length }), jump: false }, ground, STEP);
+      follow(view, ground, star, STEP);
+    }
+  };
+  // How the star moves as seen on the screen: x to the right, y into the picture.
+  const onScreen = () => {
+    const yaw = view.yaw + view.look.x, speed = Math.hypot(star.v.x, star.v.z), f = { x: Math.sin(yaw), z: Math.cos(yaw) };
+    return { x: (-star.v.x * f.z + star.v.z * f.x) / speed, y: (star.v.x * f.x + star.v.z * f.z) / speed };
+  };
+  return { star, view, hold, onScreen };
+}
+
+test('after walking back, rolling from key to key never leaves them the wrong way round', () => {
+  const right = onTheBough();
+  right.hold(0, -1, 2.5);
+  right.hold(1, -1, 0.3);
+  right.hold(1, 0, 0.3);
+  assert.ok(right.onScreen().x > 0.7, `right walks ${right.onScreen().x}`);
+
+  const forward = onTheBough();
+  forward.hold(0, -1, 2.5);
+  forward.hold(1, -1, 0.2);
+  forward.hold(1, 0, 0.2);
+  forward.hold(1, 1, 0.2);
+  forward.hold(0, 1, 1);
+  assert.ok(forward.onScreen().y > 0.7, `forward walks ${forward.onScreen().y}`);
+});
+
+test('looking round while walking forward does not turn the star back', () => {
+  const { view, hold } = onTheBough();
+  hold(0, 1, 3, 560); // looks over its shoulder and stays like that
+  assert.equal(view.back, false);
+});
+
+test('a long drag is not wound back turn by turn', () => {
+  const { view, hold } = onTheBough();
+  lookAround(view, 1800, 0);
+  assert.ok(Math.abs(view.look.x) <= Math.PI, `${view.look.x}`);
+  hold(0, 1, 0.1);
+});
+
+test('dragging never puts the eye under the snow', () => {
+  for (const way of ground.ways) {
+    for (const part of [0.15, 0.5, 0.85]) {
+      const star = newStar(way.points[Math.floor(way.points.length * part)]!), view = createView();
+      settle(view, ground, star);
+      lookAround(view, 0, -900);
+      for (let time = 0; time < 3; time += STEP) {
+        stepStar(star, { x: 0, z: 0, jump: false }, ground, STEP);
+        follow(view, ground, star, STEP);
+      }
+      const eye = view.camera.position, under = spotsAt(ground, { x: eye.x, y: eye.y + 2.5, z: eye.z }).filter((spot) => Math.abs(spot.y - star.p.y) < 3);
+      for (const spot of under) assert.ok(eye.y > spot.y + 0.25, `${way.id} ${part}: the eye is ${(spot.y - eye.y).toFixed(2)} under ${spot.id}`);
+    }
+  }
 });

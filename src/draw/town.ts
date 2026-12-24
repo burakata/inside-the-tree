@@ -1,6 +1,6 @@
 // The town in the trunk: doors and windows cut into the bark, the bakery, and gingerbread houses on its square.
 import * as THREE from 'three';
-import type { Ground, Vec } from '../rules/ground.ts';
+import type { Ground, Pad, Vec } from '../rules/ground.ts';
 import type { Halo } from './bulbs.ts';
 import { ALWAYS, type Lamps } from './lamps.ts';
 import { AIR, air, solid, type Material } from './shade.ts';
@@ -15,17 +15,17 @@ type Made = { parts: Parts; lamps: { p: THREE.Vector3; colour: string; power: nu
 type House = Made & { at: THREE.Vector3 };
 export type Town = {
   halos: Halo[];
-  chimneys: THREE.Vector3[];
+  mounds: Pad[]; // the snow the free houses stand on, outside where the star walks
   build(): THREE.Group;
   hide(eye: THREE.Vector3): void; // leaves out the houses that are behind the trunk
 };
 
 const SIDES = 6, STOREY = 22; // the town is drawn in blocks: so many round the trunk, each so high
 
-export function createTown(ground: Ground, bakery: Vec, lamps: Lamps): Town {
+export function createTown(ground: Ground, bakery: Pad, lamps: Lamps): Town {
   const chance = dice(12), { roll, pick } = chance;
   const blocks: { group: THREE.Group; out: THREE.Vector3 }[] = [];
-  const houses: House[] = [], chimneys: THREE.Vector3[] = [], taken: [number, number][] = [];
+  const houses: House[] = [], mounds: Pad[] = [], taken: [number, number][] = [];
 
   const put = (house: Made, p: THREE.Vector3, turn: number, size: number) => {
     const move = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(UP, turn), vec(size, size, size));
@@ -50,7 +50,7 @@ export function createTown(ground: Ground, bakery: Vec, lamps: Lamps): Town {
   for (const { p, colour, power } of lit) lamps.add(p, new THREE.Color(colour).lerp(new THREE.Color('#fff'), 0.4), power * 0.42, ALWAYS);
 
   return {
-    chimneys,
+    mounds,
     halos: lit.map(({ p, colour, power }) => ({ p, colour, size: 3.1 * Math.max(power, 0.7), when: ALWAYS, power: 0.26 })),
     build() {
       const root = new THREE.Group(), kinds = ['biscuit', 'icing', 'plain', 'gold', 'snow', 'candy', 'pane'] as const;
@@ -90,7 +90,7 @@ export function createTown(ground: Ground, bakery: Vec, lamps: Lamps): Town {
         if (run < next) return;
         next += GAP;
         const degrees = (Math.atan2(p.z, p.x) * 180) / Math.PI, door = count++ % 3 === 1;
-        if (way.kind === 'ledge' && Math.hypot(p.x - bakery.x, p.z - bakery.z) < 9.2) return taken.push([degrees, p.y + 2]), undefined;
+        if (way.kind === 'ledge' && Math.hypot(p.x - bakery.at.x, p.z - bakery.at.z) < 9.2) return taken.push([degrees, p.y + 2]), undefined;
         intoTrunk(front(door, true, true), degrees, p.y + (door ? 0.1 : 1.1), door ? 1.12 : 1);
       });
     }
@@ -107,16 +107,16 @@ export function createTown(ground: Ground, bakery: Vec, lamps: Lamps): Town {
     }
   }
 
-  // The bakery in the trunk, and three small houses round the square in front of it.
+  // The bakery in the trunk, and three small houses round the square in front of it, with their doors at its edge.
   function square() {
-    const degrees = (Math.atan2(bakery.z, bakery.x) * 180) / Math.PI;
-    put(bakeryFront(), round(degrees, trunkRadius(bakery.y) + 0.45, bakery.y + 0.1), Math.PI / 2 - (degrees * Math.PI) / 180, 1);
+    const degrees = (Math.atan2(bakery.at.z, bakery.at.x) * 180) / Math.PI;
+    put(bakeryFront(), round(degrees, trunkRadius(bakery.at.y) + 0.45, bakery.at.y + 0.1), Math.PI / 2 - (degrees * Math.PI) / 180, 1);
     const out = round(degrees, 1, 0), side = vec(-out.z, 0, out.x);
-    for (const [away, across, size, tall] of [[3.9, -3.3, 1, 2.1], [4.9, 0.4, 1.15, 2.5], [2.8, 4.2, 0.95, 2.0]] as const) {
-      const p = vec(bakery.x, bakery.y + 0.02, bakery.z).addScaledVector(out, away).addScaledVector(side, across), back = vec(bakery.x, 0, bakery.z).addScaledVector(out, -2).sub(p);
+    for (const [aside, size, tall] of [[-0.75, 1, 2.1], [0.08, 1.15, 2.5], [0.95, 0.95, 2.0]] as const) {
+      const away = bakery.r + 1.35 * size, p = vec(bakery.at.x, bakery.at.y + 0.02, bakery.at.z).addScaledVector(out, Math.cos(aside) * away).addScaledVector(side, Math.sin(aside) * away), back = vec(bakery.at.x, 0, bakery.at.z).addScaledVector(out, -2).sub(p);
       const house = cottage(tall), turn = Math.atan2(back.x, back.z);
       put(house, p, turn, size);
-      chimneys.push(vec(0.55, tall + 1.75, -0.2).multiplyScalar(size).applyAxisAngle(UP, turn).add(p));
+      mounds.push({ id: `house ${mounds.length}`, at: vec(p.x, bakery.at.y - 0.04, p.z), r: 2.2 * size });
     }
   }
 

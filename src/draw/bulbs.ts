@@ -128,7 +128,6 @@ const bulbMaterial = new THREE.ShaderMaterial({
 /* ----- the haze round every light ----- */
 
 export type Halo = { p: THREE.Vector3; colour: string; size: number; when: number; power: number };
-export const uPixels = { value: 800 }; // how many pixels high something one metre away and one metre tall is
 
 export function drawHalos(halos: Halo[]): THREE.Points {
   const shape = new THREE.BufferGeometry(), count = halos.length;
@@ -142,7 +141,7 @@ export function drawHalos(halos: Halo[]): THREE.Points {
   shape.setAttribute('aColour', new THREE.BufferAttribute(colour, 3));
   shape.setAttribute('aMore', new THREE.BufferAttribute(more, 2));
   const points = new THREE.Points(shape, new THREE.ShaderMaterial({
-    uniforms: { ...air, uPixels },
+    uniforms: { ...air },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -150,7 +149,6 @@ export function drawHalos(halos: Halo[]): THREE.Points {
       ${AIR}
       attribute vec3 aColour;
       attribute vec2 aMore;
-      uniform float uPixels;
       varying vec3 vC;
       void main() {
         vec4 e = viewMatrix * vec4(position, 1.0);

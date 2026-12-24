@@ -96,7 +96,9 @@ const material = new THREE.ShaderMaterial({
       vec3 root = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
       // What stands before the star thins away instead of turning to dots.
       float thin = clearOf(root);
-      vec4 w = modelMatrix * instanceMatrix * vec4(position + aOff * mix(uWide, min(uWide, 1.4), stem) * thin, 1.0);
+      // Never thinner than two pixels, or a needle far away breaks up into dots.
+      float least = distance(root, uEye) / (uPixels * max(length(aOff) * length(instanceMatrix[0].xyz), 0.00001));
+      vec4 w = modelMatrix * instanceMatrix * vec4(position + aOff * max(mix(uWide, min(uWide, 1.4), stem), least) * thin, 1.0);
       vec3 p = w.xyz;
       w.xyz += vec3(sin(uTime * 0.9 + iMore.y * 6.3 + p.x * 0.2), 0.7 * sin(uTime * 0.7 + iMore.y * 11.0), cos(uTime * 0.8 + iMore.y * 8.0)) * 0.09 * out1 * out1;
       vec3 push = p - uStar;

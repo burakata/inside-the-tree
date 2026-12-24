@@ -12,7 +12,9 @@ const BISCUIT = ['#c98545', '#c07a3a', '#d08f50', '#b9733c'];
 
 export type Ways = { build(lamps: Lamps): THREE.Group; twigs(): Twig[][] };
 
-export function createWays(ground: Ground): Ways {
+// `mounds` are clearings the star cannot walk on.
+export function createWays(ground: Ground, mounds: Pad[]): Ways {
+  const pads = [...ground.pads, ...mounds];
   const chance = dice(4), { roll, pick } = chance;
   const boughs = ground.ways.filter((way) => way.kind === 'bough'), ledges = ground.ways.filter((way) => way.kind === 'ledge');
   const stairs = ground.ways.filter((way) => way.kind === 'stair');
@@ -21,14 +23,14 @@ export function createWays(ground: Ground): Ways {
     build(lamps) {
       const root = new THREE.Group();
       const add = (parts: THREE.BufferGeometry[], material: THREE.Material) => root.add(new THREE.Mesh(lamps.bake(join(parts)), material));
-      add([...boughs.map(snowOnBough), ...ground.pads.map(snowOnPad)], solid('snow', { bothSides: true }));
-      add([...boughs.map(underBough), ...ground.pads.map(underPad)], solid('bark'));
+      add([...boughs.map(snowOnBough), ...pads.map(snowOnPad)], solid('snow', { bothSides: true }));
+      add([...boughs.map(underBough), ...pads.map(underPad)], solid('bark'));
       const slabs = [...ledges.flatMap(paving), ...stairs.flatMap(stairSteps)];
       add(slabs, solid('biscuit'));
       add([...ledges.map(mortar), ...ledges.flatMap(drips), ...stairs.flatMap(sugar)], solid('icing', { bothSides: true }));
       return root;
     },
-    twigs: () => [...boughs.flatMap((way) => twigsAlong(way)), ...ground.pads.map(twigsRound)],
+    twigs: () => [...boughs.flatMap((way) => twigsAlong(way)), ...pads.map(twigsRound)],
   };
 
   // The points of a bough, carried on past both ends, because the star may stand in the round end too.
@@ -124,12 +126,11 @@ export function createWays(ground: Ground): Ways {
   }
 
   function stairSteps(way: Way): THREE.BufferGeometry[] {
-    const fine: Way = { ...way, points: finer(way.points), half: finer(way.points).map(() => way.half[0]!) };
-    return [...every(fine, 0.66)].map(({ p, along, half }) => lay(biscuit(half * 2 + 0.2, 0.7, 0.2), p.clone().addScaledVector(UP, 0.1), along));
+    return [...every(finer(way), 0.66)].map(({ p, along, half }) => lay(biscuit(half * 2 + 0.2, 0.7, 0.2), p.clone().addScaledVector(UP, 0.1), along));
   }
 
   function paving(way: Way): THREE.BufferGeometry[] {
-    const ROWS = 3, slabs: THREE.BufferGeometry[] = [], fine = { ...way, points: finer(way.points), half: finer(way.points).map(() => way.half[0]!) };
+    const ROWS = 3, slabs: THREE.BufferGeometry[] = [], fine = finer(way);
     for (let row = 0; row < ROWS; row++) {
       for (const { p, along, side, half } of every(fine, 1.45)) {
         const wide = (half * 2 + 0.3) / ROWS, d = (row - (ROWS - 1) / 2) * wide, far = Math.hypot(p.x, p.z);
@@ -153,7 +154,7 @@ export function createWays(ground: Ground): Ways {
 
   // Icing that ran down over the outer edge and set.
   function drips(way: Way): THREE.BufferGeometry[] {
-    return [...every({ ...way, points: finer(way.points), half: finer(way.points).map(() => way.half[0]!) }, 0.42)].map(({ p, side, half }) => {
+    return [...every(finer(way), 0.42)].map(({ p, side, half }) => {
       const long = roll(0.12, 0.62), drop = new THREE.CapsuleGeometry(roll(0.07, 0.12), long, 3, 8);
       return paint(drop.translate(0, -long / 2 - 0.02, 0).translate(p.x - side.x * (half + 0.2), p.y, p.z - side.z * (half + 0.2)), '#f6ece0');
     });
@@ -161,7 +162,7 @@ export function createWays(ground: Ground): Ways {
 
   // Small drifts of icing sugar at the outer end of the steps.
   function sugar(way: Way): THREE.BufferGeometry[] {
-    return [...every({ ...way, points: finer(way.points), half: finer(way.points).map(() => way.half[0]!) }, 0.66)].filter(() => chance.chance(0.7)).map(({ p, side, half }) =>
+    return [...every(finer(way), 0.66)].filter(() => chance.chance(0.7)).map(({ p, side, half }) =>
       paint(new THREE.SphereGeometry(0.5, 10, 6).scale(roll(0.7, 1.2), 0.17, roll(0.5, 0.7)).rotateY(roll(0, 3)).translate(p.x - side.x * (half - roll(0, 0.4)), p.y + 0.08, p.z - side.z * (half - roll(0, 0.4))), '#fbf4ea'));
   }
 
@@ -198,7 +199,7 @@ export function createWays(ground: Ground): Ways {
     const twigs: Twig[] = [];
     for (let turn = 0; turn < Math.PI * 2; turn += 0.42 / pad.r) {
       const way = vec(Math.cos(turn), 0, Math.sin(turn)), p = vec(pad.at.x, pad.at.y, pad.at.z).addScaledVector(way, pad.r * 0.98).add(vec(0, roll(-0.6, -0.2), 0));
-      if (covered(p, null) || Math.hypot(p.x, p.z) < 14.6) continue;
+      if (covered(p, null) || covered(p.clone().addScaledVector(way, 1.8), null) || Math.hypot(p.x, p.z) < 14.6) continue;
       twigs.push({ p, way: way.clone().add(vec(roll(-0.4, 0.4), roll(-0.25, 0.4), roll(-0.4, 0.4))), size: roll(2.2, 3.8), frost: roll(0.1, 0.8) });
       if (chance.chance(0.6)) twigs.push({ p: p.clone().add(vec(0, -0.8, 0)), way: way.clone().add(vec(0, roll(-0.9, -0.5), 0)), size: roll(2.4, 3.8), frost: roll(0, 0.3) });
     }
@@ -208,13 +209,15 @@ export function createWays(ground: Ground): Ways {
   // Would needles rooted here grow up through somewhere the star walks?
   function covered(p: Vec, own: Way | null): boolean {
     const over = (q: Vec, wide: number) => Math.abs(q.y - p.y) < 2.2 && Math.hypot(q.x - p.x, q.z - p.z) < wide;
-    return ground.pads.some((pad) => over(pad.at, pad.r - 0.3)) || ground.ways.some((way) => way !== own && way.points.some((q, i) => over(q, way.half[i]! - 0.1)));
+    return pads.some((pad) => over(pad.at, pad.r - 0.3)) || ground.ways.some((way) => way !== own && way.points.some((q, i) => over(q, way.half[i]! - 0.1)));
   }
 }
 
-function finer(points: Vec[]): Vec[] {
-  return points.flatMap((p, i) => {
-    const q = points[i + 1];
+// The same way with five times as many points, for things that are laid closer together than its own.
+function finer(way: Way): Way {
+  const points = way.points.flatMap((p, i) => {
+    const q = way.points[i + 1];
     return q ? [0, 0.2, 0.4, 0.6, 0.8].map((k) => ({ x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k, z: p.z + (q.z - p.z) * k })) : [p];
   });
+  return { ...way, points, half: points.map(() => way.half[0]!) };
 }

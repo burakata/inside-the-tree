@@ -12,7 +12,7 @@ export type View = {
   on: Spot | null; // the piece the view follows
   back: boolean; // the star goes along the piece from its end to its start
   against: number; // seconds the star has been walking towards the view
-  keys: number; // what "forward" on the keys is turned by, while a key stays down and the view swings round
+  swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
 };
 
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9;
@@ -20,7 +20,7 @@ const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Mat
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
 export function createView(): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, against: 0, keys: 0 };
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, against: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -51,15 +51,12 @@ export function wayForward(view: View, g: Ground, star: Star, distance: number):
 
 // Turns "right and forward" on the keys into a direction in the world.
 export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number; y: number }): { x: number; z: number } {
-  if (!keys.x && !keys.y) {
-    view.keys = 0;
-    return { x: 0, z: 0 };
-  }
-  const swinging = view.keys !== 0, forward = keys.y > 0 !== swinging;
-  const straight = !keys.x && forward && Math.abs(view.look.x) < 0.3;
-  const yaw = swinging || straight ? wayForward(view, g, star, 3.2) + view.keys : view.yaw + view.look.x;
+  if (keys.y >= 0) view.swung = false;
+  if (!keys.x && !keys.y) return { x: 0, z: 0 };
+  const y = view.swung ? -keys.y : keys.y, straight = !keys.x && y > 0 && Math.abs(view.look.x) < 0.3;
+  const yaw = view.swung || straight ? wayForward(view, g, star, 3.2) : view.yaw + view.look.x;
   const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
-  return { x: f.x * keys.y - f.z * keys.x, z: f.z * keys.y + f.x * keys.x };
+  return { x: f.x * y - f.z * keys.x, z: f.z * y + f.x * keys.x };
 }
 
 export function follow(view: View, g: Ground, star: Star, dt: number): void {
@@ -67,12 +64,13 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   const speed = Math.hypot(star.v.x, star.v.z), f = heading(view);
 
   // Whoever walks towards the view for a while is on the way back: the view swings round behind the star.
-  const towards = speed > 3 && (star.v.x * f.x + star.v.z * f.z) / speed < -0.7;
+  // Not when the player has turned the view by hand: then the star only walks where they look.
+  const towards = speed > 3 && Math.abs(view.look.x) < 1 && (star.v.x * f.x + star.v.z * f.z) / speed < -0.7;
   view.against = towards ? view.against + dt : 0;
   const onWay = view.on !== null && (view.on.along.x !== 0 || view.on.along.z !== 0);
-  if (onWay && view.against > TURN_ROUND && !view.keys) {
+  if (onWay && view.against > TURN_ROUND && !view.swung) {
     view.back = !view.back;
-    view.keys = Math.PI;
+    view.swung = true;
     view.against = 0;
   }
 
@@ -109,8 +107,8 @@ function place(view: View, star: Star, part: number): void {
 }
 
 export function lookAround(view: View, x: number, y: number): void {
-  view.look.x -= x * 0.005;
-  view.look.y = clamp(view.look.y + y * 0.004, -0.55, 0.95);
+  view.look.x = turnTo(0, view.look.x - x * 0.005, 1); // at most half a turn, so that it never unwinds in circles
+  view.look.y = clamp(view.look.y + y * 0.004, -0.24, 0.95); // any lower and the eye would be under the snow
 }
 
 // Puts the view where it belongs at once, as at the start.

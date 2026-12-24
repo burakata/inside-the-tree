@@ -39,7 +39,8 @@ try {
   const slowest = Math.min(...seconds.map((second) => second.fps));
   console.log(`opened in ${opened.toFixed(1)} s, walked ${seconds.length} s, slowest second ${slowest} frames`);
   if (game.errors.length) console.log(game.errors.join('\n'));
-  if (slowest < LEAST || opened > LONGEST || game.errors.length) process.exitCode = 1;
+  if (!pieces.has('clearing')) console.log('the walk ended before the clearing');
+  if (!pieces.has('clearing') || slowest < LEAST || opened > LONGEST || game.errors.length) process.exitCode = 1;
 } finally {
   await game.close();
 }

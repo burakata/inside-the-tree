@@ -4,7 +4,7 @@ import type { Place } from '../places/place.ts';
 import type { Spot } from '../rules/ground.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
 import { createBaubles } from './baubles.ts';
-import { createGarland, drawBulbs, drawHalos, uPixels } from './bulbs.ts';
+import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
 import { createLamps } from './lamps.ts';
 import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
@@ -34,11 +34,11 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
   // First every light is put in its place, then the shapes are made and lit by them.
   const garland = createGarland(place, COLOURS);
   const tree = createTree(place.ground, (p) => LATER + p.distanceTo(vec(centre.x, centre.y, centre.z)));
-  const town = createTown(place.ground, place.ground.pads.find((pad) => pad.id === 'bakery')!.at, lamps);
+  const town = createTown(place.ground, place.ground.pads.find((pad) => pad.id === 'bakery')!, lamps);
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const needles = createNeedles(lamps), ways = createWays(place.ground), star = createStar(), tracks = createTracks(), baubles = createBaubles(place.ground, tree);
+  const needles = createNeedles(lamps), ways = createWays(place.ground, town.mounds), star = createStar(), tracks = createTracks(), baubles = createBaubles(place.ground, tree);
   scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), baubles.build(lamps), star.root);
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
@@ -61,7 +61,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
     renderer.setPixelRatio(1);
     renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
     post.size(Math.round(w * scale), Math.round(h * scale));
-    uPixels.value = h * scale;
+    air.uPixels.value = h * scale;
   }
 
   return {
@@ -83,7 +83,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place): World 
     draw(camera) {
       air.uEye.value.copy(camera.position);
       town.hide(camera.position);
-      baubles.reflect(renderer, scene);
+      baubles.reflect(renderer, scene, star.root);
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
       post.finish(camera);

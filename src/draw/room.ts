@@ -1,7 +1,6 @@
 // Everything too far away to walk to: the outermost boughs and the dark living room beyond them.
 // It is painted once, while loading, on the inside of a box round the whole world. And the air in between.
 import * as THREE from 'three';
-import { uPixels } from './bulbs.ts';
 import type { Needles, Twig } from './needles.ts';
 import { AIR, air } from './shade.ts';
 import { dice, UP, vec } from './shapes.ts';
@@ -118,14 +117,13 @@ function glitter(): THREE.Points {
   shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
   shape.setAttribute('aChance', new THREE.BufferAttribute(Float32Array.from({ length: COUNT * 4 }, () => roll()), 4));
   const dust = new THREE.Points(shape, new THREE.ShaderMaterial({
-    uniforms: { ...air, uPixels },
+    uniforms: { ...air },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       ${AIR}
       attribute vec4 aChance;
-      uniform float uPixels;
       varying vec3 vC;
       void main() {
         vec3 box = vec3(38.0, 24.0, 38.0);

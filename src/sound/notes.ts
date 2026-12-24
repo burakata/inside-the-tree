@@ -7,7 +7,7 @@ const CAROL = [LINE, LINE, '2 3 4 2 3 4 5 2 3 4s 5 6 7 8 7 6 5', '5 4 3 2 1 2 3 
   .map((step) => [-1, 0, 2, 4, 5, 7, 9, 11, 12][Number(step[0])]! + (step.endsWith('s') ? 1 : 0));
 const F4 = 349.23, LOUD = 0.55;
 
-export type Sound = { wake(): void; note(bulb: number): void; shine(): void; moves(events: StarEvent[]): void };
+export type Sound = { wake(): void; hush(quiet: boolean): void; note(bulb: number, after: number): void; shine(): void; moves(events: StarEvent[]): void };
 
 export function createSound(): Sound {
   let box: ReturnType<typeof openBox> | null = null;
@@ -17,10 +17,14 @@ export function createSound(): Sound {
       box ??= openBox();
       void box.context.resume();
     },
-    note(bulb) {
+    // Nothing plays on behind another tab.
+    hush(quiet) {
+      if (box) void (quiet ? box.context.suspend() : box.context.resume());
+    },
+    note(bulb, after) {
       const step = CAROL[bulb % CAROL.length]!;
-      box?.ping(step + 12, 0.17);
-      if (bulb % 4 === 0) box?.ping(step - 12, 0.07, 0, 2.2);
+      box?.ping(step + 12, 0.17, after);
+      if (bulb % 4 === 0) box?.ping(step - 12, 0.07, after, 2.2);
     },
     shine: () => [19, 24].forEach((step, i) => box?.ping(step, 0.11, i * 0.07)),
     moves(events) {
