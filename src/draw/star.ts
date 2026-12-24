@@ -4,7 +4,7 @@ import { WALK, type Star, type StarEvent } from '../rules/star.ts';
 import { AIR, air } from './shade.ts';
 import { haze } from './spark.ts';
 
-export type StarFigure = { root: THREE.Group; show(star: Star, events: StarEvent[], points: number, dt: number): void }; // points: how many of its points glow
+export type StarFigure = { root: THREE.Group; hat: THREE.Object3D; show(star: Star, events: StarEvent[], points: number, dt: number): void }; // points: how many of its points glow
 
 const POINTS = 5, AROUND = 120, RINGS = 16, WAIST = 0.56, THICK = 0.4;
 const TIP = Math.PI / 2 - (Math.PI * 2) / POINTS; // where the first point to glow is: the one on the right, seen from the front
@@ -18,12 +18,15 @@ export function createStar(): StarFigure {
   const face = createFace(), legs = createLegs();
   tip.mesh.position.set(Math.cos(TIP) * 0.86, Math.sin(TIP) * 0.86, 0);
   tip.mesh.scale.setScalar(1.7);
-  star.add(face.root, createHat(), tip.mesh);
+  const hat = new THREE.Object3D(); // the top of it, where a bird can sit
+  hat.position.set(0.16, 1.32, -0.13);
+  star.add(face.root, createHat(), tip.mesh, hat);
   body.add(star, ...legs);
   root.add(body);
   let squash = 0, still = 0, lit = 0;
   return {
     root,
+    hat,
     show({ p, v, air: flying, face: turn, stride, shine }, events, points, dt) {
       const time = air.uTime.value, speed = Math.hypot(v.x, v.z), move = Math.min(speed / WALK, 1), swing = Math.sin(stride);
       if (events.includes('jump') || events.includes('bounce')) squash = -0.2;
