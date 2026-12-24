@@ -49,7 +49,7 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world } });
+  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world, front: () => front } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {

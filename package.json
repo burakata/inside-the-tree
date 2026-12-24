@@ -10,7 +10,9 @@
     "build": "node tools/build.mjs",
     "check": "tsc",
     "test": "node --test \"tests/**/*.test.ts\"",
-    "test:play": "npm run build && node --test \"tests/play/**/*.test.mjs\""
+    "test:play": "npm run build && node --test \"tests/play/**/*.test.mjs\"",
+    "play": "npm run build && node tools/play.mjs",
+    "speed": "npm run build && node tools/speed.mjs"
   },
   "devDependencies": {
     "@types/three": "0.188.0",

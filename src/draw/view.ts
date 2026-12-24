@@ -77,9 +77,9 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   }
 
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
-  // In a clearing there is no way to follow: the view turns gently with the star, but never right round.
-  const aside = Math.atan2(star.v.x * f.z - star.v.z * f.x, Math.max(star.v.x * f.x + star.v.z * f.z, 0));
-  const want = onWay ? wayForward(view, g, star, 5) - (view.back ? -stair : stair) : view.yaw + (speed > 0.5 ? aside * 0.4 : 0);
+  // In a clearing there is no way to follow: the view turns gently after a star that walks across it.
+  const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
+  const want = onWay ? wayForward(view, g, star, 5) - (view.back ? -stair : stair) : view.yaw + aside * 0.6;
   view.yaw = turnTo(view.yaw, want, eased(speed > 0.5 ? 2.3 : 1, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
@@ -116,8 +116,8 @@ export function lookAround(view: View, x: number, y: number): void {
 // Puts the view where it belongs at once, as at the start.
 export function settle(view: View, g: Ground, star: Star): void {
   view.on = null;
-  view.back = false;
   choose(view, g, star);
+  view.back = false; // onwards, whichever way it looked before
   view.yaw = wayForward(view, g, star, 5);
   place(view, star, 1);
 }
