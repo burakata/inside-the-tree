@@ -1,40 +1,41 @@
 // The town in the trunk: doors and windows cut into the bark, the bakery, and gingerbread houses on its square.
 import * as THREE from 'three';
-import type { Ground, Pad, Vec } from '../rules/ground.ts';
+import type { Place } from '../places/place.ts';
+import type { Pad } from '../rules/ground.ts';
+import { arch, archLine, baked, box, DOUGH, extrude, ICING, oven, pillow, piping, ring, scallops, standing, stepAside, type Free, type Parts } from './baking.ts';
 import type { Halo } from './bulbs.ts';
 import { ALWAYS, type Lamps } from './lamps.ts';
-import { AIR, air, solid, type Material } from './shade.ts';
-import { dice, join, paint, UP, vec } from './shapes.ts';
+import { dice, paint, UP, vec } from './shapes.ts';
 import { round, trunkRadius } from './tree.ts';
 
 const GLOW = ['#ffc074', '#ffcd8a', '#ffb060', '#ffdca4'], DOORS = ['#7d2620', '#2f5d49', '#2c4a72'];
-const DOUGH = ['#a9622c', '#9c5827', '#b56d35'], ICING = '#fbf1e6';
 
-type Parts = Partial<Record<Material | 'pane', THREE.BufferGeometry[]>>;
 type Made = { parts: Parts; lamps: { p: THREE.Vector3; colour: string; power: number }[] };
-type House = Made & { at: THREE.Vector3 };
+type House = Made & { at: THREE.Vector3; r: number }; // r: how wide a house is that stands free, 0 for one in the trunk
 export type Town = {
   halos: Halo[];
   mounds: Pad[]; // the snow the free houses stand on, outside where the star walks
   build(): THREE.Group;
-  hide(eye: THREE.Vector3): void; // leaves out the houses that are behind the trunk
+  // Leaves out what is behind the trunk, and fades a free house that hides the star.
+  hide(eye: THREE.Vector3, star: THREE.Vector3): void;
 };
 
 const SIDES = 6, STOREY = 22; // the town is drawn in blocks: so many round the trunk, each so high
 
-export function createTown(ground: Ground, bakery: Pad, lamps: Lamps): Town {
+export function createTown(place: Place, lamps: Lamps): Town {
+  const { ground } = place, bakery = ground.pads.find((pad) => pad.id === 'bakery')!;
   const chance = dice(12), { roll, pick } = chance;
-  const blocks: { group: THREE.Group; out: THREE.Vector3 }[] = [];
+  const blocks: { group: THREE.Group; out: THREE.Vector3 }[] = [], free: Free[] = [];
   const houses: House[] = [], mounds: Pad[] = [], taken: [number, number][] = [];
 
-  const put = (house: Made, p: THREE.Vector3, turn: number, size: number) => {
+  const put = (house: Made, p: THREE.Vector3, turn: number, size: number, r = 0) => {
     const move = new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(UP, turn), vec(size, size, size));
     for (const list of Object.values(house.parts)) for (const g of list) g.applyMatrix4(move);
     for (const lamp of house.lamps) {
       lamp.p.applyMatrix4(move);
       lamp.power *= size;
     }
-    houses.push({ ...house, at: p.clone() });
+    houses.push({ ...house, at: p.clone(), r });
   };
   // Set into the bark, looking straight out of the trunk.
   const intoTrunk = (house: Made, degrees: number, y: number, size: number) => {
@@ -53,30 +54,30 @@ export function createTown(ground: Ground, bakery: Pad, lamps: Lamps): Town {
     mounds,
     halos: lit.map(({ p, colour, power }) => ({ p, colour, size: 3.1 * Math.max(power, 0.7), when: ALWAYS, power: 0.26 })),
     build() {
-      const root = new THREE.Group(), kinds = ['biscuit', 'icing', 'plain', 'gold', 'snow', 'candy', 'pane'] as const;
-      const materials = kinds.map((kind) => (kind === 'pane' ? paneMaterial : solid(kind, { fades: true, bothSides: kind === 'snow' })));
+      const root = new THREE.Group(), materials = oven();
       const sideOf = (p: THREE.Vector3) => Math.round((Math.atan2(p.z, p.x) / (Math.PI * 2)) * SIDES + SIDES) % SIDES;
-      const free = (p: THREE.Vector3) => Math.hypot(p.x, p.z) > trunkRadius(p.y) + 2; // stands on the square, not in the trunk
       const byBlock = new Map<string, House[]>();
       for (const house of houses) {
-        const name = free(house.at) ? 'square' : `${sideOf(house.at)} ${Math.floor(house.at.y / STOREY)}`;
+        if (house.r) {
+          free.push(standing(house.parts, house.at, house.r, lamps));
+          continue;
+        }
+        const name = `${sideOf(house.at)} ${Math.floor(house.at.y / STOREY)}`;
         byBlock.set(name, [...(byBlock.get(name) ?? []), house]);
       }
       for (const block of byBlock.values()) {
-        const group = new THREE.Group(), turn = (sideOf(block[0]!.at) / SIDES) * Math.PI * 2;
-        kinds.forEach((kind, i) => {
-          const list = block.flatMap((house) => house.parts[kind] ?? []);
-          if (list.length) group.add(new THREE.Mesh(kind === 'pane' ? join(list) : lamps.bake(join(list)), materials[i]!));
-        });
-        if (!free(block[0]!.at)) blocks.push({ group, out: vec(Math.cos(turn), 0, Math.sin(turn)) });
+        const group = baked(block.map((house) => house.parts), materials, lamps), turn = (sideOf(block[0]!.at) / SIDES) * Math.PI * 2;
+        blocks.push({ group, out: vec(Math.cos(turn), 0, Math.sin(turn)) });
         root.add(group);
       }
+      for (const { group } of free) root.add(group);
       return root;
     },
-    hide(eye) {
+    hide(eye, star) {
       // How far round the trunk one can see from here, and half a block more.
       const far = Math.hypot(eye.x, eye.z), seen = Math.acos(Math.min(1, trunkRadius(eye.y) / far)) + Math.PI / SIDES + 0.15;
       for (const { group, out } of blocks) group.visible = (out.x * eye.x + out.z * eye.z) / far > Math.cos(Math.min(seen, Math.PI));
+      stepAside(free, eye, star);
     },
   };
 
@@ -111,12 +112,10 @@ export function createTown(ground: Ground, bakery: Pad, lamps: Lamps): Town {
   function square() {
     const degrees = (Math.atan2(bakery.at.z, bakery.at.x) * 180) / Math.PI;
     put(bakeryFront(), round(degrees, trunkRadius(bakery.at.y) + 0.45, bakery.at.y + 0.1), Math.PI / 2 - (degrees * Math.PI) / 180, 1);
-    const out = round(degrees, 1, 0), side = vec(-out.z, 0, out.x);
-    for (const [aside, size, tall] of [[-0.75, 1, 2.1], [0.08, 1.15, 2.5], [0.95, 0.95, 2.0]] as const) {
-      const away = bakery.r + 1.35 * size, p = vec(bakery.at.x, bakery.at.y + 0.02, bakery.at.z).addScaledVector(out, Math.cos(aside) * away).addScaledVector(side, Math.sin(aside) * away), back = vec(bakery.at.x, 0, bakery.at.z).addScaledVector(out, -2).sub(p);
-      const house = cottage(tall), turn = Math.atan2(back.x, back.z);
-      put(house, p, turn, size);
-      mounds.push({ id: `house ${mounds.length}`, at: vec(p.x, bakery.at.y - 0.04, p.z), r: 2.2 * size });
+    for (const { at, size, tall } of place.houses) {
+      const p = vec(at.x, at.y + 0.02, at.z), middle = round(degrees, Math.hypot(bakery.at.x, bakery.at.z) - 2, 0);
+      put(cottage(tall), p, Math.atan2(middle.x - p.x, middle.z - p.z), size, 1.75 * size);
+      mounds.push({ id: `house ${mounds.length}`, at: vec(p.x, at.y - 0.04, p.z), r: 2.2 * size });
     }
   }
 
@@ -216,82 +215,3 @@ export function createTown(ground: Ground, bakery: Pad, lamps: Lamps): Town {
     return { parts: { biscuit, icing, pane, plain, snow, gold, candy }, lamps: [{ p: vec(0.5, 0.9, D + 1), colour: glow, power: 1.5 }, { p: vec(1.95, 1, 0), colour: glow, power: 0.8 }, { p: vec(-1.95, 1, 0), colour: glow, power: 0.8 }] };
   }
 }
-
-/* ----- parts of houses ----- */
-
-function arch(wide: number, high: number, r = wide / 2): THREE.Shape {
-  const s = new THREE.Shape(), w = wide / 2;
-  s.moveTo(-w, 0).lineTo(w, 0).lineTo(w, high - r);
-  s.absarc(w - r, high - r, r, 0, Math.PI / 2, false);
-  s.absarc(r - w, high - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(-w, 0);
-  return s;
-}
-
-const archLine = (wide: number, high: number, r = wide / 2) => arch(wide, high, r).getPoints(8).slice(1, -1).map((p) => vec(p.x, p.y, 0));
-
-const extrude = (s: THREE.Shape, depth: number, bevel: number, colour: string, curveSegments = 8) =>
-  flatUv(paint(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments }), colour));
-
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string) => flatUv(paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour));
-
-// Walls have no baked edge of their own: 0.5 is where a biscuit is evenly golden.
-function flatUv(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const uv = g.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.5);
-  return g;
-}
-
-// Icing pressed out in a line.
-const piping = (points: THREE.Vector3[], r: number, z: number, smooth = true) => {
-  const path = new THREE.CurvePath<THREE.Vector3>();
-  if (smooth) path.add(new THREE.CatmullRomCurve3(points));
-  else for (let i = 1; i < points.length; i++) path.add(new THREE.LineCurve3(points[i - 1]!, points[i]!));
-  return paint(new THREE.TubeGeometry(path as unknown as THREE.Curve<THREE.Vector3>, smooth ? 26 : 16, r, 6).translate(0, 0, z), ICING);
-};
-
-const ring = (r: number, thick: number, x: number, y: number, z: number) => paint(new THREE.TorusGeometry(r, thick, 7, 22).translate(x, y, z), ICING);
-
-// A row of half drops of icing under the edge of a roof.
-const scallops = (long: number, count: number, r: number) => Array.from({ length: count }, (_, i) =>
-  paint(new THREE.SphereGeometry(r, 10, 6).scale(1, 0.8, 0.3).translate(((i + 0.5) / count - 0.5) * long, 0, 0), ICING));
-
-// Snow that lies on something: soft at the edges.
-function pillow(w: number, h: number, d: number, x: number, y: number, z: number, fine = true): THREE.BufferGeometry {
-  const g = fine ? new THREE.BoxGeometry(w, h, d, 6, 2, 4) : new THREE.BoxGeometry(w, h, d, 3, 1, 2), at = g.attributes.position!, normal = g.attributes.normal!, p = vec(), n = vec();
-  for (let i = 0; i < at.count; i++) {
-    const u = (at.getX(i) / w) * 2, v = (at.getZ(i) / d) * 2, up = at.getY(i) / h + 0.5, edge = Math.max(Math.abs(u) ** 6, Math.abs(v) ** 6);
-    p.set(at.getX(i) * (1 + 0.05 * up * (1 - edge)), up * h * (1 - 0.62 * edge), at.getZ(i));
-    n.set(u ** 5, 1.1, v ** 5).normalize();
-    at.setXYZ(i, p.x, p.y, p.z);
-    normal.setXYZ(i, n.x, up > 0.3 ? n.y : 0.2, n.z);
-  }
-  return paint(g.translate(x, y - h * 0.2, z), '#fff');
-}
-
-const paneMaterial = new THREE.ShaderMaterial({
-  uniforms: air,
-  side: THREE.DoubleSide,
-  vertexShader: /* glsl */ `
-    attribute vec3 color;
-    varying vec3 vColour, vP;
-    varying vec2 vUv;
-    void main() {
-      vColour = color;
-      vUv = uv;
-      vec4 w = modelMatrix * vec4(position, 1.0);
-      vP = w.xyz;
-      gl_Position = projectionMatrix * viewMatrix * w;
-    }`,
-  // Candlelight: brightest low down, and never quite still.
-  fragmentShader: /* glsl */ `
-    ${AIR}
-    varying vec3 vColour, vP;
-    varying vec2 vUv;
-    void main() {
-      float awake = step(0.5, vColour.r), house = floor(vP.y * 0.4) + floor(atan(vP.z, vP.x) * 7.0);
-      float flicker = 0.86 + 0.08 * sin(uTime * 2.1 + house * 2.7) + 0.06 * sin(uTime * 7.3 + house * 5.1);
-      vec3 c = vColour * mix(0.5, flicker * mix(2.5, 1.15, smoothstep(0.1, 1.3, vUv.y)), awake);
-      gl_FragColor = vec4(mix(throughAir(c, vP), c, 0.45 * awake), 1.0);
-    }`,
-});

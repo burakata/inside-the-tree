@@ -1,6 +1,6 @@
 // Cookie Bough: from the bough where the star lands, round the trunk past the bakery, up to the clearing.
 // The trunk stands at 0, 0. Lengths are in metres of the small world: the star is about 1.8 tall.
-import { lengthOf, trace, type Vec, type Way } from '../rules/ground.ts';
+import { beside, lengthOf, trace, type Ground, type Solid, type Vec, type Way } from '../rules/ground.ts';
 import type { Place } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -45,31 +45,60 @@ function side(id: string, half: number, line: Vec[]): Way {
 }
 
 const main = mainPieces(), mainLength = main.reduce((sum, way) => sum + lengthOf(way), 0);
-const FIRST_POST = 6, BETWEEN = 7.4, EACH = 4; // four bulbs between two posts
-const posts = Array.from({ length: Math.floor((mainLength - 14) / BETWEEN) + 1 }, (_, i) => FIRST_POST + i * BETWEEN);
+const GATE = { main: 9.7, open: 2.7 }, FIRST_POST = 13.4, BETWEEN = 7.4, EACH = 4; // the lights begin behind the gate, with four bulbs between two posts
+const posts = Array.from({ length: Math.floor((mainLength - FIRST_POST - 8) / BETWEEN) + 1 }, (_, i) => FIRST_POST + i * BETWEEN);
+
+const land: Ground = {
+  ways: [
+    ...main,
+    side('snow-twig', 1.6, [at(56, 0.1, 27.5), at(63, 0.6, 35), at(63.5, 1.4, 46), at(54, 2.2, 54.5)]),
+    side('hollow', 1.8, [
+      at(50, 0, 36), at(50, -1.4, 26.5), at(48.5, -4.2, 15.5), at(43, -6.2, 8), at(34, -6.6, 9.5),
+      at(27, -5, 18), at(20, -2.6, 21.5), at(12.5, 0.2, 18), round(65, 14.7, 2.98),
+    ]),
+    side('roof-twig', 1.5, [round(462, 10.8, 14.9), at(-5, 14.9, 18), at(-12, 14.2, 21.5), at(-20.5, 12.8, 20), at(-25.5, 11.6, 14)]),
+    side('quiet-twig', 1.7, [at(-46, 22.1, 3), at(-50, 23.4, 14), at(-46, 24.8, 26), at(-36, 26, 34)]),
+  ],
+  pads: [
+    { id: 'landing', at: at(71, 1.4, 1), r: 5, main: 0 },
+    { id: 'bakery', at: round(148, 18, 3.6), r: 6 },
+    { id: 'clearing', at: at(-85.5, 25, -37.5), r: 8, main: mainLength },
+  ],
+};
+
+// Iced cookies on the side without lights. Not at the trunk, and not over or beside a side way, where the star would walk into their feet.
+const bySideWay = (p: Vec) => land.ways.some(({ main: on, points, half }) => on === undefined
+  && points.some((q, i) => Math.abs(q.y - p.y) < 3 && Math.hypot(q.x - p.x, q.z - p.z) < half[i]! + 1.2));
+const cookies = Array.from({ length: Math.floor((mainLength - GATE.main) / 14.8) }, (_, i) => beside(land, GATE.main + (i + 1) * 14.8, -2.75).p)
+  .filter((p) => Math.hypot(p.x, p.z) > 14 && !bySideWay(p));
+
+// Three houses round the square, with their doors at its edge.
+const square = land.pads.find((pad) => pad.id === 'bakery')!;
+function houseAt(turn: number, size: number, tall: number): Place['houses'][number] {
+  const out = Math.atan2(square.at.z, square.at.x) + turn, far = square.r + 1.35 * size;
+  return { at: at(square.at.x + Math.cos(out) * far, square.at.y, square.at.z + Math.sin(out) * far), size, tall };
+}
+const houses = [houseAt(-0.75, 1, 2.1), houseAt(0.08, 1.15, 2.5), houseAt(0.95, 0.95, 2)];
+
+const upright = ({ x, y, z }: Vec, r: number, high: number): Solid => ({ x, y, z, r, high });
+const solids = [
+  ...posts.map((far) => upright(beside(land, far).p, 0.15, 3)),
+  ...cookies.map((p) => upright(p, 0.6, 2.2)),
+  ...[-1, 1].map((m) => upright(beside(land, GATE.main, m * (GATE.open + 0.55)).p, 0.6, 4)),
+  ...houses.map((house) => upright(house.at, 1.45 * house.size, 4)),
+  { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
+];
 
 export const cookieBough: Place = {
   id: 'cookie-bough',
   start: at(70, 1.4, 1.2),
   mainLength,
+  gate: GATE,
+  cookies,
+  houses,
+  sights: [round(148, 9.6, 3.6)], // the bakery
   posts,
   bulbs: posts.slice(1).flatMap((_, i) =>
     Array.from({ length: EACH }, (_, k) => FIRST_POST + (i + (k + 0.5) / EACH) * BETWEEN)),
-  ground: {
-    ways: [
-      ...main,
-      side('snow-twig', 1.6, [at(56, 0.1, 27.5), at(63, 0.6, 35), at(63.5, 1.4, 46), at(54, 2.2, 54.5)]),
-      side('hollow', 1.8, [
-        at(50, 0, 36), at(50, -1.4, 26.5), at(48.5, -4.2, 15.5), at(43, -6.2, 8), at(34, -6.6, 9.5),
-        at(27, -5, 18), at(20, -2.6, 21.5), at(12.5, 0.2, 18), round(65, 14.7, 2.98),
-      ]),
-      side('roof-twig', 1.5, [round(462, 10.8, 14.9), at(-5, 14.9, 18), at(-12, 14.2, 21.5), at(-20.5, 12.8, 20), at(-25.5, 11.6, 14)]),
-      side('quiet-twig', 1.7, [at(-46, 22.1, 3), at(-50, 23.4, 14), at(-46, 24.8, 26), at(-36, 26, 34)]),
-    ],
-    pads: [
-      { id: 'landing', at: at(71, 1.4, 1), r: 5, main: 0 },
-      { id: 'bakery', at: round(148, 18, 3.6), r: 6 },
-      { id: 'clearing', at: at(-85.5, 25, -37.5), r: 8, main: mainLength },
-    ],
-  },
+  ground: { ...land, solids },
 };

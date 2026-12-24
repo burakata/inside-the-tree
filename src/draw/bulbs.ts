@@ -1,6 +1,6 @@
 // Christmas lights: the string along the way on its candy cane posts, and the bulbs on all the other boughs.
 import * as THREE from 'three';
-import { ahead, type Ground, type Spot, type Vec } from '../rules/ground.ts';
+import { beside } from '../rules/ground.ts';
 import type { Place } from '../places/place.ts';
 import type { Lamps } from './lamps.ts';
 import { AIR, air, solid } from './shade.ts';
@@ -12,7 +12,10 @@ export type Garland = { bulbs: Bulb[]; posts: THREE.Vector3[]; build(lamps: Lamp
 const TALL = 2.75, HOOK = 0.52, SAG = 0.76, HANG = 0.34;
 
 export function createGarland(place: Place, colours: string[]): Garland {
-  const side = sideOf(place.ground);
+  const side = (main: number) => {
+    const { p, out } = beside(place.ground, main);
+    return { p: vec(p.x, p.y, p.z), out: vec(out.x, 0, out.z) };
+  };
   const posts = place.posts.map((main) => {
     const { p, out } = side(main);
     return { main, p, out, tip: p.clone().addScaledVector(out, -0.08).add(vec(0, TALL + HOOK - 0.03, 0)) };
@@ -39,22 +42,11 @@ export function createGarland(place: Place, colours: string[]): Garland {
       const PIECE = 8;
       for (let i = 0; i < posts.length; i += PIECE) {
         const part = posts.slice(i, i + PIECE);
-        add(part.map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z)), solid('candy', { fades: true }));
-        add(part.flatMap((_, k) => (posts[i + k + 1] ? [cable(Array.from({ length: 15 }, (_, j) => wire(i + k, j / 14)))] : [])), solid('plain', { fades: true }));
+        add(part.map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z)), solid('candy', { fades: 'hole' }));
+        add(part.flatMap((_, k) => (posts[i + k + 1] ? [cable(Array.from({ length: 15 }, (_, j) => wire(i + k, j / 14)))] : [])), solid('plain', { fades: 'hole' }));
       }
       return root;
     },
-  };
-}
-
-// The outer edge of the main way: on the left, away from the trunk where the way winds round it.
-function sideOf(ground: Ground) {
-  const pieces = ground.ways.filter((way) => way.main !== undefined).sort((a, b) => a.main! - b.main!);
-  return (main: number): { p: THREE.Vector3; out: THREE.Vector3 } => {
-    const way = pieces.findLast((piece) => piece.main! <= main) ?? pieces[0]!;
-    const spot = { id: way.id, s: main - way.main! } as Spot, at = (d: number): Vec => ahead(ground, spot, d);
-    const p = at(0), a = at(-0.7), b = at(0.7), out = vec(b.z - a.z, 0, a.x - b.x).normalize();
-    return { p: vec(p.x, p.y, p.z).addScaledVector(out, way.half[0]! + 0.05), out };
   };
 }
 

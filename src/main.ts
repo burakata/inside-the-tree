@@ -30,7 +30,7 @@ function sayItCannotOpen() {
 
 function start(renderer: THREE.WebGLRenderer) {
   const { ground, start: from, bulbs } = cookieBough;
-  const star = newStar(from), keys = listen(window), view = createView(), world = createWorld(renderer, cookieBough), sound = createSound();
+  const star = newStar(from), keys = listen(window), view = createView(cookieBough.sights), world = createWorld(renderer, cookieBough), sound = createSound();
   let front = 0;
 
   const fit = () => {

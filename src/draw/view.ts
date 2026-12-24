@@ -1,6 +1,6 @@
 // The view behind the star. It turns with the way, so that pressing only forward follows it.
 import * as THREE from 'three';
-import { ahead, spotsAt, type Ground, type Spot } from '../rules/ground.ts';
+import { ahead, spotsAt, type Ground, type Spot, type Vec } from '../rules/ground.ts';
 import type { Star } from '../rules/star.ts';
 import { clamp, smoothstep, vec } from './shapes.ts';
 import { trunkRadius } from './tree.ts';
@@ -11,6 +11,7 @@ export type View = {
   look: { x: number; y: number }; // how far the player has turned it by hand
   on: Spot | null; // the piece the view follows
   back: boolean; // the star goes along the piece from its end to its start
+  sights: Vec[]; // what it turns towards while the star passes
   against: number; // seconds the star has been walking towards the view
   swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
 };
@@ -19,8 +20,8 @@ const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9;
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
-export function createView(): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, against: 0, swung: false };
+export function createView(sights: Vec[] = []): View {
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, against: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -60,6 +61,16 @@ export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number;
   return { x: f.x * y - f.z * keys.x, z: f.z * y + f.x * keys.x };
 }
 
+// How far the view turns from the way towards something worth seeing: more the closer it is, and never so far that the way is lost.
+function glance(view: View, star: Star, way: number): number {
+  let turn = 0;
+  for (const { x, y, z } of view.sights) {
+    const near = Math.abs(star.p.y - y) < 4 ? smoothstep(-Math.hypot(x - star.p.x, z - star.p.z), -13, -4) : 0;
+    turn += clamp(turnTo(0, Math.atan2(x - star.p.x, z - star.p.z) - way, 1), -0.95, 0.95) * near;
+  }
+  return turn;
+}
+
 export function follow(view: View, g: Ground, star: Star, dt: number): void {
   choose(view, g, star);
   const speed = Math.hypot(star.v.x, star.v.z), f = heading(view);
@@ -78,7 +89,7 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
   // In a clearing there is no way to follow: the view turns gently after a star that walks across it.
   const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
-  const want = onWay ? wayForward(view, g, star, 5) - (view.back ? -stair : stair) : view.yaw + aside * 0.6;
+  const way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = onWay ? way + glance(view, star, way) : view.yaw + aside * 0.6;
   view.yaw = turnTo(view.yaw, want, eased(speed > 0.5 ? 2.3 : 1, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);

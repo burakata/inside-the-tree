@@ -3,13 +3,15 @@
 export type Vec = { x: number; y: number; z: number };
 export type Way = { id: string; kind: 'bough' | 'stair' | 'ledge'; points: Vec[]; half: number[]; main?: number };
 export type Pad = { id: string; at: Vec; r: number; main?: number; bounce?: number };
-export type Ground = { ways: Way[]; pads: Pad[] };
+export type Solid = { x: number; z: number; r: number; y: number; high: number }; // a round thing nobody walks through
+export type Ground = { ways: Way[]; pads: Pad[]; solids?: Solid[] };
 export type Spot = {
   id: string; s: number; d: number; half: number; y: number;
   along: { x: number; z: number }; stair: boolean; bounce: number;
 };
 
 export const STEP_UP = 0.6, DROP = 12, STEP_DOWN = 1;
+export const BODY = 0.5; // half as wide as the star
 const EDGE = 0.001; // how far inside an edge a held star is left
 const LAYER = 2; // two places of one way further apart in height than this are two turns of it
 const CHUNK = 16; // points in one box
@@ -174,12 +176,17 @@ export function spotAt(g: Ground, p: Vec): Spot | null {
 /**
  * Where the star ends up when it wants to go from `from` to `to`: `to` if it may, otherwise the
  * nearest place that it may, so that it slides along an edge. On foot it never steps down further
- * than STEP_DOWN; in the air it may drop to a way below, but not over the rail of a stair.
+ * than STEP_DOWN; in the air it may drop to a way below, but not over the rail of a stair. It goes
+ * round what is solid, and out of it if it came down inside.
  */
 export function hold(g: Ground, from: Vec, to: Vec, air: boolean): Vec {
   const under = spotAt(g, from);
   const floor = under ? under.y - (air && !under.stair ? DROP : STEP_DOWN) : -Infinity;
+  // Only what is near, and not what the star is inside of already: it came down there, and must get out.
+  const solids = (g.solids ?? []).filter((it) => to.y > it.y - 1 && to.y < it.y + it.high && Math.hypot(to.x - it.x, to.z - it.z) < it.r + BODY + 1
+    && Math.hypot(from.x - it.x, from.z - it.z) > it.r + BODY - 2 * EDGE);
   const allowed = (p: Vec) => {
+    if (solids.some(({ x, z, r }) => Math.hypot(p.x - x, p.z - z) < r + BODY - EDGE)) return false;
     const spot = spotAt(g, p);
     return spot !== null && spot.y >= floor;
   };
@@ -187,17 +194,24 @@ export function hold(g: Ground, from: Vec, to: Vec, air: boolean): Vec {
 
   const step = Math.hypot(to.x - from.x, to.z - from.z);
   let best: Vec = { x: from.x, y: to.y, z: from.z }, bestFar = step;
-  // The place on the disc round (cx, cz) nearest to `to`, taken if it is the best so far.
-  const consider = (cx: number, cz: number, r: number) => {
-    const ex = to.x - cx, ez = to.z - cz, far = Math.hypot(ex, ez);
-    const k = far > r - EDGE ? Math.max(r - EDGE, 0) / far : 1;
-    const x = cx + ex * k, z = cz + ez * k, off = Math.hypot(x - to.x, z - to.z);
+  const take = (x: number, z: number) => {
+    const off = Math.hypot(x - to.x, z - to.z);
     if (off >= bestFar || Math.hypot(x - from.x, z - from.z) > 2 * step) return;
     const p = { x, y: to.y, z };
     if (!allowed(p)) return;
     best = p;
     bestFar = off;
   };
+  // The place on the disc round (cx, cz) nearest to `to`, taken if it is the best so far.
+  const consider = (cx: number, cz: number, r: number) => {
+    const ex = to.x - cx, ez = to.z - cz, far = Math.hypot(ex, ez);
+    const k = far > r - EDGE ? Math.max(r - EDGE, 0) / far : 1;
+    take(cx + ex * k, cz + ez * k);
+  };
+  for (const { x, z, r } of solids) {
+    const ex = to.x - x, ez = to.z - z, k = (r + BODY) / (Math.hypot(ex, ez) || 1);
+    take(x + ex * k, z + ez * k);
+  }
   for (const pad of g.pads) consider(pad.at.x, pad.at.z, pad.r);
   for (const way of g.ways) {
     const { points, half } = way, { boxes } = measure(way);
@@ -250,6 +264,15 @@ export function ahead(g: Ground, spot: Spot, distance: number): Vec {
     }
     return { ...way.points[back ? 0 : way.points.length - 1]! };
   }
+}
+
+/** A point beside the main way, `left` metres to its left; without a number its outer edge, away from the trunk. */
+export function beside(g: Ground, main: number, left?: number): { p: Vec; out: { x: number; z: number } } {
+  const pieces = g.ways.filter((way) => way.main !== undefined).sort((a, b) => a.main! - b.main!);
+  const way = pieces.findLast((piece) => piece.main! <= main) ?? pieces[0]!, spot = { id: way.id, s: main - way.main! } as Spot;
+  const p = ahead(g, spot, 0), a = ahead(g, spot, -0.7), b = ahead(g, spot, 0.7), long = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const out = { x: (b.z - a.z) / long, z: (a.x - b.x) / long }, off = left ?? way.half[0]! + 0.05;
+  return { p: { x: p.x + out.x * off, y: p.y, z: p.z + out.z * off }, out };
 }
 
 /** How far along the main way this is, or null off it. */

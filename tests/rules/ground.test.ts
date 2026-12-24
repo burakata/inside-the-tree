@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ahead, hold, lengthOf, mainAt, snow, spotAt, spotsAt, trace, DROP, STEP_DOWN, type Ground, type Vec, type Way,
+  ahead, BODY, hold, lengthOf, mainAt, snow, spotAt, spotsAt, trace, DROP, STEP_DOWN, type Ground, type Vec, type Way,
 } from '../../src/rules/ground.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -17,6 +17,28 @@ test('an edge holds and slides', () => {
   assert.ok(spotAt(straight, p));
 });
 
+// A post in the middle of the way, 3 tall.
+const post = { x: 0, z: 5, r: 0.4, y: 0, high: 3 }, withPost = { ...straight, solids: [post] };
+const fromPost = (p: { x: number; z: number }) => Math.hypot(p.x - post.x, p.z - post.z);
+
+test('nobody walks into something solid: the star slides round it and goes on', () => {
+  let p = at(0.1, 0, 3);
+  for (let i = 0; i < 60; i++) {
+    p = hold(withPost, p, at(p.x, 0, p.z + 0.1), false);
+    assert.ok(fromPost(p) >= post.r + BODY - 0.01, `inside it at ${JSON.stringify(p)}`);
+  }
+  assert.ok(p.z > 6.5, `stopped at ${JSON.stringify(p)}`);
+});
+test('whoever comes down inside something solid can walk out of it in every direction', () => {
+  for (let turn = 0; turn < 6.2; turn += 0.7) {
+    let p = at(0.05, 0, 5.05);
+    for (let i = 0; i < 30; i++) p = hold(withPost, p, at(p.x + Math.sin(turn) * 0.1, 0, p.z + Math.cos(turn) * 0.1), false);
+    assert.ok(fromPost(p) > post.r + BODY - 0.01, `${turn}`);
+  }
+});
+test('over the top of something solid the air is free', () => {
+  assert.deepEqual(hold(withPost, at(0, 3.5, 4), at(0, 3.5, 5), true), at(0, 3.5, 5));
+});
 test('ground that is where the star wants to go is taken as it is', () => {
   assert.deepEqual(hold(straight, at(0, 0, 5), at(1, 0.3, 6), false), at(1, 0.3, 6));
 });

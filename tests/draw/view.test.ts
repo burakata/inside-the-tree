@@ -80,6 +80,29 @@ test('whoever holds forward at the end of a twig comes to rest there, and the vi
   }
 });
 
+// From the front of the ledge to its end, holding one direction. Gives how squarely the bakery was looked at, at best and at the end.
+function passTheBakery(sights: Vec[]) {
+  const ledge = ground.ways.find(({ id }) => id === 'ledge')!.points, star = newStar(ledge[2]!), view = createView(sights), bakery = cookieBough.sights[0]!, far = Math.hypot(bakery.x, bakery.z);
+  settle(view, ground, star);
+  let best = -1, fastest = 0;
+  for (let time = 0; time < 12 && view.on?.id === 'ledge'; time += STEP) {
+    const yaw = view.yaw;
+    stepStar(star, { ...inTheWorld(view, ground, star, FORWARD), jump: false }, ground, STEP);
+    follow(view, ground, star, STEP);
+    fastest = Math.max(fastest, Math.abs(Math.atan2(Math.sin(view.yaw - yaw), Math.cos(view.yaw - yaw))) / STEP);
+    if (Math.hypot(star.p.x - bakery.x, star.p.z - bakery.z) < 6) best = Math.max(best, -(Math.sin(view.yaw) * bakery.x + Math.cos(view.yaw) * bakery.z) / far);
+  }
+  return { best, fastest, on: view.on?.id };
+}
+
+test('whoever only holds forward gets to see the bakery from the front, without a jerk', () => {
+  assert.ok(passTheBakery([]).best < 0.6, 'the way alone shows it already');
+  const { best, fastest, on } = passTheBakery(cookieBough.sights);
+  assert.ok(best > 0.75, `${best}`);
+  assert.ok(fastest < 1.9, `the view turned ${fastest} in a second`);
+  assert.equal(on, 'stair');
+});
+
 // A star on the upper bough with the view behind it, and hands on the keys and the mouse.
 function onTheBough() {
   const star = newStar(ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-60)!), view = createView();

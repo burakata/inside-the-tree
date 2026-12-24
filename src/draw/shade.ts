@@ -72,12 +72,11 @@ export const AIR = /* glsl */ `
     float k = max(dot(n, d) / sqrt(q) * (1.0 - soft) + soft, 0.0);
     return vec3(1.0, 0.60, 0.25) * uPower * k * 6.4 / (1.9 + q) * smoothstep(420.0, 0.0, q);
   }
-  // 0 for what stands between the eye and the star, or right in front of the eye, 1 for everything else.
+  // 0 for what stands between the eye and the star or touches the eye, 1 for everything else and for what the star stands beside.
   float clearOf(vec3 p) {
     vec3 line = uStar - uEye;
     float t = clamp(dot(p - uEye, line) / dot(line, line), 0.0, 1.0);
-    float k = t < 0.93 ? smoothstep(0.55, 1.6, distance(p, uEye + line * t)) : 1.0;
-    return min(k, smoothstep(0.9, 3.2, distance(p, uEye)));
+    return min(mix(smoothstep(0.5, 1.3, distance(p, uEye + line * t)), 1.0, smoothstep(0.7, 0.82, t)), smoothstep(0.5, 1.5, distance(p, uEye)));
   }
   float lit(float when) { return smoothstep(-1.2, 1.2, uFront - when); } // a bulb
   float reached(float when) { return smoothstep(-2.5, 4.5, uFront - when); } // what it shines on: slower, or its light has a hard edge
@@ -201,19 +200,22 @@ const SNOW_HELPERS = /* glsl */ `
 
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
-// fades: this thing gets out of the way when it stands in front of the star.
-export function solid(material: Material, { fades = false, bothSides = false } = {}): THREE.ShaderMaterial {
+// How a thing gets out of the way: with a hole where the star is behind it, or whole, by `shown`.
+const FADES = { hole: 'clearOf(vP)', whole: 'uShown' };
+
+export function solid(material: Material, { fades, bothSides = false, shown = { value: 1 } }: { fades?: keyof typeof FADES; bothSides?: boolean; shown?: { value: number } } = {}): THREE.ShaderMaterial {
   const snow = material === 'snow';
   return new THREE.ShaderMaterial({
-    uniforms: { ...air, uNoise },
+    uniforms: { ...air, uNoise, uShown: shown },
     defines: { TRACKS_WIDE: TRACKS_WIDE.toFixed(1) },
-    transparent: fades,
+    transparent: !!fades,
     side: bothSides ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
       ${AIR} ${COMMON} ${snow ? SNOW_HELPERS : ''}
+      uniform float uShown;
       void main() {
-        float alpha = ${fades ? 'clearOf(vP)' : '1.0'};
+        float alpha = ${fades ? FADES[fades] : '1.0'};
         ${fades ? 'if (alpha < 0.01) discard;' : ''}
         vec3 n = normalize(vN), v = normalize(uEye - vP), c = vColour;
         ${bothSides ? 'if (!gl_FrontFacing) n = -n;' : ''}

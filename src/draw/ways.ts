@@ -1,6 +1,7 @@
 // What the star walks on: snowy boughs, the ledge and the stair of biscuits, the round clearings.
 import * as THREE from 'three';
 import { rise, snow, type Ground, type Pad, type Vec, type Way } from '../rules/ground.ts';
+import { BISCUIT, biscuit } from './baking.ts';
 import { solid } from './shade.ts';
 import type { Lamps } from './lamps.ts';
 import type { Twig } from './needles.ts';
@@ -8,7 +9,6 @@ import { branch, clamp, dice, gridIndex, join, paint, shape, stepsAlong, UP, vec
 
 const LIP = 0.28; // the snow reaches a little further than the star may walk
 const DEEP = 0.95; // and hangs down over the edge
-const BISCUIT = ['#c98545', '#c07a3a', '#d08f50', '#b9733c'];
 
 export type Ways = { build(lamps: Lamps): THREE.Group; twigs(): Twig[][] };
 
@@ -94,22 +94,6 @@ export function createWays(ground: Ground, mounds: Pad[]): Ways {
 
   /* ----- biscuits ----- */
 
-  // A biscuit with a wavy edge, lying flat. uv runs from -1 to 1 across it.
-  function biscuit(wide: number, long: number, thick: number): THREE.BufferGeometry {
-    const outline: THREE.Vector2[] = [], TEETH = 5, r = 0.055;
-    const edge = (from: THREE.Vector2, to: THREE.Vector2) => {
-      const n = Math.max(3, Math.round((from.distanceTo(to) / 0.7) * TEETH * 0.5)), out = new THREE.Vector2(to.y - from.y, from.x - to.x).normalize();
-      for (let i = 0; i < n; i++) for (const k of [0, 0.5]) outline.push(from.clone().lerp(to, (i + k) / n).addScaledVector(out, k ? r : -r * 0.4));
-    };
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2((x! * wide) / 2, (y! * long) / 2));
-    corners.forEach((c, i) => edge(c, corners[(i + 1) % 4]!));
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: thick - 0.06, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 1 });
-    const at = g.attributes.position!, uv = g.attributes.uv!;
-    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / (wide / 2), at.getY(i) / (long / 2));
-    // Lying down, with its top at 0.
-    return g.rotateX(-Math.PI / 2).translate(0, -thick + 0.03, 0);
-  }
-
   function lay(g: THREE.BufferGeometry, p: THREE.Vector3, along: THREE.Vector3): THREE.BufferGeometry {
     const turn = new THREE.Euler(roll(-0.02, 0.02), Math.atan2(along.x, along.z) + roll(-0.03, 0.03), roll(-0.02, 0.02));
     return paint(g.applyMatrix4(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(turn), vec(1, 1, 1))), pick(BISCUIT));
@@ -178,12 +162,13 @@ export function createWays(ground: Ground, mounds: Pad[]): Ways {
         if (covered(root, way) || Math.hypot(p.x, p.z) < 17) continue;
         const lift = chance.chance(0.3) ? roll(0.2, 0.6) : roll(-0.28, 0.12);
         const direction = side.clone().multiplyScalar(m).addScaledVector(along, out * roll(0.25, 0.85)).add(vec(0, lift, 0));
+        if (covered(root.clone().addScaledVector(direction, 2), way)) continue;
         group.push({ p: root, way: direction, size: roll(2.3, 4.1) * short, frost: roll(0.1, 0.85) });
         if (chance.chance(0.55)) group.push({ p: root.clone().add(vec(0, -0.7, 0)), way: direction.clone().add(vec(0, -0.7, 0)), size: roll(2.2, 3.8) * short, frost: roll(0, 0.3) });
       }
     });
     const end = steps.at(-1)!;
-    if (!covered(end.p, way)) groups.at(-1)!.push(...tuft(end));
+    if (!covered(end.p, way)) groups.at(-1)!.push(...tuft(end).filter(({ p, way: to }) => !covered(p.clone().addScaledVector(to, 2.4), way)));
     return groups;
   }
 
