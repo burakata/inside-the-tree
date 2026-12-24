@@ -38,13 +38,14 @@ for (const [who, address] of [['alone', '?test'], ['with two players', '?test&pl
     await page.waitForTimeout(1500);
     await watch(page);
     for (const keys of [['KeyW', 'ArrowRight'], ['KeyW', 'ArrowDown'], ['KeyS', 'ArrowLeft'], ['KeyA', 'ArrowUp']]) {
+      const before = await page.evaluate(() => window.SEEN.times);
       for (const key of keys) await keyboard.down(key);
       await page.waitForTimeout(2000);
       await keyboard.press('Enter');
+      await page.waitForFunction((before) => window.SEEN.times > before + 6, before, { timeout: 60_000 }); // GitHub's machine draws about one picture a second
       for (const key of keys) await keyboard.up(key);
     }
-    const { x, y, times } = await page.evaluate(() => window.SEEN);
-    assert.ok(times > 10, `only ${times} pictures`);
+    const { x, y } = await page.evaluate(() => window.SEEN);
     assert.ok(x < 0.95 && y < 0.95, `it has been at ${x.toFixed(2)}, ${y.toFixed(2)}`);
     assert.deepEqual(errors, []);
   });
