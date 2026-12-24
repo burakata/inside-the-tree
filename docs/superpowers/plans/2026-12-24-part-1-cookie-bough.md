@@ -129,7 +129,7 @@ test('opens from the file and asks nothing of the internet', async () => {
   assert.equal(g.requests.length, 1); // the file itself
 });
 test('says so when 3D is not available', async () => {
-  const g = await openGame({ address: '?no3d' });
+  const g = await openGame({ no3d: true }); // the test takes 3D away, the game has no switch for it
   assert.match(await g.page.innerText('body'), /could not open|açılamadı/);
 });
 ```
