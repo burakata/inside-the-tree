@@ -14,7 +14,7 @@ export function fresh(): Progress {
   return { front: 0, open: [], found: [], granted: [] };
 }
 
-const within = (a: Vec, b: Vec, far: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= far;
+export const within = (a: Vec, b: Vec, far: number) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= far;
 
 /** Takes the cover off what is near: snow by a jump that lands within NEAR of it or by the robin, dark by a star that shines within GLOW. Gives the ids that came open just now. */
 export function uncover(p: Progress, things: Thing[], at: Vec, by: 'jump' | 'robin' | 'shine'): string[] {

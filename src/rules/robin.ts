@@ -1,0 +1,124 @@
+// The second player's bird: how it flies, how it fetches a small thing, and when it gives a hint.
+// It lives on the picture, not in the world: x and y from -1 to 1, up is up.
+import { uncover, type Progress, type Thing } from './wishes.ts';
+
+export type Robin = {
+  x: number; y: number; // place on the picture
+  vx: number; vy: number;
+  out: number; // on an errand: 0 beside the star, 1 where the thing is
+  from: { x: number; y: number }; // where the flight there, or back, began
+  errand: string | null; // the thing it is flying to
+  begun: string | null; // the errand that `from` belongs to: `out` cannot tell, it may be left over from the one before
+  carries: string | null; // the thing it is bringing to the star
+};
+export type Seen = { id: string; x: number; y: number; far: number }; // a thing on the picture. far: metres from the star
+export type RobinEvent = { id: string; did: 'snow' | 'dark' | 'took' | 'brought' };
+
+const ACROSS = 0.85, BOTTOM = -0.6, TOP = 0.8; // further out the whole bird is not seen
+const SPEED = 1.6; // across the picture in a second
+const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
+const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
+const HINT = 20; // seconds without progress
+const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
+
+const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+const held = (x: number, y: number) => ({ x: within(x, -ACROSS, ACROSS), y: within(y, BOTTOM, TOP) });
+
+export function newRobin(): Robin {
+  return { x: 0.3, y: 0.25, vx: 0, vy: 0, out: 0, from: { x: 0.3, y: 0.25 }, errand: null, begun: null, carries: null };
+}
+
+/** The keys fly it, unless it is fetching something. */
+export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number): void {
+  dt = Math.min(dt, LONGEST);
+  if (r.errand || r.carries) {
+    r.vx = r.vy = 0;
+    return;
+  }
+  r.out = Math.max(0, r.out - dt / REST);
+  const ease = 1 - Math.exp(-9 * dt);
+  r.vx += (input.x * SPEED - r.vx) * ease;
+  r.vy += (input.y * SPEED - r.vy) * ease;
+  const x = r.x + r.vx * dt, y = r.y + r.vy * dt, to = held(x, y);
+  if (to.x !== x) r.vx = 0;
+  if (to.y !== y) r.vy = 0;
+  r.x = to.x;
+  r.y = to.y;
+}
+
+/** What it can be sent to from where it is: the nearest on the picture that is near enough. */
+export function reach(r: Robin, seen: Seen[]): string | null {
+  const off = (s: Seen) => Math.hypot(s.x - r.x, s.y - r.y);
+  const [nearest] = seen.filter((s) => off(s) <= REACH && s.far <= FAR).sort((a, b) => off(a) - off(b));
+  return nearest?.id ?? null;
+}
+
+/** Flies it to its thing, or back to the star with it. To be called in every frame. */
+export function stepErrand(
+  r: Robin, p: Progress, things: Thing[], seen: Seen[], star: { x: number; y: number }, dt: number,
+): RobinEvent | null {
+  dt = Math.min(dt, LONGEST);
+  if (r.carries) return bring(r, r.carries, p, star, dt);
+  if (r.errand) return goTo(r, r.errand, p, things, seen, dt);
+  return null;
+}
+
+function goTo(r: Robin, id: string, p: Progress, things: Thing[], seen: Seen[], dt: number): RobinEvent | null {
+  const thing = things.find((t) => t.id === id), there = seen.find((s) => s.id === id);
+  if (!thing || !there || p.found.includes(id)) {
+    r.errand = r.begun = null;
+    return null;
+  }
+  if (r.begun !== id) {
+    r.begun = id;
+    r.from = { x: r.x, y: r.y };
+    r.out = 0;
+  }
+  r.out = after(r.out, dt);
+  place(r, held(there.x, there.y), r.out);
+  if (r.out < 1) return null;
+  r.errand = r.begun = null;
+  return { id, did: arrive(r, thing, p) };
+}
+
+// What there is to do where the thing is.
+function arrive(r: Robin, thing: Thing, p: Progress): 'snow' | 'dark' | 'took' {
+  if (thing.cover && !p.open.includes(thing.id)) {
+    if (thing.cover === 'dark') return 'dark';
+    uncover(p, [thing], thing.at, 'robin');
+    return 'snow';
+  }
+  r.carries = thing.id;
+  r.from = { x: r.x, y: r.y };
+  return 'took';
+}
+
+function bring(r: Robin, id: string, p: Progress, star: { x: number; y: number }, dt: number): RobinEvent | null {
+  r.out = 1 - after(1 - r.out, dt);
+  place(r, held(star.x, star.y), 1 - r.out);
+  if (r.out > 0) return null;
+  if (!p.found.includes(id)) p.found.push(id);
+  r.carries = null;
+  return { id, did: 'brought' };
+}
+
+// How much of a flight is done a moment later. Rounding must not cost a frame at the end.
+function after(done: number, dt: number): number {
+  const next = done + dt / FLIGHT;
+  return next > 1 - 1e-9 ? 1 : next;
+}
+
+function place(r: Robin, to: { x: number; y: number }, done: number): void {
+  const eased = done * done * (3 - 2 * done);
+  const at = held(r.from.x + (to.x - r.from.x) * eased, r.from.y + (to.y - r.from.y) * eased);
+  r.x = at.x;
+  r.y = at.y;
+}
+
+/** Counts the seconds in which nothing has moved forward. True once when there have been enough for a hint. */
+export function stepHint(h: { quiet: number }, progressed: boolean, dt: number): boolean {
+  h.quiet = progressed ? 0 : h.quiet + Math.min(dt, LONGEST);
+  if (h.quiet < HINT - 1e-6) return false; // many short frames do not add up exactly
+  h.quiet = 0;
+  return true;
+}
