@@ -9,7 +9,6 @@ export type Pose = {
   near: number; // 1 where it is. Less brings it nearer to the eye and makes it as much smaller: it looks the same, but nothing can stand in front of it
   turn: number; // the way it faces, as the star's `face`
   dive: number; // more than 0: beak down
-  lean: number; // more than 0: over to its left
   look: number; // how far the head is turned from the body
   wing: number; // how high the wings are: 1 above its back, -1 below it
   fold: number; // 1: sitting, with its wings at its sides. 0: flying
@@ -35,10 +34,10 @@ export function createRobin(): RobinFigure {
     root,
     feet: FEET,
     beak,
-    show({ p, eye, near, turn, dive, lean, look, wing, fold, sing, lamp }) {
+    show({ p, eye, near, turn, dive, look, wing, fold, sing, lamp }) {
       root.position.copy(p).sub(eye).multiplyScalar(near).add(eye);
       root.scale.setScalar(near);
-      root.rotation.set(dive, turn, lean);
+      root.rotation.set(dive, turn, 0);
       wings.forEach((it, i) => {
         const side = i ? -1 : 1;
         it.position.set(side * lerp(0.15, 0.235, fold), lerp(0.13, 0.05, fold), lerp(0.04, 0.09, fold));

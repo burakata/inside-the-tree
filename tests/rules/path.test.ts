@@ -22,7 +22,7 @@ test('there is a way from every piece to every other, in short steps over the gr
       assert.deepEqual([points[0], points.at(-1)], [from.p, to.p], name);
       for (let i = 1; i < points.length - 1; i++) {
         const step = far(points[i - 1]!, points[i]!), spot = spotAt(ground, points[i]!);
-        assert.ok(step <= 3, `${name}: a step of ${step.toFixed(1)}`);
+        assert.ok(step <= 3.5, `${name}: a step of ${step.toFixed(1)}`);
         assert.ok(spot && Math.abs(spot.y - points[i]!.y) <= 1, `${name}: off the ground at ${JSON.stringify(points[i])}`);
       }
       // The last step is to `to` itself, which may be a little off the ways, but not a whole piece away.
@@ -40,6 +40,12 @@ test('from the ledge to the upper bough it goes up the stair and not through the
 
 test('to the dark button it goes by the hollow', () => {
   assert.ok(on(path(beside(ground, 30, 0).p, thing('button-dark')), 'hollow'));
+});
+
+test('from the top of the hollow it goes over the ledge to the child, and not back down', () => {
+  const points = path(ground.ways.find((way) => way.id === 'hollow')!.points.at(-1)!, cookieBough.residents[0]!.at);
+  const long = points.slice(1).reduce((sum, q, i) => sum + far(points[i]!, q), 0);
+  assert.ok(long < 40, `${Math.round(long)} m`);
 });
 
 test('from a place to itself it is short', () => {

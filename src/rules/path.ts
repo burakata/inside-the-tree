@@ -1,11 +1,10 @@
 // Ways to walk from one place to another, so that a hint does not lead through the trunk.
-import { spotsAt, STEP_UP, type Ground, type Pad, type Vec, type Way } from './ground.ts';
+import { RELIEF, spotsAt, STEP_UP, type Ground, type Pad, type Vec, type Way } from './ground.ts';
 
 type Node = { p: Vec; piece: string; links: { to: number; far: number }[] };
 
-const JOIN = 3; // nodes of two pieces no further apart than this may be linked
+const JOIN = 3.5; // nodes of two pieces no further apart than this may be linked, if there is ground between them
 const APART = 1.5; // between two nodes on a pad
-const CENTRE = 0.4; // no surface is further than this from its centre line in height
 
 const far = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
@@ -70,7 +69,7 @@ function walkable(g: Ground, a: Vec, b: Vec): boolean {
     if (!next) return false;
     y = next.y;
   }
-  return Math.abs(y - b.y) <= STEP_UP + CENTRE;
+  return Math.abs(y - b.y) <= STEP_UP + RELIEF;
 }
 
 function nearest(nodes: Node[], p: Vec): number {

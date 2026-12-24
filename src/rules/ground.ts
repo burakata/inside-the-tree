@@ -15,7 +15,7 @@ export const BODY = 0.5; // half as wide as the star
 const EDGE = 0.001; // how far inside an edge a held star is left
 const LAYER = 2; // two places of one way further apart in height than this are two turns of it
 const CHUNK = 16; // points in one box
-const RELIEF = 0.4; // no surface is further than this from its centre line in height
+export const RELIEF = 0.4; // no surface is further than this from its centre line in height
 
 const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
 const distance = (a: Vec, b: Vec) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);

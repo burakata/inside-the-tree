@@ -50,6 +50,21 @@ for (const [who, address] of [['alone', '?test'], ['with two players', '?test&pl
   });
 }
 
+test('the robin stays in the picture while it shows a way back and the star walks on', async (t) => {
+  const { page, errors } = await open(t, '?test'), { keyboard } = page;
+  await put(page, beside(ground, 280, 0).p);
+  await page.waitForTimeout(1500);
+  await watch(page);
+  await keyboard.down('KeyW');
+  await page.waitForFunction(() => window.GAME.progress.found.length === 1, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.root.children[1].visible, null, { timeout: 30_000 });
+  await page.waitForTimeout(5000);
+  await keyboard.up('KeyW');
+  const { x, y } = await page.evaluate(() => window.SEEN);
+  assert.ok(x < 0.95 && y < 0.95, `it has been at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+  assert.deepEqual(errors, []);
+});
+
 test('two players do not get into each other\'s keys', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
   const now = () => page.evaluate(() => ({ star: { ...window.GAME.star.p }, shine: window.GAME.star.shine, robin: { ...window.GAME.robin } }));

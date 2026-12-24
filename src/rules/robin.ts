@@ -76,7 +76,7 @@ function goTo(r: Robin, id: string, p: Progress, things: Thing[], seen: Seen[], 
     r.out = 0;
   }
   r.out = after(r.out, dt);
-  place(r, held(there.x, there.y), r.out);
+  place(r, there, r.out);
   if (r.out < 1) return null;
   r.errand = r.begun = null;
   return { id, did: arrive(r, thing, p) };
@@ -96,7 +96,7 @@ function arrive(r: Robin, thing: Thing, p: Progress): 'snow' | 'dark' | 'took' {
 
 function bring(r: Robin, id: string, p: Progress, star: { x: number; y: number }, dt: number): RobinEvent | null {
   r.out = 1 - after(1 - r.out, dt);
-  place(r, held(star.x, star.y), 1 - r.out);
+  place(r, star, 1 - r.out);
   if (r.out > 0) return null;
   if (!p.found.includes(id)) p.found.push(id);
   r.carries = null;

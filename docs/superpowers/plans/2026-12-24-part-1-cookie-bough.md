@@ -394,7 +394,9 @@ and is never dropped.
       At once when something is finished, but not while the view is with the child.
 
 ### Task 3.2: the bird (lead)
-**Files:** create `src/draw/robin.ts`; modify `src/main.ts`, `src/keys.ts`
+**Files:** create `src/companion.ts`, `src/draw/robin.ts` (the bird),
+`src/draw/flight.ts` (where it flies), `src/draw/press.ts` and `src/draw/note.ts`
+(the picture of a key); modify `src/main.ts`, `src/keys.ts`
 
 - [ ] Two players: W A S D, Space and E for the star; arrows and Enter for the
       robin. Chirping makes something useful nearby twinkle. One player: the

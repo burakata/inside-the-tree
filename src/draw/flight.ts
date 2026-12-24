@@ -37,9 +37,9 @@ const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 export function createFlight(lamps: Lamps): Flight {
   const root = new THREE.Group(), bird = createRobin(), sparks = trail(), press = createPress(), glow = haze('#ff9a5c'), { roll, pick } = dice(24);
   const p = vec(), v = vec(), wish = vec(), lamp = vec(), over = vec(), way = vec();
-  const pose: Pose = { p, eye: air.uEye.value, near: 1, turn: 0, dive: 0, lean: 0, look: 0, wing: 0, fold: 0, sing: 0, lamp };
+  const pose: Pose = { p, eye: air.uEye.value, near: 1, turn: 0, dive: 0, look: 0, wing: 0, fold: 0, sing: 0, lamp };
   let before: { x: number; y: number } | null = null; // where it was on the picture
-  let beat = 0, song = 9, side = -1, depth = HERE; // side: 1 when it flies to the right on the picture
+  let beat = 0, song = 9, side = -1, depth = HERE, far = HERE; // side: 1 when it flies to the right on the picture. far: how deep in the picture it is, on its way to `depth`
   let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps: () => Key | null = () => null;
   let still = 0, sits = false, rest = 0, wants = 0, hop = 9;
   root.add(bird.root, sparks.points, press.mesh, glow.mesh);
@@ -52,7 +52,8 @@ export function createFlight(lamps: Lamps): Flight {
 
     steered(camera, robin, deep, star, dt) {
       if (deep !== null) depth = deep;
-      const far = lerp(HERE, depth, smoothstep(robin.out, 0, 1)), goes = (robin.x - (before?.x ?? robin.x)) / dt, climbs = (robin.y - (before?.y ?? robin.y)) / dt;
+      far = lerp(far, lerp(HERE, depth, smoothstep(robin.out, 0, 1)), eased(12, dt)); // eased, because a second errand can begin where the first one ended
+      const goes = (robin.x - (before?.x ?? robin.x)) / dt, climbs = (robin.y - (before?.y ?? robin.y)) / dt;
       before = { x: robin.x, y: robin.y };
       const f = camera.getWorldDirection(way), ahead = Math.atan2(f.x, f.z);
       if (Math.abs(goes) > 0.12) side = Math.sign(goes);
@@ -60,7 +61,6 @@ export function createFlight(lamps: Lamps): Flight {
       const out = robin.errand ? 0.95 : 2;
       pose.turn = turned(pose.turn, ahead - side * out, eased(9, dt));
       pose.dive = lerp(pose.dive, clamp(-climbs * 0.4, -0.6, 0.5), eased(8, dt));
-      pose.lean = 0;
       pose.look = lerp(pose.look, 0, eased(5, dt));
       flap(Math.hypot(goes, climbs), climbs, dt);
       p.copy(fromPicture(camera, robin.x, robin.y, far));
@@ -69,7 +69,7 @@ export function createFlight(lamps: Lamps): Flight {
     },
 
     beside(camera, star, hat, child, dt) {
-      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS && path.length > 0;
+      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS;
       still = speed > 0.4 || star.air ? 0 : still + dt;
       const f = camera.getWorldDirection(way).setY(0).normalize(), ahead = Math.atan2(f.x, f.z);
       const goal = over.set(star.p.x - f.z * 1.25 + f.x * 0.4, star.p.y + 1.95, star.p.z + f.x * 1.25 + f.z * 0.4), sit = still > PATIENCE && !leads && !child;
@@ -90,6 +90,7 @@ export function createFlight(lamps: Lamps): Flight {
         const own = Math.min(off * 4.2, 11) / (off || 1); // as fast as the star, and faster the further it is behind
         v.lerp(wish.copy(goal).sub(p).multiplyScalar(own).add(child || leads || sit ? vec() : vec(star.v.x, 0, star.v.z)), eased(7, dt));
         p.addScaledVector(v, dt);
+        if (!sit) keepInView(camera, p); // the star walks on while it shows the way, and may leave it behind
         const pace = Math.hypot(v.x, v.z), towards = leads && pace < 1.5 ? lookOut(star) : pace > 0.8 ? Math.atan2(v.x, v.z) : ahead - 0.9;
         pose.turn = turned(pose.turn, towards, eased(7, dt));
         pose.dive = lerp(pose.dive, clamp(-v.y * 0.09, -0.5, 0.45) + 0.12 * smoothstep(pace, 1, 7), eased(8, dt));
@@ -108,8 +109,7 @@ export function createFlight(lamps: Lamps): Flight {
     sing: () => { song = 0; },
     lead(along, key) {
       [path, helps, shown, arrived] = [along, key, 0, false];
-      const line = [p.clone(), ...cut(along, 1.5, SEEN)];
-      if (line.length > 1) sparks.along(line, along.length > 0 && lengthOf(along) <= SEEN);
+      sparks.along([p.clone(), ...cut(along, 1.5, SEEN)], lengthOf(along) <= SEEN);
     },
     enough: () => { shown = SHOWS; },
   };
