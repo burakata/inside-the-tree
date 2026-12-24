@@ -5,6 +5,7 @@ export function listen(target: Window): {
   held: Set<string>;
   pressed(code: string): boolean; // true once for each press
   direction(): { x: number; y: number }; // x right, y forward, length at most 1
+  letGo(): void; // as if every key had been let go
 } {
   const held = new Set<string>(), fresh = new Set<string>();
   const letGo = () => {
@@ -12,6 +13,7 @@ export function listen(target: Window): {
     fresh.clear();
   };
   target.addEventListener('keydown', (event) => {
+    if (event.target instanceof HTMLButtonElement && (event.code === 'Enter' || event.code === 'Space')) return; // they press the button
     if (NO_SCROLLING.has(event.code)) event.preventDefault();
     held.add(event.code);
     if (!event.repeat) fresh.add(event.code);
@@ -26,6 +28,7 @@ export function listen(target: Window): {
     Number(held.has(more) || held.has(moreToo)) - Number(held.has(less) || held.has(lessToo));
   return {
     held,
+    letGo,
     pressed: (code) => fresh.delete(code),
     direction() {
       const x = axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');

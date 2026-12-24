@@ -53,6 +53,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/star.ts` | How it moves |
 | `src/rules/lights.ts` | Which bulbs are on |
 | `src/rules/wishes.ts` | Things, wishes, what has been done |
+| `src/rules/goal.ts` | The one place to go to now |
 | `src/rules/robin.ts` | The second player and the hints |
 | `src/rules/ride.ts` | Garland and bauble |
 | `src/rules/story.ts` | Fall, play, rise, ending |
@@ -354,10 +355,11 @@ R35, decided by Burak after this plan was approved.
 - [ ] `src/rules/goal.ts` (implementer): the place to go to now, from `Progress`
       and `Place`: the nearest button not found yet, then the child, then the end
       of the main way. Tests for each.
-- [ ] `src/screens/map.ts` (lead): drawn from the place's own ways, so that it is
-      always true. The way winds up round the trunk, lit where the light has been.
-      A small star with its hat, the glowing place to go to, the bakery and the
-      gate as small pictures. No words.
+- [ ] `src/screens/map.ts` (lead): the button and the card.
+      `src/screens/map-picture.ts` and `small-pictures.ts`: the picture, drawn from
+      the place's own ways, so that it is always true. The way winds up round the
+      trunk, lit where the light has been. A small star with its hat, the glowing
+      place to go to, the bakery and the gate as small pictures. No words.
 - [ ] A button of at least 44px at the top right and the M key open and close it,
       Escape closes it. The game waits meanwhile, and held keys are let go.
 - [ ] Checked at 390px and 1280px, and with the keyboard alone.
@@ -497,7 +499,8 @@ export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; //
 
 - [ ] Title, pause and ending as in docs/design.md, with the tag button, the font
       inside the file, one or two players, sound, music and the language switch.
-- [ ] Starting again asks first. Escape pauses. Leaving the window pauses.
+- [ ] Starting again asks first. Escape pauses, but closes the map if that is open.
+      Leaving the window pauses.
 - [ ] R24: with reduced motion no blur, no shaking, no leaning view.
 - [ ] Every button can be used with the keyboard alone.
 - [ ] The design-review skill, in both languages at 390px and 1280px (**A6**).

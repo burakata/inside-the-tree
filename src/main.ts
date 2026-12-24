@@ -5,11 +5,13 @@ import { createWorld } from './draw/world.ts';
 import { listen } from './keys.ts';
 import { cookieBough } from './places/cookie-bough.ts';
 import { errand, JOY } from './rules/errand.ts';
+import { goalOf } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
 import { canGive, fresh, grant, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
+import { createMap } from './screens/map.ts';
 import { createSound } from './sound/notes.ts';
 
 const language = languageOf(navigator.language);
@@ -35,11 +37,13 @@ function start(renderer: THREE.WebGLRenderer) {
   const { ground, start: from, bulbs, things, oven, residents, mainLength } = cookieBough;
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
   const star = newStar(from), keys = listen(window), view = createView([...cookieBough.sights, residents[0]!.at]), world = createWorld(renderer, cookieBough, trip), sound = createSound();
+  const map = createMap(cookieBough, words(language).map, turnMap);
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
     resizeView(view, window.innerWidth, window.innerHeight);
     world.resize(window.innerWidth, window.innerHeight);
+    if (map.open()) world.draw(view.camera); // the game waits, so nothing else would draw it again
   };
   window.addEventListener('resize', fit);
   fit();
@@ -62,6 +66,8 @@ function start(renderer: THREE.WebGLRenderer) {
   renderer.setAnimationLoop((now) => {
     const dt = Math.max(0.001, (now - last) / 1000);
     last = now;
+    if (keys.pressed('KeyM') || (map.open() && keys.pressed('Escape'))) turnMap();
+    if (map.open()) return; // the game waits
     const e = keys.pressed('KeyE'), enter = keys.pressed('Enter'), space = keys.pressed('Space'), watching = since < ends;
     if (watching && (e || enter || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
     else if (!watching && (e || enter)) act();
@@ -84,6 +90,13 @@ function start(renderer: THREE.WebGLRenderer) {
     world.draw(view.camera);
     document.body.dataset.ready = '';
   });
+
+  function turnMap() {
+    map.turn({ star: star.p, front: progress.front, goal: goalOf(progress, cookieBough, star.p) });
+    keys.letGo();
+    sound.wake();
+    sound.map(map.open());
+  }
 
   // The one button for everything but moving: it gives what is wished for, and anywhere else the star shines.
   function act() {

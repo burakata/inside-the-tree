@@ -11,6 +11,7 @@ const F4 = 349.23, LOUD = 0.55;
 export type Sound = {
   wake(): void;
   hush(quiet: boolean): void;
+  map(open: boolean): void; // paper, and while it is open everything is quieter
   note(bulb: number, after: number): void;
   shine(): void;
   moves(events: StarEvent[]): void;
@@ -37,6 +38,11 @@ export function createSound(): Sound {
     // Nothing plays on behind another tab.
     hush(quiet) {
       if (box) void (quiet ? box.context.suspend() : box.context.resume());
+    },
+    map(open) {
+      box?.soften(open);
+      box?.crunch(1.4, 0.16);
+      box?.ping(open ? 12 : 7, 0.07, 0.04);
     },
     note(bulb, after) {
       const step = CAROL[bulb % CAROL.length]!;
@@ -150,6 +156,9 @@ function openBox() {
       wood: (step: number, loud: number, at: number) => strike(step, loud, at, 0.42, [[1, 1], [4, 0.16]], 'sine'),
       pluck: (step: number, loud: number, at: number) => strike(step, loud, at, 0.7, [[1, 1], [2, 0.25]], 'triangle'),
       shake: (loud: number, at: number) => grains(0.05, 5200, loud, at),
+    },
+    soften(on: boolean) {
+      out.gain.setTargetAtTime(on ? LOUD * 0.4 : LOUD, context.currentTime, 0.15);
     },
     // A foot in the snow, or a lot of snow at once.
     crunch(loud: number, long = 0.07) {
