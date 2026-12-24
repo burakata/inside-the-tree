@@ -305,4 +305,8 @@ it into scope.
 - Game controllers.
 - Putting the game online.
 - Two players on phones, or on two computers.
+- Going inside the houses, and inside the trunk, with a story that grows with
+  it.
+- Elves among the residents.
+- More kinds of baubles and decorations.
 - A separate game, [Snow Tracks](ideas/snow-tracks.md).

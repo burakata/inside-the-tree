@@ -1,7 +1,9 @@
 // The star: a soft, glowing biscuit of a star with a red hat, two feet and a small face.
 import * as THREE from 'three';
+import { WALK, type Star, type StarEvent } from '../rules/star.ts';
+import { AIR, air } from './shade.ts';
 
-export type StarFigure = { root: THREE.Group; tick(time: number): void };
+export type StarFigure = { root: THREE.Group; show(star: Star, events: StarEvent[], dt: number): void };
 
 const POINTS = 5, AROUND = 120, RINGS = 16, WAIST = 0.56, THICK = 0.4;
 
@@ -11,17 +13,30 @@ export function createStar(): StarFigure {
   const star = new THREE.Mesh(starShape(), glow);
   star.scale.setScalar(0.66);
   star.position.y = 0.94;
-  const face = createFace();
+  const face = createFace(), legs = createLegs();
   star.add(face.root, createHat());
-  body.add(star, ...createLegs());
+  body.add(star, ...legs);
   root.add(body);
+  let squash = 0, still = 0;
   return {
     root,
-    tick(time) {
-      glow.uniforms.uTime!.value = time;
+    show({ p, v, air: flying, face: turn, stride, shine }, events, dt) {
+      const time = air.uTime.value, speed = Math.hypot(v.x, v.z), move = Math.min(speed / WALK, 1), swing = Math.sin(stride);
+      if (events.includes('jump') || events.includes('bounce')) squash = -0.2;
+      if (events.includes('land')) squash = 0.3;
+      squash *= Math.exp(-7 * dt);
+      still = move > 0.1 || flying ? 0 : still + dt;
+      root.position.set(p.x, p.y, p.z);
+      root.rotation.y = turn;
+      body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+      body.position.y = flying ? 0 : Math.abs(swing) * 0.13 * move + Math.sin(time * 2.2) * 0.02 * Math.min(still, 1);
+      body.rotation.set(move * 0.13, 0, swing * 0.07 * move + Math.sin(time * 1.1) * 0.03 * Math.min(still, 1));
+      legs.forEach((leg, i) => {
+        const side = i ? -1 : 1;
+        leg.rotation.x = flying ? side * 0.45 + Math.sin(time * 9 + i * 2) * 0.15 : side * swing * 0.85 * move;
+      });
       face.blink(time % 3.7 < 0.12);
-      body.position.y = Math.sin(time * 2.2) * 0.02;
-      body.rotation.z = Math.sin(time * 1.1) * 0.03;
+      glow.uniforms.uHot!.value = Math.min(shine, 1);
     },
   };
 }
@@ -88,21 +103,20 @@ const VERTEX = /* glsl */ `
 // Lit from within: deep orange in the middle, a bright rim, one soft highlight.
 function glowing(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { ...air, uHot: { value: 0 } },
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
-      uniform float uTime;
+      uniform float uTime, uHot;
       varying vec3 vNormal, vWorld;
       void main() {
         vec3 n = normalize(vNormal), v = normalize(cameraPosition - vWorld);
         float facing = max(dot(n, v), 0.0);
-        vec3 c = mix(vec3(1.0, 0.24, 0.02), vec3(1.0, 0.46, 0.06), pow(facing, 0.7));
-        c += vec3(1.0, 0.55, 0.16) * pow(1.0 - facing, 2.6) * 0.7;
+        vec3 c = mix(vec3(1.02, 0.36, 0.025), vec3(1.30, 0.80, 0.17), pow(facing, 0.8)) * (0.66 + 0.40 * smoothstep(-0.7, 0.9, n.y));
+        c += vec3(1.0, 0.55, 0.16) * pow(1.0 - facing, 2.6) * 0.55;
         float shine = max(dot(reflect(-v, n), normalize(vec3(-0.35, 0.85, 0.35))), 0.0);
         c += vec3(1.0, 0.94, 0.8) * pow(shine, 26.0) * 0.35;
-        c *= (0.88 + 0.2 * n.y) * (0.95 + 0.05 * sin(uTime * 3.0));
+        c *= 0.95 + 0.05 * sin(uTime * 3.0) + uHot * 0.9;
         gl_FragColor = vec4(c, 1.0);
-        #include <colorspace_fragment>
       }`,
   });
 }
@@ -110,17 +124,17 @@ function glowing(): THREE.ShaderMaterial {
 // Felt and wool, for the hat and the feet: soft all over, lighter at the edge where the fluff catches the light.
 function cloth(colour: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uColour: { value: new THREE.Color(colour) } },
+    uniforms: { ...air, uColour: { value: new THREE.Color(colour) } },
     side: THREE.DoubleSide,
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
+      ${AIR}
       uniform vec3 uColour;
       varying vec3 vNormal, vWorld;
       void main() {
         vec3 n = normalize(vNormal), v = normalize(cameraPosition - vWorld);
         float edge = pow(1.0 - abs(dot(n, v)), 2.0);
-        gl_FragColor = vec4(uColour * (0.62 + 0.3 * n.y + 0.5 * edge), 1.0);
-        #include <colorspace_fragment>
+        gl_FragColor = vec4(uColour * (night(n) * 1.8 + vec3(1.0, 0.68, 0.40) * (0.36 + 0.30 * n.y + 0.5 * edge)), 1.0);
       }`,
   });
 }
@@ -184,7 +198,7 @@ function createFace(): { root: THREE.Group; blink(shut: boolean): void } {
 }
 
 function createLegs(): THREE.Group[] {
-  const skin = cloth('#ff9d2b');
+  const skin = cloth('#ffc04d');
   return [-1, 1].map((side) => {
     const leg = new THREE.Group();
     const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.28, 4, 10), skin);

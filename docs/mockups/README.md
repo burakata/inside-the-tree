@@ -9,6 +9,16 @@
 | [3-lights.jpg](inside/3-lights.jpg) | The trial: the whole tree alight |
 | [4-slide.jpg](inside/4-slide.jpg) | The trial: sliding down the garland |
 
+## Cookie Bough, the game itself
+Taken at 1920x1080 on Burak's computer while walking, for holding beside the
+trial.
+
+| Picture | Shows |
+|---|---|
+| [1-start.jpg](cookie-bough/1-start.jpg) | What the game opens with |
+| [2-town.jpg](cookie-bough/2-town.jpg) | Coming to the town in the trunk |
+| [3-stair.jpg](cookie-bough/3-stair.jpg) | On the biscuit stair |
+
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept
 only to show where the idea came from.
