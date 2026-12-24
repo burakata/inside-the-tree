@@ -98,12 +98,14 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
     attribute vec3 iColour;
     varying vec3 vN, vP, vColour;
     varying vec2 vUv;
+    varying float vSize;
     void main() {
       vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
       vP = w.xyz;
       vN = mat3(instanceMatrix) * normal;
       vColour = iColour;
       vUv = uv;
+      vSize = length(instanceMatrix[0].xyz);
       gl_Position = projectionMatrix * viewMatrix * w;
     }`,
   fragmentShader: /* glsl */ `
@@ -111,6 +113,7 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
     uniform samplerCube uMirror;
     varying vec3 vN, vP, vColour;
     varying vec2 vUv;
+    varying float vSize;
     // The star as it is mirrored: found by following the ray, so it is always sharp.
     vec2 star(vec3 r, vec3 to) {
       float far = length(to);
@@ -131,8 +134,10 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
       c += tint * pow(max(dot(r, MOON), 0.0), 60.0) * 1.6;
       // Two rings and a wave of gold glitter round the middle.
       float y = vUv.y, line = smoothstep(0.012, 0.004, abs(y - 0.60)) + smoothstep(0.012, 0.004, abs(y - 0.40)) + smoothstep(0.018, 0.006, abs(y - 0.5 - 0.06 * sin(vUv.x * 75.4)));
-      float grain = fract(sin(dot(floor(vUv * vec2(420.0, 210.0)), vec2(12.9, 78.2))) * 43758.5);
-      vec3 gold = vec3(1.0, 0.72, 0.30) * (night(n) * 1.6 + starlight(vP, n, 0.4) + pow(max(0.0, sin(grain * 90.0 + dot(v, vec3(19.0, 27.0, 13.0)))), 16.0) * (0.5 + seen * 1.2));
+      // Grains of the same size on every bauble, and round, or a large one looks like a mosaic.
+      vec2 grains = vUv * vec2(240.0, 120.0) * vSize, cell = floor(grains);
+      float grain = fract(sin(dot(cell, vec2(12.9, 78.2))) * 43758.5), round1 = smoothstep(0.5, 0.25, length(grains - cell - 0.5));
+      vec3 gold = vec3(1.0, 0.72, 0.30) * (night(n) * 1.6 + starlight(vP, n, 0.4) + round1 * pow(max(0.0, sin(grain * 90.0 + dot(v, vec3(19.0, 27.0, 13.0)))), 16.0) * (0.9 + seen * 2.0));
       gl_FragColor = vec4(throughAir(mix(c, gold, min(line, 1.0) * 0.85), vP), 1.0);
     }`,
 });

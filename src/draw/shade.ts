@@ -226,7 +226,7 @@ export function solid(material: Material, { fades = false, bothSides = false } =
           c *= mix(vec3(1.0), vec3(0.48, 0.55, 0.74), deep);
           shade = shadows() * underStar();
         }` : ''}
-        vec3 lamps = vAlways + vLater * lit(vWhen);
+        vec3 lamps = vAlways + vLater * smoothstep(-2.5, 4.5, uFront - vWhen); // slower than the bulbs, or the light has a hard edge
         vec3 light = night(n) + lamps;
         if (keep > 0.0) light = gentle(light, keep);
         light += starlight(vP, n, soft) ${snow ? '* 0.62 * shade' : ''};
