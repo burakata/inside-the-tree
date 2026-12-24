@@ -97,7 +97,8 @@ writes rules and tools.
       do, for both the Bash and the PowerShell tool: `gh pr merge`,
       `git push --force`, `git push -f`, `git push origin main`,
       `git reset --hard`, `git clean`. GitHub protects `main` of a private
-      repository only on a paid plan, so this takes its place.
+      repository only on a paid plan. This catches the usual spelling of those
+      commands, not every one.
 - [ ] README: what the game is, how to open it, how to build it.
 
 ### Task 0.2: build and checks (implementer)

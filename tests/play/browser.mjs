@@ -1,8 +1,7 @@
 // Opens the built game in the Chrome that is already on the computer, straight from the file.
 import { chromium } from 'playwright-core';
-import { pathToFileURL } from 'node:url';
 
-const GAME = pathToFileURL(new URL('../../dist/index.html', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')).href;
+const GAME = new URL('../../dist/index.html', import.meta.url).href;
 // GitHub's machines have no graphics card, so there the picture is drawn by the processor.
 const DRAWING = process.platform === 'win32'
   ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']

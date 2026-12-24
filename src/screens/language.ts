@@ -5,7 +5,7 @@ import { tr } from './strings/tr.ts';
 export type Language = 'en' | 'tr';
 
 export function languageOf(browser: string): Language {
-  return browser === 'tr' || browser === 'tr-TR' ? 'tr' : 'en';
+  return /^tr(-|$)/i.test(browser) ? 'tr' : 'en';
 }
 
 export function words(l: Language) {
