@@ -151,10 +151,10 @@ export function createFlight(lamps: Lamps): Flight {
     return vec(at.x - f.z * 0.9, back ? star.p.y + 0.5 : Math.max(at.y, star.p.y) + 1.3, at.z + f.x * 0.9); // not right behind the star, as it is seen, and low where the way comes towards the eye, or it would hide what is beside the star
   }
 
-  // It calls the star, then looks where they should go, and round again.
+  // It calls the star, then looks where they should go, and round again. Once it is there it only calls.
   function lookOut(star: Star): number {
     const to = path.at(-1)!;
-    return shown % 2.6 < 1.5 ? Math.atan2(star.p.x - p.x, star.p.z - p.z) : Math.atan2(to.x - p.x, to.z - p.z);
+    return shown % 2.6 < 1.5 || to.distanceTo(p) < 1 ? Math.atan2(star.p.x - p.x, star.p.z - p.z) : Math.atan2(to.x - p.x, to.z - p.z);
   }
 
   function keepInView(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {

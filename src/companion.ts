@@ -76,8 +76,8 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
     if (!leads || been) return;
     const { id, at } = goalOf(progress, place, star.p), thing = things.find((it) => it.id === id), way = wayTo(star.p, at), { x, z } = way.at(-2)!;
     const helps = () => keyAt(progress, place, star.p);
-    // On top of a thing. Over whoever waits there if the key takes the place of their bubble, and beside the bubble if not.
-    const end = thing ? landing(thing, progress) : helps() ? { ...at, y: at.y + 1.9 } : { x: at.x + (x - at.x) * 0.45, y: at.y + 1.2, z: at.z + (z - at.z) * 0.45 };
+    // On top of a thing. With somebody who waits it is beside their bubble, or behind their shoulder if the key takes the place of the bubble.
+    const part = helps() ? -0.35 : 0.45, end = thing ? landing(thing, progress) : { x: at.x + (x - at.x) * part, y: at.y + (part < 0 ? 1.8 : 1.2), z: at.z + (z - at.z) * part };
     bird.lead(lifted(way, end), helps);
   }
 }
