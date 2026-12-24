@@ -24,7 +24,7 @@ const FRAMING: [number, number, number, number, number, number][] = [
   [196, 33, 62, 0.02, 0.2, 1.3], [222, 31, 70, 0.03, -0.2, 1.2], [172, 32, 60, 0.04, 0.3, 1.1],
 ];
 
-export function createTree(ground: Ground, whenLit: (p: THREE.Vector3) => number): Tree {
+export function createTree(ground: Ground, whenLit: (p: THREE.Vector3, near: number) => number): Tree { // near: how far it is to the nearest way
   const { roll } = dice(20261224);
   const walked: Vec[] = [...ground.ways.flatMap((way) => way.points.filter((_, i) => i % 3 === 0)), ...ground.pads.map((pad) => pad.at)];
   const clear = (p: Vec) => Math.min(...walked.map((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)));
@@ -35,7 +35,7 @@ export function createTree(ground: Ground, whenLit: (p: THREE.Vector3) => number
     let colour = Math.floor(roll(0, 7));
     return bough.steps.filter((_, i) => i > 2 && i % 2 === 1).map(({ p, side }, i) => {
       const at = p.clone().addScaledVector(side, (i % 2 ? 1 : -1) * bough.thick * 1.15).add(vec(0, roll(-1.4, -0.7), 0));
-      return { p: at, colour: COLOURS[colour++ % 7]!, when: whenLit(at), size: roll(1.05, 1.5) };
+      return { p: at, colour: COLOURS[colour++ % 7]!, when: whenLit(at, clear(at)), size: roll(1.05, 1.5) };
     });
   });
 

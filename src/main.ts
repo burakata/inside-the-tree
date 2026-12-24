@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { follow, createView, inTheWorld, lookAround, resize as resizeView, settle } from './draw/view.ts';
+import { BLINK, createMoment } from './draw/moment.ts';
+import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, settle } from './draw/view.ts';
 import { createWorld } from './draw/world.ts';
 import { listen } from './keys.ts';
 import { cookieBough } from './places/cookie-bough.ts';
+import { errand, JOY } from './rules/errand.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
-import { passBulbs } from './rules/lights.ts';
-import { newStar, shine, stepStar } from './rules/star.ts';
+import { passBulbs, sweep } from './rules/lights.ts';
+import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
+import { canGive, fresh, grant, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
 import { createSound } from './sound/notes.ts';
 
@@ -29,9 +32,10 @@ function sayItCannotOpen() {
 }
 
 function start(renderer: THREE.WebGLRenderer) {
-  const { ground, start: from, bulbs } = cookieBough;
-  const star = newStar(from), keys = listen(window), view = createView(cookieBough.sights), world = createWorld(renderer, cookieBough), sound = createSound();
-  let front = 0;
+  const { ground, start: from, bulbs, things, oven, residents, mainLength } = cookieBough;
+  const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
+  const star = newStar(from), keys = listen(window), view = createView([...cookieBough.sights, residents[0]!.at]), world = createWorld(renderer, cookieBough, trip), sound = createSound();
+  let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
     resizeView(view, window.innerWidth, window.innerHeight);
@@ -52,29 +56,67 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world, front: () => front } });
+  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
     const dt = Math.max(0.001, (now - last) / 1000);
     last = now;
-    if (keys.pressed('KeyE') || keys.pressed('Enter')) {
-      shine(star);
-      sound.shine();
-    }
-    const events = stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: keys.pressed('Space') || keys.held.has('Space') }, ground, dt);
-    follow(view, ground, star, Math.min(dt, 0.05));
+    const e = keys.pressed('KeyE'), enter = keys.pressed('Enter'), space = keys.pressed('Space'), watching = since < ends;
+    if (watching && (e || enter || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once
+    else if (!watching && (e || enter)) act();
+    const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
+      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: space || keys.held.has('Space') }, ground, dt);
+    find(events);
+    lightUp(dt);
+    let away = 0;
+    if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
+    else if (watching && since >= ends) rejoin(view, star);
+    else follow(view, ground, star, Math.min(dt, 0.05));
     const spot = spotAt(ground, star.p), at = spot && mainAt(ground, spot);
     if (at !== null) {
-      const passed = passBulbs(front, at, bulbs);
-      front = passed.front;
+      const passed = passBulbs(progress.front, at, bulbs);
+      progress.front = passed.front;
       passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
-    world.show(star, spot, front, events, dt);
+    world.show(star, spot, progress, since, away, events, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';
   });
+
+  // The one button for everything but moving: it gives what is wished for, and anywhere else the star shines.
+  function act() {
+    const wish = canGive(progress, cookieBough, star.p);
+    if (!wish) {
+      shine(star);
+      return sound.shine();
+    }
+    grant(progress, wish);
+    [since, ends] = [0, moment.lasts];
+    view.sights = cookieBough.sights; // the child will not be here any more
+    sound.joy();
+  }
+
+  function find(events: StarEvent[]) {
+    const opened = [...(events.includes('land') ? uncover(progress, things, star.p, 'jump') : []), ...(star.shine > 0 ? uncover(progress, things, star.p, 'shine') : [])];
+    for (const id of opened) sound.opens(things.find((thing) => thing.id === id)!.cover!);
+    if (take(progress, things, star.p).length) sound.found(progress.found.length);
+  }
+
+  // While the child runs, the rest of the main way lights up. When it has reached the oven, the light runs on from there.
+  function lightUp(dt: number) {
+    if (!progress.granted.length) return;
+    const before = since;
+    since += dt;
+    if (before < trip.arrives && since >= trip.arrives) {
+      sound.sweep();
+      sound.band();
+    }
+    progress.front = sweep(progress.front, since < trip.arrives ? oven.from : oven.to, dt);
+    const dark = Math.min(1, Math.abs(since - ends) / BLINK);
+    canvas.style.opacity = since < ends - BLINK || dark === 1 ? '' : dark.toFixed(2);
+  }
 }
 
 const renderer = createRenderer();

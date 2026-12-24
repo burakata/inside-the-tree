@@ -7,7 +7,8 @@ export type Wish = { id: string; from: string; needs: string[] }; // from: id of
 export type Resident = { id: string; at: Vec };
 export type Progress = { front: number; open: string[]; found: string[]; granted: string[] };
 
-export const NEAR = 2.5, TOUCH = 1.4, GLOW = 5; // distances from the star's feet
+export const NEAR = 3.2, TOUCH = 1.4, GLOW = 5; // distances from the star's feet
+export const HAND = 5.5; // from how far it gives: from anywhere on the way beside a resident
 
 export function fresh(): Progress {
   return { front: 0, open: [], found: [], granted: [] };
@@ -32,11 +33,11 @@ export function take(p: Progress, things: Thing[], at: Vec): string[] {
   return got;
 }
 
-/** The wish that could come true here and now: its resident is within NEAR and all it needs has been found. */
+/** The wish that could come true here and now: its resident is within HAND and all it needs has been found. */
 export function canGive(p: Progress, place: Pick<Place, 'wishes' | 'residents'>, at: Vec): Wish | null {
   return place.wishes.find((wish) => !p.granted.includes(wish.id)
     && wish.needs.every((id) => p.found.includes(id))
-    && place.residents.some((r) => r.id === wish.from && within(at, r.at, NEAR))) ?? null;
+    && place.residents.some((r) => r.id === wish.from && within(at, r.at, HAND))) ?? null;
 }
 
 /** Makes it come true, once. */

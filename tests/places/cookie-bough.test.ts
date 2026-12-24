@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { BODY, spotAt } from '../../src/rules/ground.ts';
+import { beside, BODY, hold, spotAt } from '../../src/rules/ground.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
+import { canGive, fresh, HAND, uncover } from '../../src/rules/wishes.ts';
 
 const { ground, houses, cookies, gate, things, residents, oven, bulbs } = cookieBough, solids = ground.solids!;
 
@@ -48,4 +49,20 @@ test('the oven can be stood at, and its light starts beyond the last bulb', () =
   assert.ok(Math.abs(spotAt(ground, at)!.y - at.y) < 0.01);
   for (const { x, z, r } of solids) assert.ok(Math.hypot(at.x - x, at.z - z) - r >= 0.5, `too close to the thing at ${x}, ${z}`);
   assert.ok(from > Math.max(...bulbs) && to > from);
+});
+
+test('the buttons can be given from the middle of the way beside the child', () => {
+  const { at } = residents[0]!, all = { ...fresh(), found: things.map((thing) => thing.id) };
+  const nearest = Math.min(...Array.from({ length: 40 }, (_, i) => beside(ground, 110 + i * 0.5, 0).p).map((p) => Math.hypot(p.x - at.x, p.z - at.z)));
+  assert.ok(nearest < HAND - 1, `${nearest} away`);
+  assert.equal(canGive(all, cookieBough, beside(ground, 119, 0).p)?.id, 'buttons');
+});
+
+test('a jump anywhere round the snowy button shakes the snow off, at the very end of the twig too', () => {
+  const { at } = things.find((thing) => thing.cover === 'snow')!;
+  for (let turn = 0; turn < 6.28; turn += 0.2) {
+    let p = at; // walks away from it until the bough ends, or for three steps
+    for (let i = 0; i < 30; i++) p = hold(ground, p, { x: p.x + Math.sin(turn) * 0.1, y: p.y, z: p.z + Math.cos(turn) * 0.1 }, false);
+    assert.deepEqual(uncover(fresh(), things, p, 'jump'), ['button-snow'], `not from ${Math.hypot(p.x - at.x, p.z - at.z).toFixed(2)} away`);
+  }
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canGive, fresh, GLOW, grant, NEAR, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
+import { canGive, fresh, GLOW, grant, HAND, NEAR, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0) => ({ x, y, z: 0 });
 const things: Thing[] = [{ id: 'plain', at: at(0) }, { id: 'snowy', at: at(20), cover: 'snow' }, { id: 'hidden', at: at(40), cover: 'dark' }];
@@ -44,8 +44,8 @@ test('the dark one is not found before the star shines near it', () => {
 
 test('nothing can be given with two buttons, or from too far', () => {
   assert.equal(canGive(having('plain', 'snowy'), place, at(60)), null);
-  assert.equal(canGive(having('plain', 'snowy', 'hidden'), place, at(60 + NEAR + 0.1)), null);
-  assert.equal(canGive(having('hidden', 'plain', 'snowy'), place, at(60 + NEAR))?.id, 'buttons');
+  assert.equal(canGive(having('plain', 'snowy', 'hidden'), place, at(60 + HAND + 0.1)), null);
+  assert.equal(canGive(having('hidden', 'plain', 'snowy'), place, at(60 + HAND))?.id, 'buttons');
 });
 
 test('a wish comes true only once', () => {
