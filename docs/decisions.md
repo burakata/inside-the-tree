@@ -35,3 +35,4 @@ and the scope document disagree, the scope document wins.
 | 2026-12-24 | The game is checked by playing it: a verify skill, acceptance tests written before the code, and hard rules turned into automatic checks | Two articles Burak shared, and the trial: its worst faults only showed when it was played | Decided |
 | 2026-12-24 | The [plan for Part 1](superpowers/plans/2026-12-24-part-1-cookie-bough.md) is approved: eight steps, one pull request each, with the packages it names | Burak: "Onaylıyorum, başla" | Decided |
 | 2026-12-24 | The code lives in a private GitHub repository, `inside-the-tree` | It can be opened later; the other way round cannot be undone | Decided |
+| 2026-12-24 | What changed in the working rules is written down for the next project in [rule-changes.md](rule-changes.md). A shared team memory, perhaps in Obsidian, is for later | Burak's request | Decided |
