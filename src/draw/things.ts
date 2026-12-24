@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
 import type { Progress } from '../rules/wishes.ts';
 import type { Star } from '../rules/star.ts';
+import { SUGAR } from './folk.ts';
 import type { Lamps } from './lamps.ts';
 import { AIR, air, solid } from './shade.ts';
 import { join, noise3, paint, vec } from './shapes.ts';
 import { burst, haze } from './spark.ts';
 
-export const SUGAR = ['#e23a30', '#3fae6a', '#ffbe3c'];
 const SNOW = '#dfeaf6', TOP_OF_CONE = 2.05;
 
 type Button = { root: THREE.Group; glow: ReturnType<typeof haze>; at: THREE.Vector3; cover?: 'snow' | 'dark'; id: string; was: string; size: number };
@@ -21,7 +21,9 @@ export function createThings(place: Place, lamps: Lamps): Things {
     figure.add(new THREE.Mesh(shape, sugar(SUGAR[i % SUGAR.length]!)));
     root.add(figure, glow.mesh);
     if (cover === 'snow') {
-      const heap = new THREE.Mesh(lamps.bake(heapOfSnow(p)), solid('snow'));
+      // Lit where it lies, and then moved to its own middle, so that it shrinks where it is.
+      const heap = new THREE.Mesh(lamps.bake(heapOfSnow(p)).translate(-p.x, -p.y, -p.z), solid('snow'));
+      heap.position.copy(p);
       heaps.set(id, heap);
       root.add(heap);
     }

@@ -37,6 +37,7 @@ test('whoever does not want to watch goes on with one press, and the lights stil
     await page.keyboard.press('Space');
     await page.waitForTimeout(100);
   }
+  assert.ok(await page.evaluate(() => window.GAME.front()) < oven.to, 'it only ended by itself');
   await page.waitForFunction((to) => window.GAME.front() === to, oven.to, { timeout: 60_000 });
   assert.deepEqual(errors, []);
 });

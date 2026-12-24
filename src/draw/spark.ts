@@ -26,12 +26,12 @@ export function haze(colour: string): { mesh: THREE.Mesh; power: { value: number
   return { mesh, power };
 }
 
-function points(count: number, uniforms: Record<string, THREE.IUniform>, vertexShader: string, fragmentShader: string, adds: boolean): THREE.Points {
+function points(count: number, uniforms: Record<string, THREE.IUniform>, vertexShader: string, fragmentShader: string): THREE.Points {
   const { roll } = dice(count), shape = new THREE.BufferGeometry();
   shape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   shape.setAttribute('aChance', new THREE.BufferAttribute(Float32Array.from({ length: count * 4 }, () => roll()), 4));
   const made = new THREE.Points(shape, new THREE.ShaderMaterial({
-    uniforms: { ...air, ...uniforms }, transparent: true, depthWrite: false, blending: adds ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { ...air, ...uniforms }, transparent: true, depthWrite: false,
     vertexShader: `${AIR} attribute vec4 aChance; varying vec4 vC; ${vertexShader}`, fragmentShader: `varying vec4 vC; ${fragmentShader}`,
   }));
   made.frustumCulled = false;
@@ -52,7 +52,7 @@ export function burst(): { points: THREE.Points; at(p: THREE.Vector3, colour: st
       vC = vec4(uColour, smoothstep(1.15, 0.5, uAge));
       gl_Position = projectionMatrix * e;
       gl_PointSize = (0.07 + 0.12 * aChance.w) * uPixels / -e.z;
-    }`, 'void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.5, length(gl_PointCoord - 0.5) * 2.0)); }', false);
+    }`, 'void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.5, length(gl_PointCoord - 0.5) * 2.0)); }');
   made.visible = false;
   return {
     points: made,
@@ -84,6 +84,6 @@ export function steam(p: THREE.Vector3): { points: THREE.Points; power: { value:
         vC = vec4(mix(vec3(1.0, 0.72, 0.42) * (0.25 + 0.5 * uSteam), vec3(0.26, 0.33, 0.45), smoothstep(0.0, 0.7, age)), shown);
         gl_Position = projectionMatrix * e;
         gl_PointSize = (0.7 + age * 2.4) * uPixels / -e.z;
-      }`, 'void main() { float k = max(1.0 - length(gl_PointCoord - 0.5) * 2.0, 0.0); gl_FragColor = vec4(vC.rgb, vC.a * k * k * 2.0); }', false),
+      }`, 'void main() { float k = max(1.0 - length(gl_PointCoord - 0.5) * 2.0, 0.0); gl_FragColor = vec4(vC.rgb, vC.a * k * k * 2.0); }'),
   };
 }

@@ -51,7 +51,7 @@ export function createSound(): Sound {
     found: (count) => [0, 4, 7, 12].slice(0, count + 1).forEach((step, i) => box?.ping(step + 12, 0.15, i * 0.1, 2)),
     joy: () => [12, 16, 19, 24, 19, 24, 28].forEach((step, i) => box?.ping(step, 0.15, i * 0.11, 2)),
     sweep() {
-      for (let i = 0; i < 26; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09 * (1 - i / 40), i * 0.12, 2.4);
+      for (let i = 0; i < 16; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09, i * 0.16, 2.4);
       box?.ping(-24, 0.3, 0, 4);
     },
     band() {

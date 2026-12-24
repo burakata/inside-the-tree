@@ -23,6 +23,7 @@ try {
   await game.page.waitForTimeout(1500);
   await game.page.keyboard.press('KeyE');
   seconds.push(...await count(20, true));
+  if (!await game.page.evaluate(() => window.GAME.progress.granted.length)) throw new Error('the wish did not come true');
 
   const pieces = Map.groupBy(seconds, (second) => second.on);
   for (const [on, list] of pieces) {

@@ -9,7 +9,7 @@ import { createBubble } from './bubble.ts';
 import { BAKERS_HAT, BROOM, drawFolk, figure, type Figure } from './folk.ts';
 import type { Lamps } from './lamps.ts';
 import { air } from './shade.ts';
-import { clamp, dice, smoothstep, vec } from './shapes.ts';
+import { clamp, dice, lerp, smoothstep, vec } from './shapes.ts';
 
 export type Life = {
   root: THREE.Group;
@@ -22,6 +22,7 @@ type Doing = 'sweeps' | 'bakes' | 'waves' | 'comes out';
 type Resident = { figure: Figure; home: THREE.Vector3; beside: boolean; out: number; does: Doing; when: number; pushed: THREE.Vector3; noticed: number };
 
 const CHILD = 0.86, ROOM = 1.25, SEES = 8; // its size, how much room people make for the star, and from how far they see it
+const FAR = 66; // from further away than this they are hardly to be made out, and are not drawn. The child is, because it is looked for
 const SCARVES = ['#c23b32', '#f4eee0', '#3a6ea5', '#6f9a4a', '#e0a03a'];
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 
@@ -42,7 +43,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
   [146, 151.4, 155.5, 165.8, 168.6].forEach((at, i) => live('comes out', at, -1.3, { size: roll(0.8, 1.05) }, i * 0.35));
 
   const child = figure(vec(trip.points[0]!.x, trip.points[0]!.y, trip.points[0]!.z), { size: CHILD, buttons: 0, scarf: '#2c8f86' });
-  const folk = drawFolk(people.length + 1), chest = vec(), over = vec();
+  const folk = drawFolk(people.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
   const bubble = createBubble(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!.cover ?? 'open'));
   root.add(folk.mesh, bubble.mesh);
 
@@ -55,9 +56,9 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
       const at = vec(star.p.x, star.p.y, star.p.z);
       showChild(at, since, given, has.every(Boolean), time, dt);
       people.forEach((it, i) => showResident(it, at, since - trip.arrives - it.when, time + i * 1.7, dt));
-      for (const it of [child, ...people.map((one) => one.figure)]) lightOn(it);
-      folk.show([child, ...people.filter((it) => it.figure.size > 0.05).map((it) => it.figure)]);
-      chest.copy(child.p).add(vec(0, 0.8 * CHILD, 0));
+      const seen = [child, ...people.map((one) => one.figure)].filter((it) => it === child || (it.size > 0.05 && it.p.distanceTo(eye) < FAR));
+      seen.forEach(lightOn);
+      folk.show(seen);
       bubble.show(over.copy(child.p).add(vec(0, 1.75 * CHILD + 0.25, 0)), eye, has, !given && at.distanceTo(child.p) < 42, time, dt);
     },
   };
@@ -65,6 +66,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
   function showChild(star: THREE.Vector3, since: number, given: boolean, ready: boolean, time: number, dt: number): void {
     const { p, face, running } = onErrand(trip, given ? since : 0), near = smoothstep(-star.distanceTo(child.p), -SEES * 1.6, -SEES * 0.6);
     child.p.set(p.x, p.y, p.z);
+    chest.set(p.x, p.y + 0.8 * CHILD, p.z); // without its hops, because the view follows it
     child.stride = 0;
     if (!given) {
       // Sad and looking down, until the star comes. Then it waves, and hops when it sees all its buttons.
@@ -73,7 +75,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
       child.nod = 0.34 * (1 - near) - 0.12 * near;
       child.lean = 0.02 * Math.sin(time * 1.4);
       child.arms = [0.35 + hop * 2, 0.35 + near * (2.1 + 0.35 * Math.sin(time * 7))];
-      const out = beside(place.ground, 121, 0).p, look = near > 0.05 ? star : out;
+      const look = near > 0.05 ? star : trip.points[1]!;
       child.turn = turned(child.turn, Math.atan2(look.x - child.p.x, look.z - child.p.z), 1 - Math.exp(-5 * dt));
       return;
     }
@@ -93,6 +95,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     child.arms = [2.2 + 0.5 * Math.sin(since * 7), 2.2 - 0.5 * Math.sin(since * 7)];
     child.lean = 0.05 * Math.sin(since * 3.5);
     const outwards = Math.atan2(child.p.x, child.p.z);
+    if (there) makeRoom(child.p, aside, star, dt);
     child.turn = there ? turned(child.turn, outwards + 0.5 * Math.sin(since * 1.75), 1 - Math.exp(-6 * dt)) : turned(child.turn, Math.atan2(star.x - child.p.x, star.z - child.p.z), 1 - Math.exp(-6 * dt));
   }
 
@@ -135,19 +138,20 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     }
     if (happy > 0 && it.does !== 'bakes') {
       f.p.y += Math.abs(Math.sin(time * 5.5)) * 0.32 * happy;
-      f.arms = [lerped(f.arms[0], 2.3 + 0.4 * Math.sin(time * 6), happy), lerped(f.arms[1], 2.3 - 0.4 * Math.sin(time * 6), happy)];
+      f.arms = [lerp(f.arms[0], 2.3 + 0.4 * Math.sin(time * 6), happy), lerp(f.arms[1], 2.3 - 0.4 * Math.sin(time * 6), happy)];
     }
     // They look at whoever comes by, and make room, so that nobody has to walk round them.
-    const x = f.p.x - star.x, z = f.p.z - star.z, gap = Math.hypot(x, z) || 1, push = here ? Math.max(0, ROOM - gap) : 0;
-    it.pushed.lerp(chest.set((x / gap) * push, 0, (z / gap) * push), 1 - Math.exp(-14 * dt));
-    f.p.add(it.pushed);
-    f.turn = turned(f.turn, looks > 0.4 ? Math.atan2(-x, -z) : turn, 1 - Math.exp(-6 * dt));
+    makeRoom(f.p, it.pushed, star, dt);
+    f.turn = turned(f.turn, looks > 0.4 ? Math.atan2(star.x - f.p.x, star.z - f.p.z) : turn, 1 - Math.exp(-6 * dt));
+  }
+
+  function makeRoom(p: THREE.Vector3, pushed: THREE.Vector3, star: THREE.Vector3, dt: number): void {
+    const x = p.x - star.x, z = p.z - star.z, gap = Math.hypot(x, z) || 1, push = Math.abs(star.y - p.y) < 3 ? Math.max(0, ROOM - gap) : 0;
+    p.add(pushed.lerp(spare.set((x / gap) * push, 0, (z / gap) * push), 1 - Math.exp(-14 * dt)));
   }
 
   function lightOn(it: Figure): void {
-    const { always, later, when } = lamps.at(chest.copy(it.p).add(vec(0, 1, 0))), on = smoothstep(air.uFront.value - when, -2.5, 4.5);
+    const { always, later, when } = lamps.at(spare.copy(it.p).setY(it.p.y + 1)), on = smoothstep(air.uFront.value - when, -2.5, 4.5);
     it.lamp.set(always[0] + later[0] * on, always[1] + later[1] * on, always[2] + later[2] * on);
   }
 }
-
-const lerped = (a: number, b: number, part: number) => a + (b - a) * part;

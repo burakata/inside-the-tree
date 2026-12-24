@@ -20,7 +20,8 @@ export const BROOM = 1, BAKERS_HAT = 2;
 export const figure = (p: THREE.Vector3, more: Partial<Figure> = {}): Figure =>
   ({ p: p.clone(), turn: 0, size: 1, arms: [0.5, 0.5], stride: 0, nod: 0, lean: 0, buttons: 3, tool: 0, scarf: '#c23b32', lamp: vec(), ...more });
 
-const DOUGH = '#9a5426', PINK = '#e58f86', INK = '#2a1408', WOOD = '#8a5a33', SUGAR = ['#d8342b', '#3f9b62', '#f1b53a'];
+const DOUGH = '#9a5426', PINK = '#e58f86', INK = '#2a1408', WOOD = '#8a5a33';
+export const SUGAR = ['#e23a30', '#3fae6a', '#ffbe3c']; // the three buttons, in the order in which the wish names them
 const BODY = 0, LEFT_ARM = 1, RIGHT_ARM = 2, LEFT_LEG = 3, RIGHT_LEG = 4, HEAD = 5; // parts that move as one
 const SCARF = 2; // neither dough, 0, nor sugar, 1
 const SHOULDER = [0.25, 1.07], HIP = [0.15, 0.52], NECK = 1.12;
@@ -165,6 +166,3 @@ const dough = () => new THREE.ShaderMaterial({
       gl_FragColor = vec4(throughAir(o, vP), 1.0);
     }`,
 });
-
-/** The way from a to b on the shortest side, for turning gently. */
-export const facing = (from: THREE.Vector3, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z);

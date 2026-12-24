@@ -63,7 +63,7 @@ function start(renderer: THREE.WebGLRenderer) {
     const dt = Math.max(0.001, (now - last) / 1000);
     last = now;
     const e = keys.pressed('KeyE'), enter = keys.pressed('Enter'), space = keys.pressed('Space'), watching = since < ends;
-    if (watching && (e || enter || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once
+    if (watching && (e || enter || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
     else if (!watching && (e || enter)) act();
     const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
       : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: space || keys.held.has('Space') }, ground, dt);
@@ -104,7 +104,8 @@ function start(renderer: THREE.WebGLRenderer) {
     if (take(progress, things, star.p).length) sound.found(progress.found.length);
   }
 
-  // While the child runs, the rest of the main way lights up. When it has reached the oven, the light runs on from there.
+  // While the child runs, the rest of the main way lights up, but not the oven yet. That burns when the child has reached it,
+  // and the light runs on from there.
   function lightUp(dt: number) {
     if (!progress.granted.length) return;
     const before = since;
@@ -113,7 +114,7 @@ function start(renderer: THREE.WebGLRenderer) {
       sound.sweep();
       sound.band();
     }
-    progress.front = sweep(progress.front, since < trip.arrives ? oven.from : oven.to, dt);
+    progress.front = sweep(progress.front, since < trip.arrives ? oven.from - 3 : oven.to, dt);
     const dark = Math.min(1, Math.abs(since - ends) / BLINK);
     canvas.style.opacity = since < ends - BLINK || dark === 1 ? '' : dark.toFixed(2);
   }

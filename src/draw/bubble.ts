@@ -1,12 +1,12 @@
 // The picture bubble over somebody's head. It asks without words: what is still missing is an empty ring.
 import * as THREE from 'three';
+import { SUGAR } from './folk.ts';
 import { GLOWS } from './shade.ts';
 import { clamp, vec } from './shapes.ts';
 
 export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, found: boolean[], open: boolean, time: number, dt: number): void };
 
 const WIDE = 512, HIGH = 304, PAPER = '#f4eee0', INK = '#6b4a33';
-const SUGAR: [string, string][] = [['#d8342b', '#9c1f19'], ['#3f9b62', '#256b41'], ['#f1b53a', '#b97e18']];
 type Hint = 'open' | 'snow' | 'dark';
 
 /** `hints`: how each missing thing is hidden, shown as a small drawing in its empty ring. */
@@ -66,7 +66,8 @@ export function createBubble(hints: Hint[]): Bubble {
     found.forEach((it, i) => (it ? button(110 + i * 146, 119, 58, SUGAR[i]!) : missing(110 + i * 146, 119, 58, hints[i]!)));
   }
 
-  function button(x: number, y: number, r: number, [colour, dark]: [string, string]): void {
+  function button(x: number, y: number, r: number, colour: string): void {
+    const dark = `#${new THREE.Color(colour).multiplyScalar(0.45).getHexString()}`;
     disc(x, y, r, dark);
     disc(x, y, r - 7, colour);
     pen.strokeStyle = dark;

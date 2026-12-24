@@ -481,6 +481,9 @@ export type Saved = { version: 1; progress: Progress; settings: Settings };
 export function load(store: Pick<Storage, 'getItem'>, browser: string): Saved;
 export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; // false if not allowed
 ```
+- [ ] When the wish `buttons` was granted before the game opens: `since` starts as a
+      large finite number, the music plays, and the view no longer turns to where
+      the child once stood.
 - [ ] A4: after each wish and door, `load` gives back exactly what `keep` was
       given.
 - [ ] Broken text, another version, a missing field and a store that throws all
