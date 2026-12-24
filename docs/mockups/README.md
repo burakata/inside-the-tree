@@ -10,8 +10,8 @@
 | [4-slide.jpg](inside/4-slide.jpg) | The trial: sliding down the garland |
 
 ## Cookie Bough, the game itself
-Taken at 1920x1080 on Burak's computer while walking, for holding beside the
-trial.
+Taken on Burak's computer while walking, for holding beside the trial. At
+1920x1080, but for the map.
 
 | Picture | Shows |
 |---|---|
@@ -21,6 +21,8 @@ trial.
 | [4-child.jpg](cookie-bough/4-child.jpg) | The gingerbread child asks for its buttons |
 | [5-lights.jpg](cookie-bough/5-lights.jpg) | The wish has come true: the oven burns and people come out |
 | [6-after.jpg](cookie-bough/6-after.jpg) | The same bough afterwards |
+| [7-map.jpg](cookie-bough/7-map.jpg) | The map at 1280 px wide: all three buttons are found, and the child comes next |
+| [8-map-phone.jpg](cookie-bough/8-map-phone.jpg) | The map at 390 px wide, at the start |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

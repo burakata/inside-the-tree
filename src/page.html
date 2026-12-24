@@ -4,10 +4,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inside the Tree</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #141d38; }
-  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
-  [role="alert"] { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #f4eee0; font: 20px/1.45 system-ui, sans-serif; }
+  :root { --night: #141d38; --cotton: #f4eee0; --lamp: #ffc65c; --berry: #c23b32; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; outline: none; }
+  [role="alert"] { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--cotton); font: 20px/1.45 system-ui, sans-serif; }
+
+  .round { position: fixed; top: 16px; right: 16px; width: 48px; height: 48px; padding: 0; border: 2px solid rgb(244 238 224 / .55); border-radius: 50%; background: rgb(20 29 56 / .6); color: var(--cotton); cursor: pointer; }
+  .round:hover, .round[aria-expanded="true"] { border-color: var(--cotton); background: var(--night); }
+  .round:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+  .round svg { display: block; width: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The card is a biscuit with the picture on it. On a phone the picture fills the screen. */
+  .veil { position: fixed; inset: 0; display: grid; place-content: center; background: rgb(8 12 26 / .62); animation: appear .2s; }
+  .veil[hidden] { display: none; }
+  .card { position: relative; width: 100vw; height: 100vh; height: 100dvh; }
+  .card svg { position: absolute; inset: 0; }
+  .picture { position: absolute; inset: 0; overflow: hidden; }
+  .moving { will-change: transform; }
+  @media (orientation: landscape) and (min-width: 700px) and (min-height: 480px) {
+    .card { width: min(1480px, 100vw - 168px, (100vh - 40px) * 1.7); height: auto; aspect-ratio: 1.7; border-radius: 66px; box-shadow: 0 12px 44px 6px rgb(0 0 0 / .45); }
+    .picture { inset: 34px; border-radius: 34px; box-shadow: 0 0 0 3px #5a3015; }
+  }
+  .bob { animation: bob 2.4s ease-in-out infinite; }
+  .halo { animation: halo 1.8s ease-in-out infinite; }
+  .ring { animation: ring 1.8s ease-out infinite; }
+  @keyframes appear { from { opacity: 0; } }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+  @keyframes halo { 50% { transform: scale(1.25); } }
+  @keyframes ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .bob, .halo, .ring { animation: none; } }
 </style>
-<canvas></canvas>
+<canvas tabindex="-1"></canvas>
 <script src="bundle.js"></script>
 </html>

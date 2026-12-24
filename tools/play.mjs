@@ -2,6 +2,7 @@
 // way: from the landing to the clearing. Walks, jumps, shines, turns back, presses opposite keys, looks round and
 //   changes the size of the window.
 // wish: finds the three buttons off and on the main way, gives them to the gingerbread child and watches the lights.
+//   Looks at the map before, in between and after.
 // `npm run play` plays both, `npm run play wish` only one.
 import { mkdir } from 'node:fs/promises';
 import { cookieBough } from '../src/places/cookie-bough.ts';
@@ -36,6 +37,10 @@ async function playTheWay() {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(700);
     await page.screenshot({ path: 'tmp/play-phone.png' });
+    await keyboard.press('KeyM');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'tmp/play-map-phone.png' });
+    await keyboard.press('Escape');
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.waitForTimeout(300);
     say('the picture follows the size of the window', await page.evaluate(() => Math.abs(window.GAME.view.camera.aspect - 1280 / 720) < 0.01));
@@ -73,6 +78,15 @@ async function playTheWish() {
   const { page, errors, close } = await openGame({ address: '?test', width: 1280, height: 720 }), { keyboard } = page;
   const now = () => page.evaluate(() => ({ ...window.GAME.star.p, yaw: window.GAME.view.yaw + window.GAME.view.look.x, ...window.GAME.progress, watching: window.GAME.watching() }));
   const picture = (name) => page.screenshot({ path: `tmp/play-${name}.png` });
+  const map = async (name) => {
+    await keyboard.press('KeyM');
+    await page.waitForTimeout(500);
+    await picture(`map-${name}`);
+    const opened = await page.locator('.card').isVisible();
+    await keyboard.press('KeyM');
+    await page.waitForTimeout(200);
+    say(`the map opens and closes, ${name}`, opened && await page.locator('.card').isHidden());
+  };
   const held = new Set();
   const hold = async (keys) => {
     for (const key of held) if (!keys.includes(key)) { held.delete(key); await keyboard.up(key); }
@@ -98,6 +112,7 @@ async function playTheWish() {
     await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
     const twig = along('snow-twig'), hollow = along('hollow'), child = nearest(residents[0].at);
 
+    await map('start');
     await walk([...main(5, nearest(twig[0])), ...twig, thing('button-snow')]);
     await hold([]);
     await picture('snow');
@@ -120,11 +135,14 @@ async function playTheWish() {
     await walk(hollow.filter((p) => p.x < 41));
     await walk([...main(nearest(hollow.at(-1)), 284), thing('button-plain')], 1.3);
     say('the third lies on the way', (await now()).found.length === 3);
+    await hold([]);
     await picture('three');
+    await map('three');
     await walk([...main(284, child), ...main(child, child)]);
     await hold([]);
     await picture('give');
     await keyboard.press('KeyE');
+    await page.waitForTimeout(200); // the game hears it with its next picture
     say('the child gets its buttons', (await now()).granted.join() === 'buttons');
     for (const second of [3, 5, 7, 9, 11]) {
       await page.waitForTimeout(2000);
@@ -133,7 +151,9 @@ async function playTheWish() {
     await page.waitForFunction(() => !window.GAME.watching(), null, { timeout: 20_000 });
     say('the lights have run through the whole neighbourhood', (await now()).front === oven.to);
     await walk(main(child, 160));
+    await hold([]);
     await picture('after');
+    await map('after');
     say('the star walks on to the bakery');
     say('no errors' + errors.map((error) => `\n     ${error}`).join(''), errors.length === 0);
   } finally {
