@@ -29,6 +29,20 @@ test('the picture does not keep changing when a little more is just too much', (
   assert.ok(changes < 25, `${changes} changes in five minutes`);
 });
 
+test('sharpness goes before needles, because fewer needles save next to nothing', () => {
+  detail.share = 0.6;
+  const quality = createQuality(() => {}), before = quality.scale;
+  run(quality, 60, 2);
+  run(quality, 40, 1.5);
+  assert.ok(quality.scale < before && detail.share === 0.6, `${quality.scale} and ${detail.share}`);
+});
+
+test('fifty frames a second is too few to stay there: a busy moment would push it under 45', () => {
+  const quality = createQuality(() => {}), before = quality.scale;
+  run(quality, 50, 5);
+  assert.ok(quality.scale < before, `still ${quality.scale}`);
+});
+
 test('one late frame now and then is not a slow computer', () => {
   detail.share = 1;
   let least = 1;
