@@ -56,6 +56,7 @@ test('the robin lands on the hat, however long a picture takes', async (t) => {
   const { page, errors } = g;
   await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
   await put(page, beside(ground, 90, 0).p);
+  await page.evaluate(() => new Promise((then) => requestAnimationFrame(() => requestAnimationFrame(then)))); // the view follows the star there with the next picture
   await watch(page);
   await page.evaluate(() => { window.GAME.hint.quiet = 0; }); // or it would soon be off to show the way
   await page.keyboard.press('KeyW', { delay: 100 });
