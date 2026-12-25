@@ -5,7 +5,7 @@ import type { Vec } from '../rules/ground.ts';
 import type { Robin } from '../rules/robin.ts';
 import type { Star } from '../rules/star.ts';
 import type { Lamps } from './lamps.ts';
-import { createPress, type Key } from './press.ts';
+import { createPress } from './press.ts';
 import { createRobin, type Pose } from './robin.ts';
 import { air } from './shade.ts';
 import { clamp, dice, lerp, smoothstep, vec } from './shapes.ts';
@@ -16,20 +16,21 @@ export type Flight = {
   root: THREE.Group;
   beak: THREE.Vector3; // where it holds what it carries
   near: number; // how much smaller it is drawn than it is, see `Pose`
-  key: Key | null; // the key it shows just now
+  asks: boolean; // whether it shows the key just now
   /** With two players. `deep`: how deep in the picture the thing is that it has been sent to, or null. */
   steered(camera: THREE.PerspectiveCamera, robin: Robin, deep: number | null, star: Star, dt: number): void;
   /** With one player. `child`: whom it goes along with instead while the view does. True when it has come to where it shows the way. */
   beside(camera: THREE.PerspectiveCamera, star: Star, hat: THREE.Vector3, child: THREE.Vector3 | null, dt: number): boolean;
   sing(): void;
-  /** Shows the way along `path`. `helps` gives the key that helps where the star is just then: while there is one, it stays and shows it. */
-  lead(path: THREE.Vector3[], helps: () => Key | null): void;
+  /** Shows the way along `path`. `helps` says whether the one key helps where the star is just then: while it does, the robin stays and shows it. */
+  lead(path: THREE.Vector3[], helps: () => boolean): void;
   enough(): void; // that has been done
 };
 
 const HERE = 7, IN_FRONT = 3.1, CLEAR = 5.5; // metres from the eye: where it flies with two players, where it is drawn, so that nothing hides it, and how near it comes, or it would hide the star
 const SHOWS = 5, SONG = 0.42; // seconds it shows the way, and in which its beak opens and shuts
 const AHEAD = 6, BACK = 2.8, SEEN = 14, CLOSE = 9; // metres: how far along the way it flies, or towards the eye, how far its sparks run, and from how near it flies to the thing itself
+const BESIDE = 0.45; // half heights of the picture between it and the star while it shows something
 const PATIENCE = 0.9, LOST = 14; // seconds the star stands still before it sits down, and metres after which it no longer flies back but is there
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
@@ -40,15 +41,15 @@ export function createFlight(lamps: Lamps): Flight {
   const pose: Pose = { p, eye: air.uEye.value, near: 1, turn: 0, dive: 0, look: 0, wing: 0, fold: 0, sing: 0, lamp };
   let before: { x: number; y: number } | null = null; // where it was on the picture
   let beat = 0, song = 9, side = -1, depth = HERE, far = HERE; // side: 1 when it flies to the right on the picture. far: how deep in the picture it is, on its way to `depth`
-  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps: () => Key | null = () => null;
-  let still = 0, sits = false, rest = 0, wants = 0, hop = 9;
+  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps = () => false;
+  let still = 0, sits = false, rest = 0, wants = 0, hop = 9, beside = 1; // beside: on which side of the star it shows something, 1 for the right
   root.add(bird.root, sparks.points, press.mesh, glow.mesh);
 
   const flight: Flight = {
     root,
     beak: bird.beak,
     near: 1,
-    key: null,
+    asks: false,
 
     steered(camera, robin, deep, star, dt) {
       if (deep !== null) depth = deep;
@@ -77,6 +78,7 @@ export function createFlight(lamps: Lamps): Flight {
       else if (leads) goal.copy(spot(star, f));
       else if (sit) goal.copy(hat).setY(hat.y + bird.feet);
       if (!sit) keepInView(camera, goal);
+      if (leads) keepBeside(camera, star, goal);
       goal.y += sit ? 0 : 0.12 * Math.sin(air.uTime.value * 1.9);
 
       const off = goal.distanceTo(p);
@@ -162,11 +164,18 @@ export function createFlight(lamps: Lamps): Flight {
     if (deep < CLEAR || Math.abs(x) > 0.8 || y > 0.75 || y < -0.6) at.copy(fromPicture(camera, clamp(deep < 0 ? -x : x, -0.8, 0.8), clamp(deep < 0 ? -y : y, -0.6, 0.75), far));
   }
 
+  // What it shows may lie between the eye and the star. It must not hide the star, so there it goes to the side of it.
+  function keepBeside(camera: THREE.PerspectiveCamera, star: Star, at: THREE.Vector3): void {
+    const bird = onPicture(camera, at), body = onPicture(camera, vec(star.p.x, star.p.y + 1, star.p.z)), off = bird.x - body.x, room = BESIDE / camera.aspect;
+    if (Math.abs(off) > 0.05) beside = Math.sign(off);
+    if (Math.abs(off) < room && Math.abs(bird.y - body.y) < 0.4) at.copy(fromPicture(camera, clamp(body.x + beside * room, -0.7, 0.7), bird.y, bird.deep));
+  }
+
   function show(camera: THREE.PerspectiveCamera, star: Star, deep: number, dt: number): void {
     const near = deep > IN_FRONT ? IN_FRONT / deep : 1;
     song += dt;
-    const key = flight.key = shown < SHOWS ? helps() : null;
-    shown = key ? Math.min(shown + dt, SHOWS / 2) : shown + dt;
+    flight.asks = shown < SHOWS && helps();
+    shown = flight.asks ? Math.min(shown + dt, SHOWS / 2) : shown + dt;
     pose.sing = song < SONG ? Math.abs(Math.sin((song / SONG) * Math.PI * 3)) : 0;
     pose.near = flight.near = near;
     pose.eye.copy(camera.position);
@@ -176,7 +185,7 @@ export function createFlight(lamps: Lamps): Flight {
     glow.mesh.scale.setScalar(2.3 * near);
     glow.power.value = 0.16 + 0.3 * pose.sing;
     sparks.show(dt);
-    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, key, air.uTime.value, dt);
+    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, flight.asks, air.uTime.value, dt);
   }
 }
 

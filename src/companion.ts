@@ -6,7 +6,7 @@ import { onPicture, type View } from './draw/view.ts';
 import type { World } from './draw/world.ts';
 import { ARROWS, type Keys } from './keys.ts';
 import type { Place } from './places/place.ts';
-import { goalOf, keyAt } from './rules/goal.ts';
+import { goalOf, keyHelps } from './rules/goal.ts';
 import { beside } from './rules/ground.ts';
 import { paths } from './rules/path.ts';
 import { newHint, newRobin, reach, stepErrand, stepHint, stepRobin, type Hint, type Robin } from './rules/robin.ts';
@@ -75,7 +75,7 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
     bird.sing();
     if (!leads || been) return;
     const { id, at } = goalOf(progress, place, star.p), thing = things.find((it) => it.id === id), way = wayTo(star.p, at), { x, z } = way.at(-2)!;
-    const helps = () => keyAt(progress, place, star.p);
+    const helps = () => keyHelps(progress, place, star.p);
     // On top of a thing. With somebody who waits it is beside their bubble, or behind their shoulder if the key takes the place of the bubble.
     const part = helps() ? -0.35 : 0.45, end = thing ? landing(thing, progress) : { x: at.x + (x - at.x) * part, y: at.y + (part < 0 ? 1.8 : 1.2), z: at.z + (z - at.z) * part };
     bird.lead(lifted(way, end), helps);

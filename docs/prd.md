@@ -225,8 +225,9 @@ hollow under the main bough. The light is honey and candle.
     bough instead, where only the robin can fetch it, so that the wish comes true
     through both of them. When one player goes on alone, it lies where the star
     can reach it, so that nobody is ever stuck.
-  - One is under a cap of snow at the end of a side bough. The star jumping
-    there, or the robin landing there, shakes the snow off.
+  - One is under a cap of snow at the end of a side bough. The star's light
+    melts it (R8). The star jumping there, or the robin landing there, shakes
+    it off.
   - One is in a dark pine cone in the hollow and shows only when the star
     shines.
 - **R27** With its buttons back the child runs to the bakery and lights the
