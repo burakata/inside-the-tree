@@ -349,6 +349,10 @@ it into scope.
   it.
 - Elves among the residents.
 - More kinds of baubles and decorations.
+- Being the robin with one player: the player changes over to it and collects
+  things, and the star walks along beside it. A child who played the game asked
+  for this.
+- A better map. Not urgent. What is missing has to be asked first.
 - Publishing the game on Steam. Much later, and only once it is a proper game
   that is fun. Nothing is built for it alone. But where two ways are equally
   good, the one that also suits Steam is taken: it works without the internet
