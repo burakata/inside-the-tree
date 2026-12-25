@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { goalOf, keyAt } from '../../src/rules/goal.ts';
-import { fresh, GLOW, grant, HAND, NEAR } from '../../src/rules/wishes.ts';
+import { goalOf, keyHelps } from '../../src/rules/goal.ts';
+import { fresh, GLOW, grant, HAND } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
 const points = [at(0), at(50), at(100)];
@@ -81,24 +81,20 @@ const hiding = { ...place, things: [...place.things, { id: 'hidden', at: at(90),
   wishes: [{ id: 'buttons', from: 'child', needs: ['snowy', 'hidden'] }] };
 
 test('the key to press beside the one who wished, with all it needs', () => {
-  assert.equal(keyAt(having(['left', 'high', 'snowy']), place, at(60)), 'KeyE');
-  assert.equal(keyAt(having(['left', 'high', 'snowy']), place, at(60 - HAND - 0.1)), null);
+  assert.equal(keyHelps(having(['left', 'high', 'snowy']), place, at(60)), true);
+  assert.equal(keyHelps(having(['left', 'high', 'snowy']), place, at(60 - HAND - 0.1)), false);
 });
 
-test('a jump takes the snow off, from near enough', () => {
-  assert.equal(keyAt(fresh(), hiding, at(40 + NEAR - 0.01)), 'Space');
-  assert.equal(keyAt(fresh(), hiding, at(40 + NEAR + 0.1)), null);
-  assert.equal(keyAt({ ...fresh(), open: ['snowy'] }, hiding, at(40)), null);
-});
-
-test('a shine lights the dark, from near enough', () => {
-  assert.equal(keyAt(fresh(), hiding, at(90 - GLOW + 0.01)), 'KeyE');
-  assert.equal(keyAt(fresh(), hiding, at(90 - GLOW - 0.1)), null);
-  assert.equal(keyAt({ ...fresh(), open: ['hidden'] }, hiding, at(90)), null);
-});
+for (const [id, x] of [['snowy', 40], ['hidden', 90]] as const) {
+  test(`the star can uncover what is ${id}, from near enough`, () => {
+    assert.equal(keyHelps(fresh(), hiding, at(x - GLOW + 0.01)), true);
+    assert.equal(keyHelps(fresh(), hiding, at(x - GLOW - 0.1)), false);
+    assert.equal(keyHelps({ ...fresh(), open: [id] }, hiding, at(x)), false);
+  });
+}
 
 test('no key for what lies in the open, nor when the star has to go somewhere', () => {
-  assert.equal(keyAt(fresh(), place, at(10)), null);
-  assert.equal(keyAt(having(['left', 'high', 'snowy']), place, at(0)), null);
-  assert.equal(keyAt(having(['left', 'high', 'snowy', 'bell'], ['buttons', 'ring']), place, at(100)), null);
+  assert.equal(keyHelps(fresh(), place, at(10)), false);
+  assert.equal(keyHelps(having(['left', 'high', 'snowy']), place, at(0)), false);
+  assert.equal(keyHelps(having(['left', 'high', 'snowy', 'bell'], ['buttons', 'ring']), place, at(100)), false);
 });

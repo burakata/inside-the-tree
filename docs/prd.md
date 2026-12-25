@@ -205,8 +205,9 @@ hollow under the main bough. The light is honey and candle.
 - **R26 The gingerbread child has lost three sugar buttons.** The bubble shows
   three empty circles that fill in. The buttons can be found in any order.
   - One lies in plain sight on the main way.
-  - One is under a cap of snow at the end of a side bough. The star jumping
-    there, or the robin landing there, shakes the snow off.
+  - One is under a cap of snow at the end of a side bough. The star's light
+    melts it (R8). The star jumping there, or the robin landing there, shakes
+    it off.
   - One is in a dark pine cone in the hollow and shows only when the star
     shines.
 - **R27** With its buttons back the child runs to the bakery and lights the

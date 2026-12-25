@@ -27,7 +27,7 @@ or a second player flies it.
   | W A S D | Walk. Holding only forward follows the way | The star walks |
   | The arrows | Walk | The robin flies |
   | Space | Jump. Keep it held to float | The same |
-  | E | Shine. Beside the child, with all three buttons: give them back | The same |
+  | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
   | Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
   | Drag with the mouse | Look round | The same |
   | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |

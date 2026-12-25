@@ -91,7 +91,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       quality.watch(dt);
       air.uTime.value += dt;
       air.uFront.value = front;
-      life.show(progress, since, who, air.uEye.value, robin.key !== null && canGive(progress, place, who.p) !== null, dt);
+      life.show(progress, since, who, air.uEye.value, robin.asks && canGive(progress, place, who.p) !== null, dt);
       things.show(progress, who, helper, life.child, since, dt);
       smoke.power.value = clamp(front - place.oven.from, 0, 1);
       // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.

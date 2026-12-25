@@ -104,12 +104,12 @@ test('what comes next is shown at once, but not while the view is with the child
   await page.waitForTimeout(500);
   assert.equal(await sparks(page), false);
   await put(page, beside(ground, 120, 0).p, ids);
-  await page.waitForFunction(() => window.GAME.world.robin.key === 'KeyE', null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
   assert.equal(await sparks(page), true);
 
   await keyboard.press('KeyE');
   await page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
-  assert.equal(await page.evaluate(() => window.GAME.world.robin.key), null);
+  assert.equal(await page.evaluate(() => window.GAME.world.robin.asks), false);
   await page.evaluate(() => { window.EARLY = window.GAME.world.robin; const { lead } = window.EARLY; window.EARLY.lead = (...all) => { window.LED = window.GAME.watching() ? 'early' : 'in time'; lead(...all); }; });
   await page.waitForFunction(() => window.LED, null, { timeout: 90_000 });
   assert.equal(await page.evaluate(() => window.LED), 'in time');
@@ -141,7 +141,7 @@ test('nothing stands before the key that helps, not even a cane', async (t) => {
   await page.evaluate(() => { const { view } = window.GAME; [view.yaw, view.back] = [view.yaw + Math.PI, true]; });
   await page.waitForTimeout(1500);
   await put(page, beside(ground, 122.75, 0).p);
-  await page.waitForFunction(() => window.GAME.world.robin.key === 'KeyE', null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   const middle = await page.evaluate(() => {
     const { world, view } = window.GAME, note = world.robin.root.children[2], p = note.position.clone();
@@ -160,4 +160,24 @@ test('nothing stands before the key that helps, not even a cane', async (t) => {
     return dots.filter(([r, g, b]) => r > 170 && g > 150 && b > 110).length / dots.length;
   }, picture);
   assert.ok(paper > 0.8, `only ${Math.round(paper * 100)}% of it is to be seen`);
+});
+
+test('at the snow E helps, and the robin does not stand before the star', async (t) => {
+  const { page, errors } = await open(t, '?test'), { keyboard } = page;
+  const heap = things.find((thing) => thing.cover === 'snow'), off = (p) => Math.hypot(p.x - heap.at.x, p.z - heap.at.z);
+  // With the snow between the star and the eye, as Burak stood when nothing seemed to help.
+  await put(page, ground.ways.find((way) => way.id === 'snow-twig').points.findLast((p) => off(p) > 1.9 && off(p) < 2.6), ids.filter((id) => id !== heap.id));
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { const { view } = window.GAME; [view.yaw, view.back] = [view.yaw + Math.PI, !view.back]; });
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  const apart = await page.evaluate(() => {
+    const { world, view, star } = window.GAME, bird = world.robin.root.children[0].position.clone(), middle = bird.clone().set(star.p.x, star.p.y + 1, star.p.z);
+    for (const p of [bird, middle]) p.project(view.camera);
+    return { x: Math.abs(bird.x - middle.x) * view.camera.aspect, y: Math.abs(bird.y - middle.y) }; // both in half heights of the picture
+  });
+  assert.ok(apart.x > 0.3 || apart.y > 0.4, `only ${apart.x.toFixed(2)} beside and ${apart.y.toFixed(2)} above it`);
+  await keyboard.press('KeyE');
+  await page.waitForFunction((id) => window.GAME.progress.open.includes(id), heap.id, { timeout: 30_000 });
+  assert.deepEqual(errors, []);
 });
