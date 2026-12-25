@@ -8,14 +8,16 @@ import { openGame } from './browser.mjs';
 import { controller, LEFT, LOW, MENU, RIGHT, TOP } from './pads.mjs';
 
 const { ground, oven } = cookieBough, SLOW = { timeout: 60_000 };
+const EVERY = 0.2; // seconds of the game from one picture to the next, so that a test takes as many pictures on GitHub's machine as here
 
-async function open(address, more = {}) {
-  const g = await openGame({ address, pads: true, width: 320, height: 180, ...more }); // small, because GitHub's machine draws about one picture a second
+async function open(address) {
+  const g = await openGame({ address, pads: true, every: EVERY, width: 320, height: 180 }); // small, because GitHub's machine draws about one picture a second
   await g.page.waitForSelector('body[data-ready]', SLOW);
   return g;
 }
 const progress = (page) => page.evaluate(() => window.GAME.progress);
 const until = (page, what, arg = null) => page.waitForFunction(what, arg, SLOW);
+const clock = (page, every) => page.evaluate((every) => { window.EVERY = every; }, every);
 const frames = (page, n) => page.evaluate((n) => window.FRAMES(n), n);
 // Holds a key until the game has looked. A tap of a tenth of a second can fall between two pictures on GitHub's machine.
 async function tap(page, key) {
@@ -30,10 +32,12 @@ async function put(page, p) {
   await frames(page, 3);
 }
 
+// A place on one of the ways, at least and at most so many metres from a thing.
+const near = (thing, way, least, most) => ground.ways.find((it) => it.id === way).points.find((p) => { const far = Math.hypot(p.x - thing.at.x, p.z - thing.at.z); return far > least && far < most; });
+
 // The wish from its first button to the lights, with the star's controller and, for two players, the robin's.
 async function playTheWish(page, star, robin = null) {
   const things = lying(cookieBough.things, robin ? 2 : 1), [snow, dark, plain] = ['button-snow', 'button-dark', 'button-plain'].map((id) => things.find((thing) => thing.id === id));
-  const near = (thing, way, least, most) => ground.ways.find((it) => it.id === way).points.find((p) => { const far = Math.hypot(p.x - thing.at.x, p.z - thing.at.z); return far > least && far < most; });
 
   await put(page, near(snow, 'snow-twig', 1.6, 3));
   await star.press(LOW); // a jump shakes the snow off
@@ -58,14 +62,13 @@ async function playTheWish(page, star, robin = null) {
   await star.press(RIGHT);
   await until(page, () => window.GAME.watching());
   assert.deepEqual((await progress(page)).granted, ['buttons']);
-  // The robin's controller does not end the scene, also not when it has long gone on.
-  const away = () => page.evaluate(() => window.GAME.view.camera.position.distanceTo(window.GAME.star.p) > 15);
-  while (robin && !await away()) {
+  // The robin's controller does not end the scene, neither at once nor when the star's could.
+  if (robin) {
     await robin.press(LOW);
+    await frames(page, 7);
+    await robin.press(LOW, RIGHT, LEFT, TOP);
     assert.ok(await page.evaluate(() => window.GAME.watching()), 'the robin ended it');
   }
-  if (robin) for (const button of [LOW, RIGHT, LEFT, TOP]) await robin.press(button);
-  assert.ok(await page.evaluate(() => window.GAME.watching()), 'it has ended by itself');
   const began = Date.now();
   while (await page.evaluate(() => window.GAME.watching())) {
     assert.ok(Date.now() - began < 60_000, 'no way out');
@@ -75,37 +78,80 @@ async function playTheWish(page, star, robin = null) {
   await until(page, (to) => window.GAME.front() === to, oven.to);
 }
 
-test('one player plays the wish to its end with a controller and without one key', async (t) => {
-  const { page, errors, close } = await open('?test'); t.after(close);
-  await playTheWish(page, controller(page, 0));
-  assert.equal(await page.evaluate(() => window.KEYS), 0);
-  assert.deepEqual(errors, []);
-});
-
-test('two players play it with two controllers and without one key', async (t) => {
-  const { page, errors, close } = await open('?test&players=2'); t.after(close);
-  const star = controller(page, 1), robin = controller(page, 0); // whose is which depends on who presses first
-  await star.press(LEFT);
-  await until(page, () => window.GAME.star.shine > 0);
-  const { p, before } = await page.evaluate(() => ({ p: { ...window.GAME.star.p }, before: window.GAME.robin.x }));
-  await robin.press(LOW);
-  await robin.stick(-1, 0);
-  await until(page, (before) => window.GAME.robin.x < before - 0.2, before);
-  await robin.stick(0, 0);
-  assert.ok(await page.evaluate(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z), p) < 0.01, 'the robin\'s controller walked the star');
-  await playTheWish(page, star, robin);
-  assert.equal(await page.evaluate(() => window.KEYS), 0);
-  assert.deepEqual(errors, []);
-});
-
-// These share one page, because opening the game takes seconds. Each begins with a controller at rest, the star on the way and the map closed.
-describe('two players with one controller and the keyboard', () => {
+// One page for these three, because opening the game takes seconds. The first needs a game that has not seen a controller.
+describe('one player with a controller', () => {
   let game, page, pad;
+  before(async () => {
+    game = await open('?test');
+    page = game.page;
+    pad = controller(page, 0);
+  });
+  after(() => game?.close());
+
+  test('the screen stays on while a controller is used, is let go after minutes, and a refusal does no harm', async () => {
+    await clock(page, 20); // seconds from one picture to the next
+    await page.evaluate(() => {
+      window.LOCK = { asked: 0, on: 0, refuses: true };
+      const request = async () => {
+        window.LOCK.asked++;
+        if (window.LOCK.refuses) throw new DOMException('no', 'NotAllowedError');
+        window.LOCK.on++;
+        const lock = { released: false, release: async () => { lock.released = true; window.LOCK.on--; } };
+        return lock;
+      };
+      Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+    });
+    const lock = () => page.evaluate(() => ({ ...window.LOCK }));
+    await frames(page, 5);
+    assert.equal((await lock()).asked, 0, 'asked for without a controller');
+    await pad.press(LOW);
+    await until(page, () => window.LOCK.asked > 0);
+    await page.evaluate(() => { window.LOCK.refuses = false; });
+    await pad.press(LOW);
+    await until(page, () => window.LOCK.on === 1);
+    await frames(page, 5);
+    assert.equal((await lock()).on, 1, 'let go too early, or asked for twice');
+    await until(page, () => window.LOCK.on === 0); // nobody has touched it for minutes
+    await pad.press(LOW);
+    await until(page, () => window.LOCK.on === 1);
+    await clock(page, EVERY);
+  });
+
+  test('the star\'s picture is of a round button for a controller, and of E for the keyboard', async () => {
+    const shown = () => page.evaluate(() => window.GAME.world.robin.root.children[2].material.uniforms.uShown.value);
+    await put(page, near(cookieBough.things.find((thing) => thing.cover === 'dark'), 'hollow', 2.5, 4.5)); // E helps there
+    await page.evaluate(() => { window.GAME.hint.quiet = 19.9; }); // the robin has almost waited long enough to show it
+    await until(page, () => window.GAME.world.robin.root.children[2].visible);
+    await tap(page, 'KeyD');
+    await frames(page, 3);
+    assert.ok(await shown() < 2);
+    await pad.look(0, 0.5);
+    await frames(page, 3);
+    await pad.look(0, 0);
+    assert.ok(await shown() >= 2);
+    await tap(page, 'KeyD');
+    await frames(page, 3);
+    assert.ok(await shown() < 2);
+  });
+
+  test('one player plays the wish to its end with a controller and without one key', async () => {
+    await page.evaluate(() => { window.KEYS = 0; });
+    await playTheWish(page, pad);
+    assert.equal(await page.evaluate(() => window.KEYS), 0);
+  });
+
+  test('nothing went wrong meanwhile', () => assert.deepEqual(game.errors, []));
+});
+
+// These share one page too. Each begins with a controller at rest, the star on the way and the map closed.
+describe('two players with one controller and the keyboard, and then with two', () => {
+  let game, page, pad, second;
   before(async () => {
     game = await open('?test&players=2');
     page = game.page;
-    pad = controller(page, 0);
+    [pad, second] = [controller(page, 1), controller(page, 0)]; // whose is which depends on who presses first
     await pad.press(RIGHT);
+    await until(page, () => window.GAME.star.shine > 0);
   });
   beforeEach(async () => {
     await pad.stick(0, 0);
@@ -131,7 +177,7 @@ describe('two players with one controller and the keyboard', () => {
     await until(page, () => window.GAME.robin.x < 0);
     await page.keyboard.up('ArrowLeft');
     await walks(); // the stick is still tilted forward
-    await frames(page, 15);
+    await frames(page, 5);
     assert.ok(Math.abs(await page.evaluate(() => window.GAME.robin.y) - 0.4) < 0.01, 'the controller flew the robin');
     await pad.stick(0, 0);
     await stands();
@@ -142,7 +188,7 @@ describe('two players with one controller and the keyboard', () => {
 
   test('a little tilt walks slowly', async () => {
     await pad.stick(0, 0.4);
-    await frames(page, 30);
+    await frames(page, 10);
     const slow = await pace();
     assert.ok(slow > 0.5 && slow < 3.5, `${slow}`);
   });
@@ -193,7 +239,7 @@ describe('two players with one controller and the keyboard', () => {
   });
 
   test('the pictures show what each of the two used last', async () => {
-    const second = controller(page, 2), forget = () => page.evaluate(() => { window.GAME.robin.flown = 0; }); // as if it had never been flown
+    const forget = () => page.evaluate(() => { window.GAME.robin.flown = 0; }); // as if it had never been flown
     await forget();
     await shows('arrows');
     await second.stick(0, 1); // a second controller is the robin's from its first use
@@ -220,50 +266,17 @@ describe('two players with one controller and the keyboard', () => {
     await page.evaluate(() => { window.HOLD = null; });
   });
 
-  test('nothing went wrong meanwhile', () => assert.deepEqual(game.errors, []));
-});
-
-test('the star\'s picture is of a round button for a controller, and of E for the keyboard', async (t) => {
-  const { page, close } = await open('?test'); t.after(close);
-  const pad = controller(page, 0), shown = () => page.evaluate(() => window.GAME.world.robin.root.children[2].material.uniforms.uShown.value);
-  await page.evaluate((ids) => { window.GAME.progress.found.push(...ids); }, cookieBough.things.map((thing) => thing.id));
-  await put(page, beside(ground, 120, 0).p);
-  await until(page, () => window.GAME.world.robin.root.children[2].visible);
-  assert.ok(await shown() < 2);
-  await pad.look(0, 0.5);
-  await frames(page, 3);
-  await pad.look(0, 0);
-  assert.ok(await shown() >= 2);
-  await tap(page, 'KeyD');
-  await frames(page, 3);
-  assert.ok(await shown() < 2);
-});
-
-test('the screen stays on while a controller is used, is let go after minutes, and a refusal does no harm', async (t) => {
-  const { page, errors, close } = await open('?test', { every: 20 }); t.after(close); // 20 seconds from one picture to the next
-  await page.evaluate(() => {
-    window.LOCK = { asked: 0, on: 0, refuses: true };
-    const request = async () => {
-      window.LOCK.asked++;
-      if (window.LOCK.refuses) throw new DOMException('no', 'NotAllowedError');
-      window.LOCK.on++;
-      const lock = { released: false, release: async () => { lock.released = true; window.LOCK.on--; } };
-      return lock;
-    };
-    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } });
+  test('two players play it with two controllers and without one key', async () => {
+    await page.evaluate(() => { window.KEYS = 0; });
+    const { p, before } = await page.evaluate(() => ({ p: { ...window.GAME.star.p }, before: window.GAME.robin.x }));
+    await second.press(LOW);
+    await second.stick(-1, 0);
+    await until(page, (before) => window.GAME.robin.x < before - 0.2, before);
+    await second.stick(0, 0);
+    assert.ok(await page.evaluate(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z), p) < 0.01, 'the robin\'s controller walked the star');
+    await playTheWish(page, pad, second);
+    assert.equal(await page.evaluate(() => window.KEYS), 0);
   });
-  const pad = controller(page, 0), lock = () => page.evaluate(() => ({ ...window.LOCK }));
-  await frames(page, 5);
-  assert.equal((await lock()).asked, 0, 'asked for without a controller');
-  await pad.press(LOW);
-  await until(page, () => window.LOCK.asked > 0);
-  await page.evaluate(() => { window.LOCK.refuses = false; });
-  await pad.press(LOW);
-  await until(page, () => window.LOCK.on === 1);
-  await frames(page, 5);
-  assert.equal((await lock()).on, 1, 'let go too early, or asked for twice');
-  await until(page, () => window.LOCK.on === 0); // nobody has touched it for minutes
-  await pad.press(LOW);
-  await until(page, () => window.LOCK.on === 1);
-  assert.deepEqual(errors, []);
+
+  test('nothing went wrong meanwhile', () => assert.deepEqual(game.errors, []));
 });

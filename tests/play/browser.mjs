@@ -17,12 +17,13 @@ export async function openGame({ address = '', width = 640, height = 360, no3d =
   page.on('request', (r) => requests.push(r.url()));
   if (no3d) await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   if (pads) await page.addInitScript(plugIn); // made-up controllers, see pads.mjs
-  // As on a slow computer: for the game, `every` seconds go by from one picture to the next.
+  // As on a slow computer: for the game, `every` seconds go by from one picture to the next. A test can change `EVERY` on its way.
   if (every) await page.addInitScript((every) => {
     const next = window.requestAnimationFrame.bind(window);
+    window.EVERY = every;
     let last = 0, clock = performance.now();
     window.requestAnimationFrame = (then) => next((now) => {
-      if (now !== last) [last, clock] = [now, clock + every * 1000];
+      if (now !== last) [last, clock] = [now, clock + window.EVERY * 1000];
       then(clock);
     });
   }, every);

@@ -34,10 +34,10 @@ export function controller(page, index, id = 'made up') {
       look: (x, y) => tilt(x, y, 2),
       down: (button) => { pad.buttons[button] = true; },
       up: (button) => { pad.buttons[button] = false; },
-      async press(button) {
-        pad.buttons[button] = true;
+      async press(...which) { // all of them at once
+        for (const button of which) pad.buttons[button] = true;
         await FRAMES(2); // the first may come before the game has looked
-        pad.buttons[button] = false;
+        for (const button of which) pad.buttons[button] = false;
         await FRAMES(1);
       },
       // As somebody who sees where they are going.
