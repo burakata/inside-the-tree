@@ -17,6 +17,12 @@ async function open(address, more = {}) {
 const progress = (page) => page.evaluate(() => window.GAME.progress);
 const until = (page, what, arg = null) => page.waitForFunction(what, arg, SLOW);
 const frames = (page, n) => page.evaluate((n) => window.FRAMES(n), n);
+// Holds a key until the game has looked. A tap of a tenth of a second can fall between two pictures on GitHub's machine.
+async function tap(page, key) {
+  await page.keyboard.down(key);
+  await frames(page, 2); // the first may come before the game has looked
+  await page.keyboard.up(key);
+}
 
 // Puts the star down somewhere, so that the test does not have to walk the whole way. `npm run play pads` does.
 async function put(page, p) {
@@ -195,7 +201,7 @@ describe('two players with one controller and the keyboard', () => {
     await second.stick(0, 0);
     await forget();
     await shows('stick');
-    await page.keyboard.press('ArrowDown', { delay: 100 });
+    await tap(page, 'ArrowDown');
     await shows('arrows');
     // At the snow, beside its middle, the robin has something to fetch.
     const snow = cookieBough.things.find((thing) => thing.cover === 'snow');
@@ -228,7 +234,7 @@ test('the star\'s picture is of a round button for a controller, and of E for th
   await frames(page, 3);
   await pad.look(0, 0);
   assert.ok(await shown() >= 2);
-  await page.keyboard.press('KeyD', { delay: 100 });
+  await tap(page, 'KeyD');
   await frames(page, 3);
   assert.ok(await shown() < 2);
 });
