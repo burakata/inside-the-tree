@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newHint, newRobin, reach, ring, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
+import { newHint, newRobin, reach, ring, shows, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
 import { fresh, type Thing } from '../../src/rules/wishes.ts';
 
 const FRAME = 1 / 50, STILL = { x: 0, y: 0 };
@@ -271,5 +271,69 @@ test('a larger one is touched from further off', () => {
 test('a robin that is fetching or carrying something touches just as well', () => {
   for (const busy of [{ errand: 'open' }, { carries: 'open' }]) {
     assert.deepEqual(touches({ ...newRobin(), ...busy }, [hanging(1, 0.3)], 1).on, [1]);
+  }
+});
+
+// The number of steps of flying after which the arrows are no longer shown.
+function flownAway(dt: number): number {
+  const r = newRobin();
+  let steps = 0;
+  while (shows(r, null, fresh(), things) === 'arrows' && steps < 1000) {
+    stepRobin(r, { x: 1, y: 0 }, dt);
+    steps++;
+  }
+  assert.equal(shows(r, null, fresh(), things), null);
+  return steps;
+}
+
+test('the arrows show at the start and go after a second of flying, however long the steps are', () => {
+  assert.equal(shows(newRobin(), null, fresh(), things), 'arrows');
+  assert.deepEqual([0.05, 0.02, 1 / 30].map(flownAway), [20, 50, 30]);
+});
+
+test('a frame of a whole second counts as 0.05 seconds of flying', () => {
+  assert.equal(flownAway(1), 20);
+});
+
+test('standing still, opposite keys and an errand do not make the arrows go', () => {
+  const r = newRobin();
+  for (let i = 0; i < 100; i++) stepRobin(r, STILL, FRAME); // opposite keys add up to this too
+  for (const busy of [{ errand: 'open' }, { carries: 'open' }]) {
+    Object.assign(r, busy);
+    for (let i = 0; i < 100; i++) stepRobin(r, { x: 1, y: 1 }, FRAME);
+    Object.assign(r, { errand: null, carries: null });
+  }
+  assert.equal(r.flown, 0);
+  assert.equal(shows(r, null, fresh(), things), 'arrows');
+});
+
+const flown = (): Robin => ({ ...newRobin(), flown: 2 });
+
+test('Enter shows at an open thing and at one under snow', () => {
+  for (const id of ['open', 'snowy']) assert.equal(shows(flown(), id, fresh(), things), 'enter', id);
+});
+
+test('Enter does not show at a thing in the dark until it has been opened', () => {
+  const p = fresh();
+  assert.equal(shows(flown(), 'dark', p, things), null);
+  p.open.push('dark');
+  assert.equal(shows(flown(), 'dark', p, things), 'enter');
+});
+
+test('Enter goes before the arrows, and a thing in the dark does not hide them', () => {
+  assert.equal(shows(newRobin(), 'open', fresh(), things), 'enter');
+  assert.equal(shows(newRobin(), 'dark', fresh(), things), 'arrows');
+});
+
+test('Enter does not show for what has been found or is not there', () => {
+  const p = fresh();
+  p.found.push('open');
+  assert.equal(shows(flown(), 'open', p, things), null);
+  assert.equal(shows(flown(), 'gone', fresh(), things), null);
+});
+
+test('nothing shows while it is on an errand or carries something', () => {
+  for (const busy of [{ errand: 'open' }, { carries: 'open' }]) {
+    for (const r of [newRobin(), flown()]) assert.equal(shows({ ...r, ...busy }, 'snowy', fresh(), things), null);
   }
 });

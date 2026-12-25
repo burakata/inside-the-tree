@@ -91,6 +91,7 @@ async function playTheWish(who = 'one') {
     await page.waitForTimeout(200);
     say(`the map opens and closes, ${name}`, opened && await page.locator('.card').isHidden());
   };
+  const shown = (key) => page.evaluate((key) => window.GAME.world.robin.root.getObjectByName(key)?.visible ?? false, key);
   const held = new Set();
   // The second player flies in circles while the first one walks.
   const hold = async (star, robin = two && star.length ? [['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][Math.floor(Date.now() / 600) % 4]] : []) => {
@@ -122,6 +123,10 @@ async function playTheWish(who = 'one') {
       await hold([], [...(Math.abs(x) > 0.08 ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(Math.abs(y) > 0.08 ? [y > 0 ? 'ArrowUp' : 'ArrowDown'] : [])]);
       await page.waitForTimeout(30);
     }
+    await hold([], []);
+    await page.waitForTimeout(500);
+    say('the Enter key is shown beside the robin', await shown('enter'));
+    await picture('enter');
     await keyboard.press('Enter');
     await page.waitForTimeout(700);
     await picture('fetches');
@@ -136,10 +141,14 @@ async function playTheWish(who = 'one') {
     await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
     const twig = along('snow-twig'), hollow = along('hollow'), child = nearest(residents[0].at);
 
+    await page.waitForTimeout(500);
+    await picture('start');
+    say(`the arrows are ${two ? '' : 'not '}shown at the start`, await shown('arrows') === two);
     await map('start');
     await walk([...main(5, nearest(twig[0])), ...twig, thing('button-snow')]);
     await hold([]);
     await picture('snow');
+    if (two) say('and no more once the robin has been flown', !await shown('arrows'));
     say('walking over the snow finds nothing', (await now()).found.length === 0);
     await keyboard.press('Space', { delay: 250 });
     await page.waitForTimeout(1500);

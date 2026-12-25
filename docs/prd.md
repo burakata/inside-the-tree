@@ -174,7 +174,9 @@ Burak approves it.
   view, carries one small thing, knocks down snow, rings bells and chirps. A
   chirp makes something useful nearby twinkle, so the second player gives the
   hints. The view follows the star, and the robin cannot leave it. On rides the
-  robin flies alongside and lights the bulbs the star cannot reach.
+  robin flies alongside and lights the bulbs the star cannot reach. Its keys are
+  shown as pictures beside it: the arrows until it has been flown a little, and
+  Enter wherever Enter fetches something or knocks the snow off it.
 - **R36 The robin has work of its own** with two players, all the time and not
   only now and then. Bulbs and baubles high above the way stay dark until it
   touches them. Then they ring, light up and stay lit. None of them is needed to
@@ -266,7 +268,7 @@ Not needed to finish.
 | | Star | Robin (two players) |
 |---|---|---|
 | Keyboard, one player | Arrow keys or W A S D, Space to jump, E or Enter for the rest, M for the map, mouse to look | |
-| Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter |
+| Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter (either of the two) |
 | Phone, one player | Drag on the left to walk, drag on the right to look, two round buttons | |
 
 ## Ways to build the world

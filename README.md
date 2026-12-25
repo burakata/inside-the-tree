@@ -23,8 +23,8 @@ Cookie Bough, can be played from the gate to the clearing at the top.
 | **Somebody needs help.** A gingerbread child has lost its three sugar buttons. One lies on the way, one under snow, one in the dark. | **Light is the reward.** With its buttons back, the child runs to light the oven, and the whole neighbourhood lights up. |
 | ![The robin leads along the ledge with a trail of sparks](docs/mockups/cookie-bough/9-robin-leads.jpg) | ![The map, drawn on a biscuit with icing](docs/mockups/cookie-bough/7-map.jpg) |
 | **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
-| ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and the robin is on its way there](docs/mockups/cookie-bough/14-high-button.jpg) |
-| **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. |
+| ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and a red Enter key is shown beside the robin](docs/mockups/cookie-bough/14-high-button.jpg) |
+| **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. The key that fetches it is shown beside the robin. |
 
 **Still to come in Part 1:** side ways with a garland to slide down, chimneys
 and little doors; the star's fall and the ending; title and pause screens in
@@ -46,10 +46,10 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | Keys | One player | Two players |
 |---|---|---|
 | W A S D | Walk. Holding only forward follows the way | The star walks |
-| The arrows | Walk | The robin flies, and lights what it touches high above the way |
+| The arrows | Walk | The robin flies, and lights what it touches high above the way. They are shown beside it until it has been flown a little |
 | Space | Jump. Keep it held to float | The same |
 | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
-| Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
+| Enter, also the one beside the numbers | The same as E | The robin fetches the small thing near it, or knocks the snow off it. The key is shown beside it then. Where there is nothing near, it shows the way |
 | Drag with the mouse | Look round | The same |
 | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
 

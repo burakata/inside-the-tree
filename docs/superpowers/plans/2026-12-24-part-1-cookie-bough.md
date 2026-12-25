@@ -429,6 +429,9 @@ R36 and R26, decided by Burak after this plan was approved.
       first second and all along the way. It rings and lights when touched.
 - [x] The bubble and the map (R35) show the high button in the right place.
 - [x] The speed holds, although more bulbs can be lit: `npm run speed two`.
+- [x] Added after Burak had tried it: the robin's keys as pictures (`shows` in
+      `src/rules/robin.ts`, `src/draw/robin-keys.ts`, `notes.ts`, `press.ts`), and
+      the Enter key beside the numbers does the same as the big one.
 
 **Done when** the wish has been played to the end with both sets of keys, and the
 robin's player was never without something to do. **Burak and the person he plays

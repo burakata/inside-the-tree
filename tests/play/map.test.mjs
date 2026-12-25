@@ -63,7 +63,7 @@ test('the button opens and closes it with the mouse, and is large enough for a f
   assert.equal(await open(), false);
 });
 
-for (const key of ['Enter', 'Space']) {
+for (const key of ['Enter', 'NumpadEnter', 'Space']) {
   test(`the button works with the keyboard alone, ${key}`, async () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press(key);
@@ -76,17 +76,21 @@ for (const key of ['Enter', 'Space']) {
   });
 }
 
-test('a key that is held down presses the button only once', async () => {
-  await page.keyboard.press('Tab');
-  await page.keyboard.down('Enter');
-  await opens();
-  await page.keyboard.down('Enter'); // the second one is sent as a repeat
-  await frames(3);
-  assert.equal(await open(), true, 'Enter closed it again');
-  await page.keyboard.up('Enter');
-  await page.keyboard.press('Escape');
-  await closes();
+for (const key of ['Enter', 'NumpadEnter']) {
+  test(`a key that is held down presses the button only once, ${key}`, async () => {
+    await page.keyboard.press('Tab');
+    await page.keyboard.down(key);
+    await opens();
+    await page.keyboard.down(key); // the second one is sent as a repeat
+    await frames(3);
+    assert.equal(await open(), true, `${key} closed it again`);
+    await page.keyboard.up(key);
+    await page.keyboard.press('Escape');
+    await closes();
+  });
+}
 
+test('Space that is held to float does not press the button', async () => {
   await page.keyboard.down('Space'); // held to float, while the other hand clicks
   await page.getByRole('button', { name: 'Map' }).click();
   await opens();

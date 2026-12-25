@@ -30,6 +30,11 @@ const watch = (page) => page.evaluate(() => {
   };
   requestAnimationFrame(look);
 });
+// Which picture of a key is to be seen: the robin's own two, and the star's E.
+const keysShown = (page) => page.evaluate(() => {
+  const { root } = window.GAME.world.robin;
+  return [...['arrows', 'enter'].filter((name) => root.getObjectByName(name)?.visible), ...(root.children[2].visible ? ['e'] : [])];
+});
 const sparks = (page) => page.evaluate(() => window.GAME.world.robin.root.children[1].visible);
 
 for (const [who, address] of [['alone', '?test'], ['with two players', '?test&players=2']]) {
@@ -122,6 +127,44 @@ test('what hangs high is dark until the robin flies into it, and stays lit', asy
   assert.deepEqual(errors, []);
 });
 
+test('the arrows are shown beside the robin until it has been flown a little', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('arrows').visible, null, { timeout: 30_000 });
+  assert.deepEqual(await keysShown(page), ['arrows']);
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => !window.GAME.world.robin.root.getObjectByName('arrows').visible, null, { timeout: 60_000 });
+  await keyboard.up('ArrowLeft');
+  assert.deepEqual(errors, []);
+});
+
+test('alone, none of the robin\'s keys are shown', async (t) => {
+  const { page } = await open(t, '?test');
+  await page.waitForTimeout(500);
+  assert.deepEqual(await keysShown(page), []);
+});
+
+test('at the button in the dark E is shown and not Enter, and Enter once the star has shone', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const cone = things.find((thing) => thing.cover === 'dark'), off = (p) => Math.hypot(p.x - cone.at.x, p.z - cone.at.z);
+  await page.evaluate(() => { window.GAME.robin.flown = 9; });
+  await put(page, ground.ways.find((way) => way.id === 'hollow').points.find((p) => off(p) > 3 && off(p) < 4.5));
+  await page.waitForTimeout(1500);
+  // Held at the thing, wherever the view turns.
+  await page.evaluate(({ x, y, z }) => {
+    const { robin, view } = window.GAME;
+    const hold = () => { const p = view.camera.position.clone().set(x, y + 2.4, z).project(view.camera); if (!robin.errand && !robin.carries) [robin.x, robin.y] = [p.x, p.y]; requestAnimationFrame(hold); };
+    hold();
+  }, cone.at);
+  await keyboard.press('Enter');
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
+  assert.deepEqual(await keysShown(page), ['e']);
+  await keyboard.press('KeyE');
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 });
+  await page.waitForFunction(() => !window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
+  assert.deepEqual(errors, []);
+});
+
 test('the robin fetches the button from the high bough', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
   const { id, at } = lying(things, 2).find((thing) => thing.high);
@@ -139,7 +182,8 @@ test('the robin fetches the button from the high bough', async (t) => {
     await page.waitForTimeout(30);
   }
   for (const key of held) await keyboard.up(key);
-  await keyboard.press('Enter');
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 }); // the key is shown
+  await keyboard.press('NumpadEnter'); // and the other one like it will do
   await page.waitForFunction((id) => window.GAME.progress.found.includes(id), id, { timeout: 60_000 });
   assert.deepEqual(errors, []);
 });

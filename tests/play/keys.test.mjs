@@ -49,6 +49,16 @@ test('a press counts once, and a repeat does not count', async () => {
   assert.equal(await pressed(), false);
 });
 
+test('the Enter key beside the numbers does the same as the big one', async () => {
+  await page.evaluate(() => { window.GAME.star.shine = 0; });
+  await page.keyboard.press('NumpadEnter');
+  await page.waitForFunction(() => window.GAME.star.shine > 0, null, { timeout: 30_000 });
+  await page.keyboard.down('NumpadEnter');
+  assert.deepEqual(await held(page), ['Enter']);
+  await page.keyboard.up('NumpadEnter');
+  assert.deepEqual(await held(page), []);
+});
+
 test('arrows and Space do not scroll the page', async () => {
   for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']) {
     assert.equal(await send(page, 'keydown', { code }), true, code);

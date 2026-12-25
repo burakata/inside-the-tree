@@ -1,6 +1,7 @@
 // The keyboard. Keys are known by where they are (`event.code`), never by the letter on them.
 type Hand = { right: string; left: string; up: string; down: string };
 export const LETTERS: Hand = { right: 'KeyD', left: 'KeyA', up: 'KeyW', down: 'KeyS' }, ARROWS: Hand = { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown' };
+const placed = ({ code }: KeyboardEvent) => (code === 'NumpadEnter' ? 'Enter' : code); // the one beside the numbers is just as good
 const NO_SCROLLING = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 
 export type Keys = {
@@ -17,15 +18,16 @@ export function listen(target: Window): Keys {
     fresh.clear();
   };
   target.addEventListener('keydown', (event) => {
-    if (event.target instanceof HTMLButtonElement && (event.code === 'Enter' || event.code === 'Space')) {
+    const code = placed(event);
+    if (event.target instanceof HTMLButtonElement && (code === 'Enter' || code === 'Space')) {
       if (event.repeat) event.preventDefault(); // they press the button, but only once while they are held
       return;
     }
-    if (NO_SCROLLING.has(event.code)) event.preventDefault();
-    held.add(event.code);
-    if (!event.repeat) fresh.add(event.code);
+    if (NO_SCROLLING.has(code)) event.preventDefault();
+    held.add(code);
+    if (!event.repeat) fresh.add(code);
   });
-  target.addEventListener('keyup', (event) => held.delete(event.code));
+  target.addEventListener('keyup', (event) => held.delete(placed(event)));
   target.addEventListener('blur', letGo);
   target.document.addEventListener('visibilitychange', () => {
     if (target.document.hidden) letGo();

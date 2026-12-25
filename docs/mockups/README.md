@@ -28,8 +28,9 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [11-robin-two.jpg](cookie-bough/11-robin-two.jpg) | Two players: the second flies the robin, and it shows the way when asked |
 | [12-robin-phone.jpg](cookie-bough/12-robin-phone.jpg) | The key at 390 px wide |
 | [13-robin-lights.jpg](cookie-bough/13-robin-lights.jpg) | Two players: strings of lights above the way, some of them lit by the robin |
-| [14-high-button.jpg](cookie-bough/14-high-button.jpg) | Two players: the third button on its high bough, which only the robin gets to |
+| [14-high-button.jpg](cookie-bough/14-high-button.jpg) | Two players: the third button on its high bough, which only the robin gets to, and the key that sends it there |
 | [15-map-two.jpg](cookie-bough/15-map-two.jpg) | Two players: the same button on the map |
+| [16-robin-keys.jpg](cookie-bough/16-robin-keys.jpg) | Two players: the start, with the robin's keys beside it |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

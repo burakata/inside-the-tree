@@ -77,3 +77,7 @@ and the scope document disagree, the scope document wins.
 | 2026-12-25 | The nearest dark one brightens, and a light runs along every string at the start and after 14 seconds without a touch | They have to ask for it without words. It is not a hint about the wish | Proposed |
 | 2026-12-25 | With one player the strings are not there, and the large baubles stay as they were | Lights that nobody can wake would only look broken | Proposed |
 | 2026-12-25 | In the bubble a small robin stands in the empty ring of the button that only it can fetch | The two of them see who has to go | Proposed |
+| 2026-12-25 | With two players the robin's keys are shown as pictures: the arrows at the start, until it has been flown a little, and Enter where it can fetch something or knock the snow off. Both Enter keys do the same | Burak played with two players. At the high button the robin's player pressed E, and nothing said that it is Enter | Decided |
+| 2026-12-25 | They hang beside the robin with the tail pointing at it, like E above the star, and never over the star or the button | The tail says who has to press. The button itself glows when the robin is near enough | Proposed |
+| 2026-12-25 | The robin's keys are red like its breast, the star's E stays yellow. While Enter is shown, E is not | One look says whose key it is | Proposed |
+| 2026-12-25 | Enter is drawn two rows high at the edge of the keyboard, with its arrow, beside keys without letters | Found by its shape and place. What stands on its neighbours differs from land to land | Proposed |
