@@ -90,3 +90,4 @@ and the scope document disagree, the scope document wins.
 | 2026-12-25 | A stick tilted nearly forward follows the way, as the key for forward does | No thumb tilts a stick exactly forward, and the star would walk into the edge of every bend | Proposed |
 | 2026-12-25 | The screen may go dark again five minutes after a controller was last touched | Long enough for a break, and a game left open does not keep the computer awake all night | Proposed |
 | 2026-12-25 | Controllers that the browser does not know in its standard layout are not used | Where their buttons are cannot be told, and a wrong one would do something nobody meant. The keyboard is still there | Proposed |
+| 2026-12-25 | Changing over to the robin with one player, and a better map, go into the future feature register | Burak: "dursun planda", and the map "su an acil degil". Until then the robin helps by itself with one player (R16) | Decided |
