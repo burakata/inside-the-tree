@@ -45,7 +45,7 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
       const before = { open, won };
       [open, won] = [progress.open.length, progress.found.length + progress.granted.length];
       const finished = won > before.won, forward = finished || open > before.open;
-      if (forward) bird.enough();
+      if (forward || now.rides) bird.enough(); // on a ride it does not go on showing the way from before
       if (!robin) {
         if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides }, dt) && !been) call(true);
         if (bird.beside(view.camera, star, world.hat, now.child, dt)) sound.chirp();

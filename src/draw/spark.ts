@@ -166,7 +166,9 @@ export function dust(): { points: THREE.Points; show(from: THREE.Vector3, v: THR
         made.visible = true;
         age[i]! += dt;
         way[i]!.y -= 5 * dt;
-        for (const [k, axis] of (['x', 'y', 'z'] as const).entries()) at[i * 3 + k]! += way[i]![axis] * dt;
+        at[i * 3]! += way[i]!.x * dt;
+        at[i * 3 + 1]! += way[i]!.y * dt;
+        at[i * 3 + 2]! += way[i]!.z * dt;
       }
       if (made.visible) geometry.attributes.position!.needsUpdate = geometry.attributes.aAge!.needsUpdate = true;
     },

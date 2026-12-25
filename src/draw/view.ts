@@ -20,6 +20,7 @@ export type View = {
 
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
 const CLEARING = 18; // metres across
+const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
@@ -69,7 +70,8 @@ export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number;
 // In a clearing where somebody waits: how far to turn, so that forward leads to them and back leads out. `ahead`: how fast the star goes forward.
 function lead({ waits, yaw }: View, star: Star, ahead: number): number {
   if (!waits || Math.hypot(star.p.x - waits.at.x, star.p.y - waits.at.y, star.p.z - waits.at.z) > CLEARING) return 0;
-  return ahead > -0.5 ? glance([waits.at], star, yaw) : turnTo(0, Math.atan2(star.p.x - waits.out.x, star.p.z - waits.out.z) - yaw, 1);
+  const to = glance([waits.at], star, yaw - PAST), out = turnTo(0, Math.atan2(star.p.x - waits.out.x, star.p.z - waits.out.z) - yaw, 1);
+  return to + (out - to) * smoothstep(-ahead, 0.5, 3); // not from one to the other at once, or the view would tremble when the star walks across
 }
 
 function glance(sights: Vec[], star: Star, way: number): number {

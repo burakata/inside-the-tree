@@ -18,7 +18,7 @@ import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
 import { createRoom } from './room.ts';
-import { air, BY_RIDE } from './shade.ts';
+import { air, BY_RIDE, LATER } from './shade.ts';
 import { clamp, lerp, vec } from './shapes.ts';
 import { createSledge, type Ridden } from './sledge.ts';
 import { steam } from './spark.ts';
@@ -42,7 +42,6 @@ export type World = {
   share(): number; // how much of the needles is drawn just now
 };
 
-const LATER = 1000; // the rest of the tree lights up long after the neighbourhood
 const BESIDE = 32, SOONER = 16; // a bough this near to the garland lights up when a ride passes it, and so many metres before the shell is there
 const HERE = 24; // a bough this near to a way belongs to the neighbourhood. No less than a lamp reaches
 

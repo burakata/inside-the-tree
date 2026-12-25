@@ -1,6 +1,7 @@
 // The air and the light everything in the tree shares, and the materials of all solid things.
 import * as THREE from 'three';
 
+export const LATER = 1000; // a `when` from here on is the rest of the tree, which lights up long after the neighbourhood
 export const BY_RIDE = 5000; // a `when` from here on waits for the ride, and says how many metres down the garland
 const MARKS = 4; // posts that throw a shadow at one time
 

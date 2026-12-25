@@ -1,12 +1,11 @@
 // Light from bulbs and windows. It is worked out once while loading and stored in the corners of every shape,
 // so hundreds of lamps cost nothing while playing.
 import * as THREE from 'three';
-import { air, BY_RIDE } from './shade.ts';
+import { air, BY_RIDE, LATER } from './shade.ts';
 import { smoothstep } from './shapes.ts';
 
 export const ALWAYS = -1;
 const REACH = 17, CELL = 9;
-const LATER = 1000; // from here on a light waits for longer than the neighbourhood does
 
 type Lamp = { x: number; y: number; z: number; r: number; g: number; b: number; power: number; when: number };
 // `always` is light that is there from the start. `later` is light that comes on when the front has passed `when`.

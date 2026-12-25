@@ -111,6 +111,7 @@ function start(renderer: THREE.WebGLRenderer) {
     hands.letGo();
     sound.wake();
     sound.map(map.open());
+    if (map.open()) sound.rides(0); // the ride stands still, and so does its wind
   }
 
   // The one button for everything but moving: it gives what is wished for, and anywhere else the star shines.

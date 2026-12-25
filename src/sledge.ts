@@ -26,8 +26,8 @@ const AHEAD = 1.15; // seconds: how far down the garland the view looks
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 export function createSledge({ place, star, progress, view, world, sound }: Game): Sledge {
-  const { ride } = place, wish = place.wishes.find(({ small }) => small)!, top = ride.points[0]!, bottom = ride.points.at(-1)!;
-  const now: Ridden = { riding: null, foot: false, done: false, asks: false, pad: false };
+  const { ride } = place, wish = place.wishes.find(({ id }) => id === 'mouse')!, top = ride.points[0]!, bottom = ride.points.at(-1)!;
+  const now: Ridden = { riding: null, foot: false, done: progress.granted.includes(wish.id), asks: false, pad: false };
   let leant = false;
   view.waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p };
 
