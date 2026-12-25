@@ -11,7 +11,7 @@
 
 ## Cookie Bough, the game itself
 Taken on Burak's computer while walking, for holding beside the trial. At
-1920x1080, but for the map.
+1920x1080, but for the map and the phone.
 
 | Picture | Shows |
 |---|---|
@@ -23,6 +23,10 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [6-after.jpg](cookie-bough/6-after.jpg) | The same bough afterwards |
 | [7-map.jpg](cookie-bough/7-map.jpg) | The map at 1280 px wide: all three buttons are found, and the child comes next |
 | [8-map-phone.jpg](cookie-bough/8-map-phone.jpg) | The map at 390 px wide, at the start |
+| [9-robin-leads.jpg](cookie-bough/9-robin-leads.jpg) | One player: the robin leads along the ledge to the third button |
+| [10-robin-key.jpg](cookie-bough/10-robin-key.jpg) | One player: all three are found, and the key that gives them back is shown |
+| [11-robin-two.jpg](cookie-bough/11-robin-two.jpg) | Two players: the second flies the robin, and it shows the way when asked |
+| [12-robin-phone.jpg](cookie-bough/12-robin-phone.jpg) | The key at 390 px wide |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { createCompanion } from './companion.ts';
 import { BLINK, createMoment } from './draw/moment.ts';
 import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, settle } from './draw/view.ts';
 import { createWorld } from './draw/world.ts';
-import { listen } from './keys.ts';
+import { LETTERS, listen } from './keys.ts';
 import { cookieBough } from './places/cookie-bough.ts';
 import { errand, JOY } from './rules/errand.ts';
 import { goalOf } from './rules/goal.ts';
@@ -38,6 +39,9 @@ function start(renderer: THREE.WebGLRenderer) {
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
   const star = newStar(from), keys = listen(window), view = createView([...cookieBough.sights, residents[0]!.at]), world = createWorld(renderer, cookieBough, trip), sound = createSound();
   const map = createMap(cookieBough, words(language).map, turnMap);
+  const address = new URLSearchParams(location.search), players = address.get('players') === '2' ? 2 : 1;
+  const companion = createCompanion({ place: cookieBough, star, progress, keys, view, world, sound }, players);
+  const hands = players === 2 ? [LETTERS] : undefined; // the star's. With two players the arrows and Enter are the robin's
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
@@ -60,7 +64,7 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { GAME: { star, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
+  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
@@ -68,14 +72,14 @@ function start(renderer: THREE.WebGLRenderer) {
     last = now;
     if (keys.pressed('KeyM') || (map.open() && keys.pressed('Escape'))) turnMap();
     if (map.open()) return; // the game waits
-    const e = keys.pressed('KeyE'), enter = keys.pressed('Enter'), space = keys.pressed('Space'), watching = since < ends;
-    if (watching && (e || enter || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
-    else if (!watching && (e || enter)) act();
+    const enter = keys.pressed('Enter'), e = keys.pressed('KeyE') || (enter && players === 1), space = keys.pressed('Space'), watching = since < ends;
+    if (watching && (e || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
+    else if (!watching && e) act();
     const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
-      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction()), jump: space || keys.held.has('Space') }, ground, dt);
+      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction(hands)), jump: space || keys.held.has('Space') }, ground, dt);
     find(events);
     lightUp(dt);
-    let away = 0;
+    let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
     else if (watching && since >= ends) rejoin(view, star);
     else follow(view, ground, star, Math.min(dt, 0.05));
@@ -83,10 +87,12 @@ function start(renderer: THREE.WebGLRenderer) {
     if (at !== null) {
       const passed = passBulbs(progress.front, at, bulbs);
       progress.front = passed.front;
+      lit = passed.lit.length > 0;
       passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
-    world.show(star, spot, progress, since, away, events, dt);
+    const helper = companion.step({ enter, lit, watching: since < ends, child: away ? world.child : null }, dt);
+    world.show(star, spot, progress, since, away, events, helper, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';
   });
@@ -114,7 +120,8 @@ function start(renderer: THREE.WebGLRenderer) {
   function find(events: StarEvent[]) {
     const opened = [...(events.includes('land') ? uncover(progress, things, star.p, 'jump') : []), ...(star.shine > 0 ? uncover(progress, things, star.p, 'shine') : [])];
     for (const id of opened) sound.opens(things.find((thing) => thing.id === id)!.cover!);
-    if (take(progress, things, star.p).length) sound.found(progress.found.length);
+    const lying = things.filter(({ id }) => id !== companion.robin?.carries); // not from under the robin's beak
+    if (take(progress, lying, star.p).length) sound.found(progress.found.length);
   }
 
   // While the child runs, the rest of the main way lights up, but not the oven yet. That burns when the child has reached it,

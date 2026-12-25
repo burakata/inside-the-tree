@@ -19,8 +19,6 @@ test('what lies in the open is picked up by touching it, once', () => {
 test('walking over the snow without a jump finds nothing', () => {
   const p = fresh();
   assert.deepEqual(take(p, things, at(20)), []);
-  assert.deepEqual(uncover(p, things, at(20), 'shine'), []);
-  assert.deepEqual(take(p, things, at(20)), []);
 });
 
 for (const by of ['jump', 'robin'] as const) {
@@ -33,6 +31,13 @@ for (const by of ['jump', 'robin'] as const) {
     assert.deepEqual(take(p, things, at(20)), ['snowy']);
   });
 }
+
+test('the light of the star melts the snow too, from as far as it lights the dark', () => {
+  const p = fresh();
+  assert.deepEqual(uncover(p, things, at(20 - GLOW - 0.1), 'shine'), []);
+  assert.deepEqual(uncover(p, things, at(20 - GLOW), 'shine'), ['snowy']);
+  assert.deepEqual(take(p, things, at(20)), ['snowy']);
+});
 
 test('the dark one is not found before the star shines near it', () => {
   const p = fresh();

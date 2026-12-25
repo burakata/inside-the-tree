@@ -1,6 +1,8 @@
 // Light from bulbs and windows. It is worked out once while loading and stored in the corners of every shape,
 // so hundreds of lamps cost nothing while playing.
 import * as THREE from 'three';
+import { air } from './shade.ts';
+import { smoothstep } from './shapes.ts';
 
 export const ALWAYS = -1;
 const REACH = 17, CELL = 9;
@@ -12,6 +14,7 @@ export type Glow = { always: [number, number, number]; later: [number, number, n
 export type Lamps = {
   add(p: THREE.Vector3, colour: THREE.ColorRepresentation, power: number, when: number): void;
   at(p: THREE.Vector3, facing?: THREE.Vector3): Glow;
+  now(p: THREE.Vector3, into: THREE.Vector3): void; // the light there at this moment, for whoever moves about
   bake(g: THREE.BufferGeometry): THREE.BufferGeometry;
 };
 
@@ -55,6 +58,11 @@ export function createLamps(): Lamps {
     return { always, later, toward, when: sum ? when / sum : 1e5 };
   };
 
+  const now: Lamps['now'] = (p, into) => {
+    const { always, later, when } = at(p), on = smoothstep(air.uFront.value - when, -2.5, 4.5);
+    into.set(always[0] + later[0] * on, always[1] + later[1] * on, always[2] + later[2] * on);
+  };
+
   const bake: Lamps['bake'] = (g) => {
     const position = g.attributes.position!, normal = g.attributes.normal!, count = position.count;
     const always = new Float32Array(count * 3), later = new Float32Array(count * 3), when = new Float32Array(count);
@@ -71,5 +79,5 @@ export function createLamps(): Lamps {
     return g;
   };
 
-  return { add, at, bake };
+  return { add, at, now, bake };
 }

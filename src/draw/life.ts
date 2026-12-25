@@ -15,7 +15,7 @@ export type Life = {
   root: THREE.Group;
   mounds: Pad[]; // the snow for those who stand beside a bough
   child: THREE.Vector3; // the chest of the child, where its buttons go
-  show(progress: Progress, since: number, star: Star, eye: THREE.Vector3, dt: number): void;
+  show(progress: Progress, since: number, star: Star, eye: THREE.Vector3, helped: boolean, dt: number): void; // helped: the key to give with is shown, in the place of the bubble
 };
 
 type Doing = 'sweeps' | 'bakes' | 'waves' | 'comes out';
@@ -51,15 +51,15 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     root,
     child: chest,
     mounds: [child.p, ...people.filter((it) => it.beside).map((it) => it.home)].map((p, i) => ({ id: `mound ${i}`, at: vec(p.x, p.y - 0.06, p.z), r: 1.15 })),
-    show({ found, granted }, since, star, eye, dt) {
+    show({ found, granted }, since, star, eye, helped, dt) {
       const time = air.uTime.value, given = granted.includes(wish.id), has = wish.needs.map((id) => found.includes(id));
       const at = vec(star.p.x, star.p.y, star.p.z);
       showChild(at, since, given, has.every(Boolean), time, dt);
       people.forEach((it, i) => showResident(it, at, since - trip.arrives - it.when, time + i * 1.7, dt));
       const seen = [child, ...people.map((one) => one.figure)].filter((it) => it === child || (it.size > 0.05 && it.p.distanceTo(eye) < FAR));
-      seen.forEach(lightOn);
+      for (const it of seen) lamps.now(spare.copy(it.p).setY(it.p.y + 1), it.lamp);
       folk.show(seen);
-      bubble.show(over.copy(child.p).add(vec(0, 1.75 * CHILD + 0.25, 0)), eye, has, !given && at.distanceTo(child.p) < 42, time, dt);
+      bubble.show(over.copy(child.p).add(vec(0, 1.75 * CHILD + 0.25, 0)), eye, has, !given && !helped && at.distanceTo(child.p) < 42, time, dt);
     },
   };
 
@@ -148,10 +148,5 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
   function makeRoom(p: THREE.Vector3, pushed: THREE.Vector3, star: THREE.Vector3, dt: number): void {
     const x = p.x - star.x, z = p.z - star.z, gap = Math.hypot(x, z) || 1, push = Math.abs(star.y - p.y) < 3 ? Math.max(0, ROOM - gap) : 0;
     p.add(pushed.lerp(spare.set((x / gap) * push, 0, (z / gap) * push), 1 - Math.exp(-14 * dt)));
-  }
-
-  function lightOn(it: Figure): void {
-    const { always, later, when } = lamps.at(spare.copy(it.p).setY(it.p.y + 1)), on = smoothstep(air.uFront.value - when, -2.5, 4.5);
-    it.lamp.set(always[0] + later[0] * on, always[1] + later[1] * on, always[2] + later[2] * on);
   }
 }

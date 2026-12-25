@@ -8,7 +8,7 @@ import { dice, join, paint, vec } from './shapes.ts';
 import { trunkRadius, type Tree } from './tree.ts';
 
 type Bauble = { p: THREE.Vector3; r: number; colour: string; cord: number };
-export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, star: THREE.Object3D): void };
+export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, without: THREE.Object3D[]): void };
 
 const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff', '#ff6a1c'];
 // The large ones beside the main way: how far along it, how far to the right, how high, how big.
@@ -49,7 +49,7 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
       return root;
     },
     // Looks round from the nearest large bauble in view, one side of six at a time.
-    reflect(renderer, scene, camera, star) {
+    reflect(renderer, scene, camera, without) {
       const eye = camera.position, ahead1 = camera.getWorldDirection(vec()), inView = large.filter(({ p, r }) => vec().subVectors(p, eye).dot(ahead1) > -r);
       if (!inView.length) return;
       const now = inView.reduce((a, b) => (a.p.distanceToSquared(eye) < b.p.distanceToSquared(eye) ? a : b));
@@ -60,7 +60,7 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
         cube.coordinateSystem = renderer.coordinateSystem;
         cube.updateCoordinateSystem();
       }
-      const target = renderer.getRenderTarget(), share = detail.share, away = [...hidden, star]; // the glass draws the star itself
+      const target = renderer.getRenderTarget(), share = detail.share, away = [...hidden, ...without]; // the glass draws the star itself
       cube.position.copy(now.p);
       cube.updateMatrixWorld(true);
       air.uEye.value.copy(now.p);

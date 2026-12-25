@@ -118,6 +118,20 @@ function place(view: View, star: Star, part: number): void {
   camera.lookAt(aimed);
 }
 
+/** Where something is on the picture, from -1 to 1 to the right and up, and how many metres deep in it. Less than 0 is behind the eye. */
+export function onPicture(camera: THREE.PerspectiveCamera, p: Vec): { x: number; y: number; deep: number } {
+  camera.updateMatrixWorld(); // it may have moved since it was last drawn
+  const seen = vec(p.x, p.y, p.z).applyMatrix4(camera.matrixWorldInverse), high = -seen.z * Math.tan((camera.fov * Math.PI) / 360);
+  return { x: seen.x / (high * camera.aspect), y: seen.y / high, deep: -seen.z };
+}
+
+/** The other way round: the place in the world that is seen there. */
+export function fromPicture(camera: THREE.PerspectiveCamera, x: number, y: number, deep: number): THREE.Vector3 {
+  camera.updateMatrixWorld();
+  const high = deep * Math.tan((camera.fov * Math.PI) / 360);
+  return vec(x * high * camera.aspect, y * high, -deep).applyMatrix4(camera.matrixWorld);
+}
+
 export function lookAround(view: View, x: number, y: number): void {
   view.look.x = turnTo(0, view.look.x - x * 0.005, 1); // at most half a turn, so that it never unwinds in circles
   view.look.y = clamp(view.look.y + y * 0.004, -0.24, 0.95); // any lower and the eye would be under the snow

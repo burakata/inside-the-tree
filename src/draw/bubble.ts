@@ -1,35 +1,16 @@
 // The picture bubble over somebody's head. It asks without words: what is still missing is an empty ring.
 import * as THREE from 'three';
 import { SUGAR } from './folk.ts';
-import { GLOWS } from './shade.ts';
+import { createNote, INK, paper } from './note.ts';
 import { clamp, vec } from './shapes.ts';
 
 export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, found: boolean[], open: boolean, time: number, dt: number): void };
 
-const WIDE = 512, HIGH = 304, PAPER = '#f4eee0', INK = '#6b4a33';
 type Hint = 'open' | 'snow' | 'dark';
 
 /** `hints`: how each missing thing is hidden, shown as a small drawing in its empty ring. */
 export function createBubble(hints: Hint[]): Bubble {
-  const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!;
-  canvas.width = WIDE;
-  canvas.height = HIGH;
-  const picture = new THREE.CanvasTexture(canvas);
-  picture.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, HIGH / WIDE).translate(0, HIGH / WIDE / 2, 0), new THREE.ShaderMaterial({
-    uniforms: { uPicture: { value: picture } },
-    transparent: true, // it still hides what is behind it, or the soft focus of the distance would blur it
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 foot = viewMatrix * modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        gl_Position = projectionMatrix * (foot + vec4(position.xy * length(modelMatrix[0].xyz), 0.0, 0.0));
-      }`,
-    fragmentShader: 'uniform sampler2D uPicture; varying vec2 vUv; void main() { vec4 c = texture2D(uPicture, vUv); if (c.a < 0.3) discard; gl_FragColor = vec4(c.rgb * 0.7, c.a); }',
-  }));
-  mesh.renderOrder = GLOWS + 1;
-  mesh.frustumCulled = false;
+  const { mesh, pen, drawn: changed } = createNote();
   let drawn = '', size = 0, hop = 0;
 
   return {
@@ -40,7 +21,7 @@ export function createBubble(hints: Hint[]): Bubble {
         if (drawn) hop = 1;
         drawn = now;
         draw(found);
-        picture.needsUpdate = true;
+        changed();
       }
       hop *= Math.exp(-3 * dt);
       size += ((open ? 1 : 0) - size) * (1 - Math.exp(-7 * dt));
@@ -53,16 +34,7 @@ export function createBubble(hints: Hint[]): Bubble {
   };
 
   function draw(found: boolean[]): void {
-    pen.clearRect(0, 0, WIDE, HIGH);
-    pen.fillStyle = PAPER;
-    pen.beginPath();
-    pen.roundRect(10, 10, WIDE - 20, 218, 96);
-    pen.fill();
-    pen.beginPath(); // the tail points at whoever is asking
-    pen.moveTo(WIDE / 2 - 34, 222);
-    pen.quadraticCurveTo(WIDE / 2 - 4, 250, WIDE / 2, 298);
-    pen.quadraticCurveTo(WIDE / 2 + 12, 250, WIDE / 2 + 38, 222);
-    pen.fill();
+    paper(pen);
     found.forEach((it, i) => (it ? button(110 + i * 146, 119, 58, SUGAR[i]!) : missing(110 + i * 146, 119, 58, hints[i]!)));
   }
 
