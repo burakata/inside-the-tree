@@ -13,8 +13,8 @@ import { burst, haze } from './spark.ts';
 const SNOW = '#dfeaf6', TOP_OF_CONE = 2.05;
 
 type Button = { root: THREE.Group; glow: ReturnType<typeof haze>; at: THREE.Vector3; cover?: 'snow' | 'dark'; id: string; was: string; size: number };
-// What the robin has to do with them: which one it would fly to now, which one it carries, where and how large.
-export type Helper = { reaches: string | null; carries: string | null; beak: THREE.Vector3; near: number };
+// What the robin has to do with them: which one it would fly to now, which one it carries, which of `place.high` it is about to touch, where and how large.
+export type Helper = { reaches: string | null; carries: string | null; wakes: number | null; beak: THREE.Vector3; near: number };
 export type Things = { root: THREE.Group; show(progress: Progress, star: Star, helper: Helper, to: THREE.Vector3, since: number, dt: number): void };
 
 /** Where a bird lands to get at it: on the snow, on the cone, or beside it when it lies open. */

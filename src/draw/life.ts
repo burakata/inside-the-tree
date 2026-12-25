@@ -44,7 +44,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
 
   const child = figure(vec(trip.points[0]!.x, trip.points[0]!.y, trip.points[0]!.z), { size: CHILD, buttons: 0, scarf: '#2c8f86' });
   const folk = drawFolk(people.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
-  const bubble = createBubble(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!.cover ?? 'open'));
+  const bubble = createBubble(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open')));
   root.add(folk.mesh, bubble.mesh);
 
   return {

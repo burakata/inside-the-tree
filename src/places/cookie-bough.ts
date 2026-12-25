@@ -2,7 +2,7 @@
 // The trunk stands at 0, 0. Lengths are in metres of the small world: the star is about 1.8 tall.
 import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
 import type { Thing } from '../rules/wishes.ts';
-import type { Place } from './place.ts';
+import type { High, Place } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
 // A place seen from the trunk: which way, how far, how high.
@@ -67,14 +67,22 @@ const land: Ground = {
   ],
 };
 
+// A place beside or over a way: how far along it, how far to its left, how high over its middle line.
+const MAIN_WAY = 'main-bough'; // `ahead` goes on from it along the whole main way
+const over = (id: string, far: number, left: number, high: number): Vec => {
+  const [p, a, b] = [0, -0.7, 0.7].map((more) => ahead(land, { id, s: far } as Spot, more)) as [Vec, Vec, Vec], long = Math.hypot(b.x - a.x, b.z - a.z);
+  return at(p.x + ((b.z - a.z) / long) * left, p.y + high, p.z + ((a.x - b.x) / long) * left);
+};
+
 // The gingerbread child stands off the rim, on the cookies' side, far enough out that nobody walks into it.
 const ginger = beside(land, 121, -3.2).p;
 
-// Its three sugar buttons, each lying on the snow.
+// Its three sugar buttons, each lying on the snow. With two players the first lies on the end of a bough that hangs in from the
+// side, with nothing near it that the star could stand on.
 const lying = (p: Vec): Vec => ({ ...p, y: spotAt(land, p)!.y });
 const twig = land.ways.find((way) => way.id === 'snow-twig')!;
 const things: Thing[] = [
-  { id: 'button-plain', at: lying(beside(land, 288, 0).p) },
+  { id: 'button-plain', at: lying(beside(land, 288, 0).p), high: over(MAIN_WAY, 302, -5.4, 4.6) },
   { id: 'button-snow', at: lying(ahead(land, { id: twig.id, s: lengthOf(twig) - 1.2 } as Spot, 0)), cover: 'snow' },
   // In a pine cone at the bottom of the hollow, to one side, so that there is room to walk past.
   { id: 'button-dark', at: lying(at(43.25, -6.2, 6.92)), cover: 'dark' },
@@ -96,6 +104,34 @@ function houseAt(turn: number, size: number, tall: number): Place['houses'][numb
   return { at: at(square.at.x + Math.cos(out) * far, square.at.y, square.at.z + Math.sin(out) * far), size, tall };
 }
 const houses = [houseAt(-0.75, 1, 2.1), houseAt(0.08, 1.15, 2.5), houseAt(0.95, 0.95, 2)];
+
+// Strings of bulbs high across the ways, like lights over a street: on which way, how far along it, how far to the left they begin and
+// end, and how high the middle hangs. Where the way climbs round the trunk they hang beside it, or they would be above the picture.
+type Across = [way: string, far: number, from: number, to: number, high: number];
+const ACROSS: Across[] = [
+  [MAIN_WAY, 6, -4, 10.5, 6.1], ...[22, 37, 52, 67, 82, 97, 112].map((far): Across => [MAIN_WAY, far, -5.5, 5.5, 5.3]),
+  ...[142, 154, 166, 178].map((far): Across => [MAIN_WAY, far, -1.4, 4.6, 5.1]),
+  ...[192, 203, 214, 225].map((far): Across => [MAIN_WAY, far, 2.4, 7, 3.2]),
+  ...[244, 257, 270, 283, 316, 328, 341].map((far): Across => [MAIN_WAY, far, -5.5, 5.5, 5.3]),
+  ['snow-twig', 12, -4.5, 4.5, 5.3], ['snow-twig', 27, -4.5, 4.5, 5.3],
+  ['hollow', 13, -4.5, 4.5, 5.2], ['hollow', 52, -4.5, 4.5, 5.2], ['hollow', 66, -4.5, 4.5, 5.2],
+  ['roof-twig', 14, -4.5, 4.5, 5.3], ['roof-twig', 28, -4.5, 4.5, 5.3],
+  ['quiet-twig', 12, -4.5, 4.5, 5.3], ['quiet-twig', 27, -4.5, 4.5, 5.3],
+];
+const SAG = 1.3, ON_STRING = 5; // how much higher the ends hang than the middle, and how many bulbs there are on each
+const strings: High[] = ACROSS.flatMap(([way, far, from, to, high], string) => Array.from({ length: ON_STRING }, (_, i) => {
+  const part = (i + 0.5) / ON_STRING;
+  return { at: over(way, far, from + (to - from) * part, high + SAG * (2 * part - 1) ** 2), r: i === 2 ? 0.85 : 0.6, string };
+}));
+// Large glass baubles beside the main way, and the largest behind the clearing at its end: how far along, how far to the left, how high, how big.
+const BESIDE: [number, number, number, number][] = [
+  [9, -8, 1.7, 2.1], [27, 8, 2.2, 1.5], [82, -6.6, 1.9, 1.9], [112, -6.2, 2.4, 1.6], [252, -6.6, 1.9, 2.1], [292, -6.8, 2.2, 1.8], [318, 7.4, 1.8, 1.7],
+];
+const top = land.pads.at(-1)!, behind = 1 + (top.r + 6.5) / Math.hypot(top.at.x, top.at.z);
+const baubles: High[] = [
+  ...BESIDE.map(([far, left, high, r]) => ({ at: over(MAIN_WAY, far, left, high + r / 2), r })),
+  { at: at(top.at.x * behind, top.at.y + 4.6, top.at.z * behind), r: 4.4 },
+];
 
 const upright = ({ x, y, z }: Vec, r: number, high: number): Solid => ({ x, y, z, r, high });
 const solids = [
@@ -119,6 +155,7 @@ export const cookieBough: Place = {
   bulbs: posts.slice(1).flatMap((_, i) =>
     Array.from({ length: EACH }, (_, k) => FIRST_POST + (i + (k + 0.5) / EACH) * BETWEEN)),
   ground: { ...land, solids },
+  high: [...strings, ...baubles],
   things,
   oven,
   residents: [{ id: 'ginger', at: ginger }],

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canGive, fresh, GLOW, grant, HAND, NEAR, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
+import { canGive, fresh, GLOW, grant, HAND, lying, NEAR, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0) => ({ x, y, z: 0 });
 const things: Thing[] = [{ id: 'plain', at: at(0) }, { id: 'snowy', at: at(20), cover: 'snow' }, { id: 'hidden', at: at(40), cover: 'dark' }];
@@ -59,4 +59,27 @@ test('a wish comes true only once', () => {
   grant(p, wish);
   assert.deepEqual(p.granted, ['buttons']);
   assert.equal(canGive(p, place, at(60)), null);
+});
+
+test('with two players a thing that has a high place lies there, and the list given stays as it was', () => {
+  const some: Thing[] = [{ id: 'plain', at: at(0), high: at(0, 8) }, things[1]!];
+  const before = structuredClone(some);
+  assert.deepEqual(lying(some, 1), before);
+  const two = lying(some, 2);
+  assert.deepEqual(two.map((t) => t.at), [at(0, 8), at(20)]);
+  assert.deepEqual(two.map((t) => t.id), ['plain', 'snowy']);
+  assert.deepEqual(some, before);
+});
+
+test('what the robin has lit makes no difference to the things or the wishes', () => {
+  assert.deepEqual(fresh().rung, []);
+  for (const rung of [[], [0, 1, 2]]) {
+    const p = { ...fresh(), rung: [...rung] };
+    assert.deepEqual(uncover(p, things, at(20), 'jump'), ['snowy']);
+    assert.deepEqual(take(p, things, at(20)), ['snowy']);
+    assert.equal(canGive(p, place, at(60)), null);
+    p.found.push('plain', 'hidden');
+    assert.equal(canGive(p, place, at(60))?.id, 'buttons', `with ${rung.length} lit`);
+    assert.deepEqual(p.rung, rung);
+  }
 });

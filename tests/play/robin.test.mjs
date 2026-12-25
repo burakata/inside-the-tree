@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { beside } from '../../src/rules/ground.ts';
+import { lying } from '../../src/rules/wishes.ts';
 import { openGame } from './browser.mjs';
 
 const { ground, things, mainLength } = cookieBough, ids = things.map((thing) => thing.id);
@@ -28,6 +29,11 @@ const watch = (page) => page.evaluate(() => {
     requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
+});
+// Which picture of a key is to be seen: the robin's own two, and the star's E.
+const keysShown = (page) => page.evaluate(() => {
+  const { root } = window.GAME.world.robin;
+  return [...['arrows', 'enter'].filter((name) => root.getObjectByName(name)?.visible), ...(root.children[2].visible ? ['e'] : [])];
 });
 const sparks = (page) => page.evaluate(() => window.GAME.world.robin.root.children[1].visible);
 
@@ -101,6 +107,84 @@ test('two players do not get into each other\'s keys', async (t) => {
   await keyboard.down('KeyW');
   await page.waitForFunction(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z) > 2, after.star, { timeout: 30_000 });
   await keyboard.up('KeyW');
+  assert.deepEqual(errors, []);
+});
+
+test('what hangs high is dark until the robin flies into it, and stays lit', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const pictures = (n) => page.evaluate((n) => new Promise((then) => { const next = () => (n-- ? requestAnimationFrame(next) : then()); next(); }), n);
+  const rung = () => page.evaluate(() => [...window.GAME.progress.rung]);
+  await pictures(8);
+  assert.deepEqual(await rung(), [], 'something lit up before anybody pressed a key');
+  await keyboard.down('ArrowRight');
+  await page.waitForFunction(() => window.GAME.progress.rung.length > 0, null, { timeout: 60_000 });
+  await keyboard.up('ArrowRight');
+  const lit = await rung();
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.GAME.robin.x < 0, null, { timeout: 60_000 });
+  await keyboard.up('ArrowLeft');
+  assert.deepEqual((await rung()).slice(0, lit.length), lit);
+  assert.deepEqual(errors, []);
+});
+
+test('the arrows are shown beside the robin until it has been flown a little', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('arrows').visible, null, { timeout: 30_000 });
+  assert.deepEqual(await keysShown(page), ['arrows']);
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => !window.GAME.world.robin.root.getObjectByName('arrows').visible, null, { timeout: 60_000 });
+  await keyboard.up('ArrowLeft');
+  assert.deepEqual(errors, []);
+});
+
+test('alone, none of the robin\'s keys are shown', async (t) => {
+  const { page } = await open(t, '?test');
+  await page.waitForTimeout(500);
+  assert.deepEqual(await keysShown(page), []);
+});
+
+test('at the button in the dark E is shown and not Enter, and Enter once the star has shone', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const cone = things.find((thing) => thing.cover === 'dark'), off = (p) => Math.hypot(p.x - cone.at.x, p.z - cone.at.z);
+  await page.evaluate(() => { window.GAME.robin.flown = 9; });
+  await put(page, ground.ways.find((way) => way.id === 'hollow').points.find((p) => off(p) > 3 && off(p) < 4.5));
+  await page.waitForTimeout(1500);
+  // Held at the thing, wherever the view turns.
+  await page.evaluate(({ x, y, z }) => {
+    const { robin, view } = window.GAME;
+    const hold = () => { const p = view.camera.position.clone().set(x, y + 2.4, z).project(view.camera); if (!robin.errand && !robin.carries) [robin.x, robin.y] = [p.x, p.y]; requestAnimationFrame(hold); };
+    hold();
+  }, cone.at);
+  await keyboard.press('Enter');
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
+  assert.deepEqual(await keysShown(page), ['e']);
+  await keyboard.press('KeyE');
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 });
+  await page.waitForFunction(() => !window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
+  assert.deepEqual(errors, []);
+});
+
+test('the robin fetches the button from the high bough', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const { id, at } = lying(things, 2).find((thing) => thing.high);
+  await put(page, beside(ground, 288, 0).p);
+  const held = new Set(), since = Date.now();
+  while (Date.now() - since < 90_000) {
+    const { x, y, on } = await page.evaluate(({ x, y, z }) => {
+      const { robin, view } = window.GAME, p = view.camera.position.clone().set(x, y, z).project(view.camera);
+      return { x: p.x - robin.x, y: p.y - robin.y, on: view.on?.id };
+    }, at);
+    if (on && Math.hypot(x, y) < 0.15) break;
+    const keys = [...(Math.abs(x) > 0.08 ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(Math.abs(y) > 0.08 ? [y > 0 ? 'ArrowUp' : 'ArrowDown'] : [])];
+    for (const key of held) if (!keys.includes(key)) { held.delete(key); await keyboard.up(key); }
+    for (const key of keys) if (!held.has(key)) { held.add(key); await keyboard.down(key); }
+    await page.waitForTimeout(30);
+  }
+  for (const key of held) await keyboard.up(key);
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 }); // the key is shown
+  await keyboard.press('NumpadEnter'); // and the other one like it will do
+  await page.waitForFunction((id) => window.GAME.progress.found.includes(id), id, { timeout: 60_000 });
   assert.deepEqual(errors, []);
 });
 

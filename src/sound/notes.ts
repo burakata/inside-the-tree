@@ -6,6 +6,7 @@ import { playOn } from './band.ts';
 const LINE = '5 4 3 2 1 2 3 1 2 3 4 2 3 2 1 0 1';
 const CAROL = [LINE, LINE, '2 3 4 2 3 4 5 2 3 4s 5 6 7 8 7 6 5', '5 4 3 2 1 2 3 1 6 6 6 6 5 4 3 2 1'].join(' ').split(' ')
   .map((step) => [-1, 0, 2, 4, 5, 7, 9, 11, 12][Number(step[0])]! + (step.endsWith('s') ? 1 : 0));
+const FIVE = [0, 2, 4, 7, 9]; // five notes of the scale that never rub against each other
 const F4 = 349.23, LOUD = 0.55;
 
 export type Sound = {
@@ -18,6 +19,7 @@ export type Sound = {
   opens(cover: 'snow' | 'dark'): void; // snow slides off, or a cone lights up
   found(count: number): void; // the first, second or third thing for a wish
   chirp(): void; // the robin
+  rings(which: number, string: number | undefined, whole: boolean): void; // something high has been lit: a bulb of a string, or a large bauble. whole: now all of its string are lit
   joy(): void; // a wish has come true
   sweep(): void; // the lights run through the whole neighbourhood
   band(): void; // from now on there is music
@@ -57,6 +59,14 @@ export function createSound(): Sound {
     },
     found: (count) => [0, 4, 7, 12].slice(0, count + 1).forEach((step, i) => box?.ping(step + 12, 0.15, i * 0.1, 2)),
     chirp: () => [[0, 31, 38], [0.13, 36, 29], [0.24, 33, 40], [0.36, 38, 34]].forEach(([after, from, to], i) => box?.tweet(from! + Math.random(), to!, i === 1 ? 0.05 : 0.038, after!)),
+    // Flying along a string plays a run. Every string begins on another note of the same five, so whatever is touched, in whatever order, sounds good together.
+    rings(which, string, whole) {
+      const note = (n: number) => FIVE[n % 5]! + 12 * Math.floor(n / 5);
+      if (string === undefined) return [0, 7, 12].forEach((step, i) => box?.bell(note(which % 5) + step - 12, 0.15 / (i + 1), i * 0.05, 4.5));
+      const first = 5 + [0, 2, 1, 3][string % 4]!;
+      box?.bell(note(first + (which % 5)), 0.13, 0, 2.6);
+      if (whole) [0, 1, 2, 3, 4, 5].forEach((n) => box?.bell(note(first + n) + (n === 5 ? 12 : 0), 0.07, 0.22 + n * 0.075, 2.8));
+    },
     joy: () => [12, 16, 19, 24, 19, 24, 28].forEach((step, i) => box?.ping(step, 0.15, i * 0.11, 2)),
     sweep() {
       for (let i = 0; i < 16; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09, i * 0.16, 2.4);
@@ -151,6 +161,10 @@ function openBox() {
     // One struck metal tongue: the note and three quieter ones above it.
     ping(step: number, loud: number, after = 0, long = 1.5) {
       strike(step, loud, context.currentTime + after, long, [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]], 'sine');
+    },
+    // A small bell of glass: its upper tones lie further apart than those of the music box, and it rings for longer.
+    bell(step: number, loud: number, after: number, long: number) {
+      strike(step, loud, context.currentTime + after, long, [[1, 1], [2.76, 0.36], [5.4, 0.16], [8.93, 0.05]], 'sine');
     },
     // A small bird: a note that slides to another, and trembles.
     tweet(from: number, to: number, loud: number, after: number) {

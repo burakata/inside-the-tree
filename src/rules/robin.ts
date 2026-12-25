@@ -1,4 +1,4 @@
-// The second player's bird: how it flies, how it fetches a small thing, and when it gives a hint.
+// The second player's bird: how it flies, how it fetches a small thing, what it lights high up, and when it gives a hint.
 // It lives on the picture, not in the world: x and y from -1 to 1, up is up.
 import { uncover, type Progress, type Thing } from './wishes.ts';
 
@@ -10,15 +10,22 @@ export type Robin = {
   errand: string | null; // the thing it is flying to
   begun: string | null; // the errand that `from` belongs to: `out` cannot tell, it may be left over from the one before
   carries: string | null; // the thing it is bringing to the star
+  flown: number; // seconds the arrow keys have flown it: after a little, nobody needs to be shown them
 };
 export type Seen = { id: string; x: number; y: number; far: number }; // a thing on the picture. far: metres from the star
 export type RobinEvent = { id: string; did: 'snow' | 'dark' | 'took' | 'brought' };
+// One of place.high on the picture. x, y: like Robin. r: half its height there, in half heights of the picture. far: metres from the star.
+export type SeenHigh = { i: number; x: number; y: number; r: number; far: number };
 
 const ACROSS = 0.85, BOTTOM = -0.6, TOP = 0.8; // further out the whole bird is not seen
 const SPEED = 1.6; // across the picture in a second
 const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
 const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
+const BIRD = 0.1; // half the height of the bird as it is drawn, in half heights of the picture
+const BY = 0.45; // how near on the picture what hangs high is when it is close by
+export const LIGHTS = 26; // metres from the star beyond which nothing that hangs high can be lit
 const HINT = 20; // seconds without progress
+const FLOWN = 1; // seconds of flying after which the arrows are known
 const PAUSE = 0.9; // seconds between something finished and the hint, so that both are seen
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
 
@@ -26,7 +33,7 @@ const within = (value: number, low: number, high: number) => Math.min(Math.max(v
 const held = (x: number, y: number) => ({ x: within(x, -ACROSS, ACROSS), y: within(y, BOTTOM, TOP) });
 
 export function newRobin(): Robin {
-  return { x: 0.3, y: 0.25, vx: 0, vy: 0, out: 0, from: { x: 0.3, y: 0.25 }, errand: null, begun: null, carries: null };
+  return { x: 0.3, y: 0.25, vx: 0, vy: 0, out: 0, from: { x: 0.3, y: 0.25 }, errand: null, begun: null, carries: null, flown: 0 };
 }
 
 /** The keys fly it, unless it is fetching something. */
@@ -36,6 +43,7 @@ export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number)
     r.vx = r.vy = 0;
     return;
   }
+  if (input.x || input.y) r.flown += dt;
   r.out = Math.max(0, r.out - dt / REST);
   const ease = 1 - Math.exp(-9 * dt);
   r.vx += (input.x * SPEED - r.vx) * ease;
@@ -52,6 +60,15 @@ export function reach(r: Robin, seen: Seen[]): string | null {
   const off = (s: Seen) => Math.hypot(s.x - r.x, s.y - r.y);
   const [nearest] = seen.filter((s) => off(s) <= REACH && s.far <= FAR).sort((a, b) => off(a) - off(b));
   return nearest?.id ?? null;
+}
+
+/** Which of its keys the picture shows now. near: what `reach` gives. */
+export function shows(r: Robin, near: string | null, p: Progress, things: Thing[]): 'arrows' | 'enter' | null {
+  if (r.errand || r.carries) return null;
+  const thing = things.find((t) => t.id === near && !p.found.includes(t.id));
+  // In the dark Enter does nothing: the star has to shine there first.
+  if (thing && (thing.cover !== 'dark' || p.open.includes(thing.id))) return 'enter';
+  return r.flown < FLOWN - 1e-6 ? 'arrows' : null; // many short steps do not add up exactly
 }
 
 /** Flies it to its thing, or back to the star with it. To be called in every frame. */
@@ -114,6 +131,21 @@ function place(r: Robin, to: { x: number; y: number }, done: number): void {
   const at = held(r.from.x + (to.x - r.from.x) * eased, r.from.y + (to.y - r.from.y) * eased);
   r.x = at.x;
   r.y = at.y;
+}
+
+/** What hangs high that the bird touches now, by number, and the nearest that it is close to but does not touch. */
+export function touches(r: Robin, seen: SeenHigh[], aspect: number): { on: number[]; near: number | null } {
+  const off = (s: SeenHigh) => Math.hypot((s.x - r.x) * aspect, s.y - r.y), touched = (s: SeenHigh) => off(s) <= BIRD + s.r;
+  const lit = seen.filter((s) => s.far <= LIGHTS);
+  const [nearest] = lit.filter((s) => !touched(s) && off(s) <= BY).sort((a, b) => off(a) - off(b));
+  return { on: lit.filter(touched).map((s) => s.i), near: nearest?.i ?? null };
+}
+
+/** Lights what has been touched, for good. Gives those that came on just now. */
+export function ring(p: Progress, touched: number[]): number[] {
+  const came = [...new Set(touched)].filter((i) => !p.rung.includes(i));
+  p.rung.push(...came);
+  return came;
 }
 
 export type Hint = { quiet: number; soon: number }; // seconds without progress, and until it shows what comes next (0: nothing to show)

@@ -46,6 +46,19 @@ Claude's proposal.
 - One person alone.
 - Nobody needs to read to play.
 
+### What each of the two is there for
+Both want the same: the tree alight again, and everyone in it glad. With two
+players each has work that the other cannot do, from the first second on.
+
+| | The star | The robin |
+|---|---|---|
+| Lights | The way, by walking it | What hangs high above the way, by touching it |
+| Helps | Finds what is lost, and gives it back | Brings what lies too high for the star |
+| Has to itself | Its light, which shows what is hidden in the dark | Flying anywhere in the picture |
+
+Alone, the star can finish everything, and the robin keeps it company and shows
+the way.
+
 ## The story, told without words
 It is the night before Christmas. The cat only wants to play. Its paw bats the
 star off the top of the tree, and every light goes out. The star falls through
@@ -161,7 +174,13 @@ Burak approves it.
   view, carries one small thing, knocks down snow, rings bells and chirps. A
   chirp makes something useful nearby twinkle, so the second player gives the
   hints. The view follows the star, and the robin cannot leave it. On rides the
-  robin flies alongside and lights the bulbs the star cannot reach.
+  robin flies alongside and lights the bulbs the star cannot reach. Its keys are
+  shown as pictures beside it: the arrows until it has been flown a little, and
+  Enter wherever Enter fetches something or knocks the snow off it.
+- **R36 The robin has work of its own** with two players, all the time and not
+  only now and then. Bulbs and baubles high above the way stay dark until it
+  touches them. Then they ring, light up and stay lit. None of them is needed to
+  finish, and nothing counts them.
 - **R16 With one player** the robin follows the star. When something is finished,
   a button found or a wish come true, it flies a little way towards the next
   place at once, and comes back. After a wish it waits until the view is back
@@ -204,7 +223,10 @@ hollow under the main bough. The light is honey and candle.
 ### The big wish
 - **R26 The gingerbread child has lost three sugar buttons.** The bubble shows
   three empty circles that fill in. The buttons can be found in any order.
-  - One lies in plain sight on the main way.
+  - One lies in plain sight on the main way. With two players it lies on a high
+    bough instead, where only the robin can fetch it, so that the wish comes true
+    through both of them. When one player goes on alone, it lies where the star
+    can reach it, so that nobody is ever stuck.
   - One is under a cap of snow at the end of a side bough. The star's light
     melts it (R8). The star jumping there, or the robin landing there, shakes
     it off.
@@ -246,7 +268,7 @@ Not needed to finish.
 | | Star | Robin (two players) |
 |---|---|---|
 | Keyboard, one player | Arrow keys or W A S D, Space to jump, E or Enter for the rest, M for the map, mouse to look | |
-| Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter |
+| Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter (either of the two) |
 | Phone, one player | Drag on the left to walk, drag on the right to look, two round buttons | |
 
 ## Ways to build the world
@@ -281,6 +303,8 @@ Each step is one pull request and can be tried when it is done.
 | 2 | The gingerbread child, the buttons, the neighbourhood lighting up | Is helping someone as good as walking? |
 | 2b | The map | Does it help to find the way without making the world smaller? |
 | 3 | The robin and two players | Is it fun together? |
+| 3b | The robin's own work (R36), and the button that only it can fetch | Does the second player always have something to do? |
+| 3c | Game controllers | Can everything be done without the keyboard? |
 | 4 | The garland and the mouse, the chimneys, the doors, things to touch | Is there enough to do off the main way? |
 | 5 | The fall, the bauble, the ending seen from outside | |
 | 6 | Title, pause, saving, both languages, sound settings | |
@@ -310,11 +334,15 @@ it into scope.
 
 - Decorating: hanging your own baubles and lights on a bough.
 - Taking a picture and turning it into a Christmas card.
-- Game controllers.
 - Putting the game online.
 - Two players on phones, or on two computers.
 - Going inside the houses, and inside the trunk, with a story that grows with
   it.
 - Elves among the residents.
 - More kinds of baubles and decorations.
+- Publishing the game on Steam. Much later, and only once it is a proper game
+  that is fun. Nothing is built for it alone. But where two ways are equally
+  good, the one that also suits Steam is taken: it works without the internet
+  and without a browser's own buttons, and everything can be done with a
+  controller.
 - A separate game, [Snow Tracks](ideas/snow-tracks.md).

@@ -1,18 +1,20 @@
 // Walks the main way at 1920x1080 with a real key held down, then gives the child its buttons and watches the lights
 // run through the neighbourhood. Prints how fast the picture was in every part.
 // Fails if any whole second was under 45 frames, or if the game took more than 10 seconds to open.
+// `npm run speed two`: with two players, and everything that hangs high alight, which is the most there is to draw.
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { beside } from '../src/rules/ground.ts';
 import { openGame } from '../tests/play/browser.mjs';
 
-const LEAST = 45, LONGEST = 10, LIMIT = 75; // seconds the walk may take
+const two = process.argv.includes('two'), LEAST = 45, LONGEST = 10, LIMIT = 75; // seconds the walk may take
 
 const began = performance.now();
-const game = await openGame({ address: '?test', width: 1920, height: 1080 });
+const game = await openGame({ address: two ? '?test&players=2' : '?test', width: 1920, height: 1080 });
 try {
   await game.page.evaluate(() => navigator.wakeLock.request('screen')); // the picture stands still for up to a second when Windows switches the screen off
   await game.page.waitForSelector('body[data-ready]', { timeout: 60000 });
   const opened = (performance.now() - began) / 1000;
+  if (two) await game.page.evaluate((all) => window.GAME.progress.rung.push(...all), cookieBough.high.map((_, i) => i));
   await game.page.waitForTimeout(3000); // the game finds out how much this computer can draw
   await game.page.keyboard.down('KeyW');
   const seconds = await count(LIMIT, false);

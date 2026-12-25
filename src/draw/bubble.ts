@@ -6,9 +6,9 @@ import { clamp, vec } from './shapes.ts';
 
 export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, found: boolean[], open: boolean, time: number, dt: number): void };
 
-type Hint = 'open' | 'snow' | 'dark';
+type Hint = 'open' | 'snow' | 'dark' | 'high';
 
-/** `hints`: how each missing thing is hidden, shown as a small drawing in its empty ring. */
+/** `hints`: how each missing thing is hidden, or who can get it, shown as a small drawing in its empty ring. */
 export function createBubble(hints: Hint[]): Bubble {
   const { mesh, pen, drawn: changed } = createNote();
   let drawn = '', size = 0, hop = 0;
@@ -81,6 +81,20 @@ export function createBubble(hints: Hint[]): Bubble {
           pen.fill();
         }
       }
+    }
+    if (hint === 'high') { // the robin
+      const egg = (dx: number, dy: number, wide: number, tall: number, turn: number, colour: string) => {
+        pen.fillStyle = colour;
+        pen.beginPath();
+        pen.ellipse(x + dx, y + dy, wide, tall, turn, 0, Math.PI * 2);
+        pen.fill();
+      };
+      egg(33, 10, 17, 6, 0.35, INK);
+      egg(2, 2, 29, 25, 0.3, INK);
+      egg(-9, 11, 19, 17, 0.3, '#c23b32');
+      egg(14, -2, 19, 10, 0.45, '#8a5a36');
+      egg(-32, -7, 9, 4.5, 0.25, '#e0a03a');
+      disc(x - 13, y - 9, 4.5, '#fff');
     }
   }
 

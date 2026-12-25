@@ -31,9 +31,16 @@ export function createNote(pictures = 1): Note {
   return { mesh, pen: canvas.getContext('2d')!, picture, drawn: () => { texture.needsUpdate = true; } };
 }
 
-/** Empty paper, with a tail that points at whoever is meant. */
-export function paper(pen: CanvasRenderingContext2D): void {
+export const TAIL = HIGH - 238; // how much lower what is on the paper stands when the tail is on top
+
+/** Empty paper, with a tail that points at whoever is meant: down, or `up`. */
+export function paper(pen: CanvasRenderingContext2D, up = false): void {
   pen.clearRect(0, 0, WIDE, HIGH);
+  pen.save();
+  if (up) {
+    pen.translate(0, HIGH);
+    pen.scale(1, -1);
+  }
   pen.fillStyle = PAPER;
   pen.beginPath();
   pen.roundRect(10, 10, WIDE - 20, 218, 96);
@@ -43,4 +50,5 @@ export function paper(pen: CanvasRenderingContext2D): void {
   pen.quadraticCurveTo(WIDE / 2 - 4, 250, WIDE / 2, 298);
   pen.quadraticCurveTo(WIDE / 2 + 12, 250, WIDE / 2 + 38, 222);
   pen.fill();
+  pen.restore();
 }

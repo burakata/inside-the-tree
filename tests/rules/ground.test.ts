@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ahead, BODY, hold, lengthOf, mainAt, snow, spotAt, spotsAt, trace, DROP, STEP_DOWN, type Ground, type Vec, type Way,
+  ahead, BODY, hidden, hold, lengthOf, mainAt, snow, spotAt, spotsAt, trace, DROP, STEP_DOWN, type Ground, type Vec, type Way,
 } from '../../src/rules/ground.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -221,4 +221,31 @@ test('mainAt counts along the main way only', () => {
   assert.ok(Math.abs(mainAt(chain, spotAt(chain, at(4, 0, 10))!)! - 14) < 1e-6);
   assert.equal(mainAt(chain, spotAt(chain, at(14, 0, 10))!), 20);
   assert.equal(mainAt(chain, spotAt(chain, at(-4, 0, 5))!), null);
+});
+
+// A trunk 2 metres thick and 10 high at 0, 0.
+const TRUNK = [{ x: 0, z: 0, r: 2, y: 0, high: 10 }];
+const place = (x: number, y = 5, z = 0) => ({ x, y, z });
+
+test('what is behind something solid is hidden from the eye', () => {
+  assert.equal(hidden(TRUNK, place(-10), place(10)), true);
+  assert.equal(hidden(TRUNK, place(-10), place(1.5)), true); // inside it, on the far side
+  assert.equal(hidden([], place(-10), place(10)), false);
+});
+
+test('what is in front of it, beside it, over it or under it is not', () => {
+  for (const at of [place(-3), place(-2.1), place(-1.5), place(10, 5, 9)]) assert.equal(hidden(TRUNK, place(-10), at), false, `${at.x}, ${at.z}`);
+  assert.equal(hidden(TRUNK, place(-10, 12), place(10, 11)), false);
+  assert.equal(hidden(TRUNK, place(-10, -1), place(10, -2)), false);
+});
+
+test('the heights that count are those of the line where it passes through', () => {
+  assert.equal(hidden(TRUNK, place(-10, 20), place(10, 0)), true); // down through it, though both ends are clear of the middle height
+  assert.equal(hidden(TRUNK, place(-10, 5), place(10, 30)), false); // already above it on arriving: 15 and up
+});
+
+test('an eye inside something solid sees outwards, but not through its middle', () => {
+  assert.equal(hidden(TRUNK, place(-1.5), place(-10)), false);
+  assert.equal(hidden(TRUNK, place(-1.5), place(-10, 8, 4)), false);
+  assert.equal(hidden(TRUNK, place(-1.5), place(10)), true);
 });

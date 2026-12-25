@@ -5,7 +5,7 @@ import type { Bulb } from './bulbs.ts';
 import type { Lamps } from './lamps.ts';
 import type { Needles, Twig } from './needles.ts';
 import { solid } from './shade.ts';
-import { branch, dice, gridIndex, join, noise3, paint, shape, UP, vec, type Step } from './shapes.ts';
+import { branch, dice, gridIndex, join, noise3, paint, shape, UP, vec, type Dice, type Step } from './shapes.ts';
 
 export const trunkRadius = (y: number) => 8.7 - y * 0.042;
 export const COLOURS = ['#ffb43c', '#ff5a3c', '#ffcf6a', '#38c7a0', '#ff8a3c', '#6aa8ff', '#ff6f8a'];
@@ -14,10 +14,10 @@ export const COLOURS = ['#ffb43c', '#ff5a3c', '#ffcf6a', '#38c7a0', '#ff8a3c', '
 export const round = (degrees: number, far: number, y: number) =>
   vec(Math.cos((degrees * Math.PI) / 180) * far, y, Math.sin((degrees * Math.PI) / 180) * far);
 
-type Bough = { degrees: number; y: number; thick: number; long: number; steps: Step[] };
+export type Bough = { degrees: number; y: number; thick: number; long: number; steps: Step[] };
 export type Tree = { bulbs: Bulb[]; build(lamps: Lamps, needles: Needles): THREE.Group; boughs: Bough[] };
 
-const PARTS = 26; // steps along a bough
+export const PARTS = 26; // steps along a bough
 // Boughs that frame the view from the main way. The others are found by chance.
 const FRAMING: [number, number, number, number, number, number][] = [
   [2, 13.5, 74, 0.0, 0.25, 1.4], [26, 19, 66, -0.02, -0.2, 1.3], [-24, 11, 62, 0.02, -0.25, 1.2], [44, 9.5, 60, 0.03, 0.2, 1.1],
@@ -48,7 +48,7 @@ export function createTree(ground: Ground, whenLit: (p: THREE.Vector3, near: num
       const wood = boughs.map((bough) => paint(branch(bough.steps, (i) => [size(bough, i), size(bough, i) * 0.85], 9, 0.55), '#fff'));
       root.add(new THREE.Mesh(lamps.bake(join([trunk(), ...wood])), solid('bark')));
       root.add(new THREE.Mesh(lamps.bake(join(boughs.map((bough) => snowOn(bough, (i) => size(bough, i))))), solid('snow', { bothSides: true })));
-      for (const bough of boughs) for (const group of twigsOn(bough)) {
+      for (const bough of boughs) for (const group of twigsOn(bough, roll)) {
         const nearest = Math.min(...group.map(({ p }) => clear(p)));
         const mesh = needles.plant(group, nearest < 11 ? 'close' : nearest < 24 ? 'near' : 'far');
         if (mesh) root.add(mesh);
@@ -90,36 +90,38 @@ export function createTree(ground: Ground, whenLit: (p: THREE.Vector3, near: num
     }
     return paint(shape(position, uv, gridIndex(ROWS + 1, ROUND)), '#fff');
   }
+}
 
-  function snowOn(bough: Bough, size: (i: number) => number): THREE.BufferGeometry {
-    const ACROSS = 4, position: number[] = [];
-    bough.steps.forEach(({ p, side }, i) => {
-      const wide = size(i) * (0.75 + 0.35 * noise3(i * 0.7, bough.y, 0));
-      for (let j = 0; j <= ACROSS; j++) {
-        const u = 1 - (j / ACROSS) * 2;
-        position.push(p.x + side.x * u * wide, p.y + size(i) * 0.7 + 0.18 - 0.42 * u ** 4, p.z + side.z * u * wide);
-      }
-    });
-    return paint(shape(position, new Array((position.length / 3) * 2).fill(0), gridIndex(bough.steps.length, ACROSS)), '#fff');
-  }
-
-  function twigsOn({ steps, thick, long }: Bough): Twig[][] {
-    const groups: Twig[][] = Array.from({ length: Math.ceil(long / 16) }, () => []), gap = PARTS / (long / 1.55);
-    const put = (k: number, twig: Twig) => groups[Math.min(groups.length - 1, Math.floor((k / PARTS) * groups.length))]!.push(twig);
-    for (let k = 1.4; k < PARTS; k += gap) {
-      const { p: from, along, side } = steps[Math.floor(k)]!, to = steps[Math.min(PARTS, Math.floor(k) + 1)]!;
-      const p = from.clone().lerp(to.p, k % 1), left = 1 - k / PARTS;
-      for (const m of [-1, 1]) {
-        put(k, {
-          p: p.clone().addScaledVector(side, m * thick * left * 0.8),
-          way: side.clone().multiplyScalar(m).addScaledVector(along, roll(0.45, 1)).add(vec(0, roll(-0.45, 0.2), 0)),
-          size: roll(4.2, 6.6) * (0.55 + 0.45 * Math.sin(Math.min(1, left * 1.6) * 1.57)), frost: roll(0, 0.6),
-        });
-      }
-      if (roll() < 0.6) put(k, { p: p.clone().add(vec(0, -thick * left * 0.5, 0)), way: along.clone().multiplyScalar(0.7).add(vec(roll(-0.5, 0.5), -0.75, roll(-0.5, 0.5))), size: roll(3.2, 5.2), frost: 0 });
+/** The snow that lies along a bough. */
+export function snowOn(bough: Bough, size: (i: number) => number): THREE.BufferGeometry {
+  const ACROSS = 4, position: number[] = [];
+  bough.steps.forEach(({ p, side }, i) => {
+    const wide = size(i) * (0.75 + 0.35 * noise3(i * 0.7, bough.y, 0));
+    for (let j = 0; j <= ACROSS; j++) {
+      const u = 1 - (j / ACROSS) * 2;
+      position.push(p.x + side.x * u * wide, p.y + size(i) * 0.7 + 0.18 - 0.42 * u ** 4, p.z + side.z * u * wide);
     }
-    const end = steps[PARTS]!;
-    for (let i = 0; i < 5; i++) put(PARTS, { p: end.p, way: end.along.clone().add(vec(roll(-0.5, 0.5), roll(-0.5, 0.2), roll(-0.5, 0.5))), size: roll(3.5, 5), frost: 0.3 });
-    return groups;
+  });
+  return paint(shape(position, new Array((position.length / 3) * 2).fill(0), gridIndex(bough.steps.length, ACROSS)), '#fff');
+}
+
+/** Its needles, in groups from the trunk outwards. */
+export function twigsOn({ steps, thick, long }: Bough, roll: Dice['roll']): Twig[][] {
+  const groups: Twig[][] = Array.from({ length: Math.ceil(long / 16) }, () => []), gap = PARTS / (long / 1.55);
+  const put = (k: number, twig: Twig) => groups[Math.min(groups.length - 1, Math.floor((k / PARTS) * groups.length))]!.push(twig);
+  for (let k = 1.4; k < PARTS; k += gap) {
+    const { p: from, along, side } = steps[Math.floor(k)]!, to = steps[Math.min(PARTS, Math.floor(k) + 1)]!;
+    const p = from.clone().lerp(to.p, k % 1), left = 1 - k / PARTS;
+    for (const m of [-1, 1]) {
+      put(k, {
+        p: p.clone().addScaledVector(side, m * thick * left * 0.8),
+        way: side.clone().multiplyScalar(m).addScaledVector(along, roll(0.45, 1)).add(vec(0, roll(-0.45, 0.2), 0)),
+        size: roll(4.2, 6.6) * (0.55 + 0.45 * Math.sin(Math.min(1, left * 1.6) * 1.57)), frost: roll(0, 0.6),
+      });
+    }
+    if (roll() < 0.6) put(k, { p: p.clone().add(vec(0, -thick * left * 0.5, 0)), way: along.clone().multiplyScalar(0.7).add(vec(roll(-0.5, 0.5), -0.75, roll(-0.5, 0.5))), size: roll(3.2, 5.2), frost: 0 });
   }
+  const end = steps[PARTS]!;
+  for (let i = 0; i < 5; i++) put(PARTS, { p: end.p, way: end.along.clone().add(vec(roll(-0.5, 0.5), roll(-0.5, 0.2), roll(-0.5, 0.5))), size: roll(3.5, 5), frost: 0.3 });
+  return groups;
 }

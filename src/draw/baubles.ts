@@ -1,6 +1,6 @@
 // Glass baubles that mirror the tree, and the star in them.
 import * as THREE from 'three';
-import { ahead, type Ground, type Spot } from '../rules/ground.ts';
+import type { Place } from '../places/place.ts';
 import type { Lamps } from './lamps.ts';
 import { detail } from './needles.ts';
 import { AIR, air, solid } from './shade.ts';
@@ -8,26 +8,16 @@ import { dice, join, paint, vec } from './shapes.ts';
 import { trunkRadius, type Tree } from './tree.ts';
 
 type Bauble = { p: THREE.Vector3; r: number; colour: string; cord: number };
-export type Baubles = { build(lamps: Lamps): THREE.Group; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, without: THREE.Object3D[]): void };
+export type Baubles = { build(lamps: Lamps): THREE.Group; glow(glows: number[]): void; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, without: THREE.Object3D[]): void };
 
 const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff', '#ff6a1c'];
-// The large ones beside the main way: how far along it, how far to the right, how high, how big.
-const LARGE: [number, number, number, number, string][] = [
-  [9, 8, 1.7, 2.1, '#ff1c22'], [27, -8, 2.2, 1.5, '#19b88a'], [82, 6.6, 1.9, 1.9, '#ffb02e'], [112, 6.2, 2.4, 1.6, '#ff5a8a'],
-  [252, 6.6, 1.9, 2.1, '#2f8cff'], [292, 6.8, 2.2, 1.8, '#ff1c22'], [318, -7.4, 1.8, 1.7, '#ffb02e'],
-];
+export const LARGE = ['#ff1c22', '#19b88a', '#ffb02e', '#ff5a8a', '#2f8cff', '#ff1c22', '#ffb02e', '#ff1c22']; // the colours of the large ones, in the order of the place
 const MIRROR = 256, REST = 10; // one side of the mirror picture is renewed every REST frames, because that frame takes longer
 
-export function createBaubles(ground: Ground, tree: Tree): Baubles {
+export function createBaubles({ ground, high }: Place, tree: Tree): Baubles {
   const { roll, pick } = dice(55), way = ground.ways.flatMap((w) => w.points).concat(ground.pads.map((pad) => pad.at));
-  const large: Bauble[] = LARGE.map(([main, aside, high, r, colour]) => {
-    const piece = ground.ways.filter((w) => w.main !== undefined && w.main <= main).at(-1)!, spot = { id: piece.id, s: main - piece.main! } as Spot;
-    const p = ahead(ground, spot, 0), next = ahead(ground, spot, 1), along = vec(next.x - p.x, 0, next.z - p.z).normalize();
-    return { p: vec(p.x - along.z * aside, p.y + high + r * 0.5, p.z + along.x * aside), r, colour, cord: 18 };
-  });
-  // The largest one hangs behind the clearing at the end, with the whole tree in it.
-  const end = ground.pads.at(-1)!, out = vec(end.at.x, 0, end.at.z).normalize();
-  large.push({ p: vec(end.at.x, end.at.y + 4.6, end.at.z).addScaledVector(out, end.r + 6.5), r: 4.4, colour: '#ff1c22', cord: 24 });
+  const own = high.flatMap(({ string }, i) => (string === undefined ? [i] : [])); // which of `high` they are
+  const large: Bauble[] = own.map((i, k) => ({ p: vec(high[i]!.at.x, high[i]!.at.y, high[i]!.at.z), r: high[i]!.r, colour: LARGE[k]!, cord: high[i]!.r > 4 ? 24 : 18 }));
   const small: Bauble[] = [];
   for (let tries = 0; tries < 500 && small.length < 44; tries++) {
     const step = pick(pick(tree.boughs).steps.slice(8, 25)), r = roll(0.9, 2.3), cord = roll(0.8, 2.2), p = step.p.clone().add(vec(0, -r * 1.36 - cord, 0));
@@ -36,7 +26,7 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
   }
 
   const picture = new THREE.WebGLCubeRenderTarget(MIRROR, { type: THREE.HalfFloatType }), cube = new THREE.CubeCamera(0.3, 260, picture);
-  const hidden: THREE.Object3D[] = [];
+  const hidden: THREE.Object3D[] = [], inside = new THREE.InstancedBufferAttribute(new Float32Array(large.length), 1);
   let nearest: Bauble | null = null, side = 0, frame = 0;
   cube.matrixAutoUpdate = true;
 
@@ -44,9 +34,14 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
     build(lamps) {
       const root = new THREE.Group(), glass = glassMaterial(picture.texture);
       const metal = new THREE.Mesh(lamps.bake(join([...large, ...small].flatMap(fittings))), solid('gold'));
-      hidden.push(drawGlass(large, 56, glass), drawGlass(small, 20, glass), metal);
+      hidden.push(drawGlass(large, 56, glass, inside), drawGlass(small, 20, glass), metal);
       root.add(...hidden);
       return root;
+    },
+    // How brightly each of `high` shines. The large ones shine from inside.
+    glow(glows) {
+      own.forEach((i, k) => inside.setX(k, glows[i]!));
+      inside.needsUpdate = true;
     },
     // Looks round from the nearest large bauble in view, one side of six at a time.
     reflect(renderer, scene, camera, without) {
@@ -78,7 +73,7 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
     },
   };
 
-  function drawGlass(list: Bauble[], round: number, material: THREE.Material): THREE.InstancedMesh {
+  function drawGlass(list: Bauble[], round: number, material: THREE.Material, glows = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1)): THREE.InstancedMesh {
     const shape = new THREE.SphereGeometry(1, round, Math.round(round * 0.7)), mesh = new THREE.InstancedMesh(shape, material, list.length);
     const colours = new Float32Array(list.length * 3), turn = new THREE.Quaternion(), place = new THREE.Matrix4();
     list.forEach(({ p, r, colour }, i) => {
@@ -87,6 +82,7 @@ export function createBaubles(ground: Ground, tree: Tree): Baubles {
       new THREE.Color(colour).toArray(colours, i * 3);
     });
     shape.setAttribute('iColour', new THREE.InstancedBufferAttribute(colours, 3));
+    shape.setAttribute('iGlow', glows);
     mesh.computeBoundingSphere();
     return mesh;
   }
@@ -102,10 +98,12 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
   uniforms: { ...air, uMirror: { value: picture } },
   vertexShader: /* glsl */ `
     attribute vec3 iColour;
+    attribute float iGlow;
     varying vec3 vN, vP, vColour;
     varying vec2 vUv;
-    varying float vSize;
+    varying float vSize, vGlow;
     void main() {
+      vGlow = iGlow;
       vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
       vP = w.xyz;
       vN = mat3(instanceMatrix) * normal;
@@ -119,7 +117,7 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
     uniform samplerCube uMirror;
     varying vec3 vN, vP, vColour;
     varying vec2 vUv;
-    varying float vSize;
+    varying float vSize, vGlow;
     // The star as it is mirrored: found by following the ray, so it is always sharp.
     vec2 star(vec3 r, vec3 to) {
       float far = length(to);
@@ -138,6 +136,9 @@ const glassMaterial = (picture: THREE.CubeTexture) => new THREE.ShaderMaterial({
       vec2 me = star(r, uStar + vec3(0.0, 0.2, 0.0) - vP);
       c = mix(c, vec3(1.0, 0.62, 0.20) * 1.7 * mix(vColour, vec3(1.0), 0.55), me.x) + vec3(1.0, 0.6, 0.25) * tint * me.y * uPower;
       c += tint * pow(max(dot(r, MOON), 0.0), 60.0) * 1.6;
+      // The light the robin has woken in it: hot in the middle, deep in colour towards the rim.
+      float deep = max(dot(n, v), 0.0);
+      c = c * (1.0 - 0.45 * min(vGlow, 1.0)) + vGlow * (vColour * (0.35 + 1.5 * deep * deep) + vec3(1.0, 0.62, 0.28) * 1.5 * pow(deep, 7.0));
       // Two rings and a wave of gold glitter round the middle.
       float y = vUv.y, line = smoothstep(0.012, 0.004, abs(y - 0.60)) + smoothstep(0.012, 0.004, abs(y - 0.40)) + smoothstep(0.018, 0.006, abs(y - 0.5 - 0.06 * sin(vUv.x * 75.4)));
       // Grains of the same size on every bauble, and round, or a large one looks like a mosaic.

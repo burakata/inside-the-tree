@@ -10,7 +10,7 @@ import { goalOf } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
-import { canGive, fresh, grant, take, uncover } from './rules/wishes.ts';
+import { canGive, fresh, grant, lying, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
 import { createMap } from './screens/map.ts';
 import { createSound } from './sound/notes.ts';
@@ -35,12 +35,13 @@ function sayItCannotOpen() {
 }
 
 function start(renderer: THREE.WebGLRenderer) {
-  const { ground, start: from, bulbs, things, oven, residents, mainLength } = cookieBough;
-  const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
-  const star = newStar(from), keys = listen(window), view = createView([...cookieBough.sights, residents[0]!.at]), world = createWorld(renderer, cookieBough, trip), sound = createSound();
-  const map = createMap(cookieBough, words(language).map, turnMap);
   const address = new URLSearchParams(location.search), players = address.get('players') === '2' ? 2 : 1;
-  const companion = createCompanion({ place: cookieBough, star, progress, keys, view, world, sound }, players);
+  const place = { ...cookieBough, things: lying(cookieBough.things, players) };
+  const { ground, start: from, bulbs, things, oven, residents, mainLength } = place;
+  const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
+  const star = newStar(from), keys = listen(window), view = createView([...place.sights, residents[0]!.at]), world = createWorld(renderer, place, trip, players), sound = createSound();
+  const map = createMap(place, words(language).map, turnMap);
+  const companion = createCompanion({ place, star, progress, keys, view, world, sound }, players);
   const hands = players === 2 ? [LETTERS] : undefined; // the star's. With two players the arrows and Enter are the robin's
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
@@ -98,7 +99,7 @@ function start(renderer: THREE.WebGLRenderer) {
   });
 
   function turnMap() {
-    map.turn({ star: star.p, front: progress.front, goal: goalOf(progress, cookieBough, star.p) });
+    map.turn({ star: star.p, front: progress.front, goal: goalOf(progress, place, star.p) });
     keys.letGo();
     sound.wake();
     sound.map(map.open());
@@ -106,14 +107,14 @@ function start(renderer: THREE.WebGLRenderer) {
 
   // The one button for everything but moving: it gives what is wished for, and anywhere else the star shines.
   function act() {
-    const wish = canGive(progress, cookieBough, star.p);
+    const wish = canGive(progress, place, star.p);
     if (!wish) {
       shine(star);
       return sound.shine();
     }
     grant(progress, wish);
     [since, ends] = [0, moment.lasts];
-    view.sights = cookieBough.sights; // the child will not be here any more
+    view.sights = place.sights; // the child will not be here any more
     sound.joy();
   }
 
