@@ -1,6 +1,7 @@
 // Cookie Bough: from the bough where the star lands, round the trunk past the bakery, up to the clearing.
 // The trunk stands at 0, 0. Lengths are in metres of the small world: the star is about 1.8 tall.
 import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
+import type { Ride, RideBulb } from '../rules/ride.ts';
 import type { Thing } from '../rules/wishes.ts';
 import type { High, Place } from './place.ts';
 
@@ -133,6 +134,29 @@ const baubles: High[] = [
   { at: at(top.at.x * behind, top.at.y + 4.6, top.at.z * behind), r: 4.4 },
 ];
 
+// The garland down from the clearing: out over the dark room, once and a half round the trunk with the big drop after the strings of
+// lights before the gate, and from outside to the landing. The first point and the last are where the shell stands, just outside the
+// rim of the clearing and of the landing, so that nobody ever walks into it.
+const GARLAND = trace([
+  at(-84.4, 25.35, -46.7), at(-83.6, 24.9, -52), at(-78, 23.4, -61.5), at(-64, 21.9, -68), at(-46, 22.6, -64), at(-28, 23.4, -53),
+  round(270, 41, 22.2), round(296, 36, 21.6), round(322, 34, 23.2), round(348, 34, 23.6), round(374, 36, 23), round(400, 38, 22.2),
+  round(424, 41, 18.8), round(448, 43, 14.6), round(470, 44, 11.6), round(494, 43, 10.6), round(518, 40, 11.2), round(542, 37, 9.4), round(566, 37, 7.2),
+  round(590, 39, 7.4), round(614, 44, 7), round(636, 52, 5.4), round(655, 62, 5), round(671, 72, 4.4), round(684, 80, 3.4), round(693, 82.5, 2.7),
+  at(79.6, 2.1, -9.6), at(75.4, 1.62, -3.4),
+]);
+
+// Its bulbs hang in the rhythm of the carol, so that whoever leans after them plays the tune: its first line, its third and its last. In
+// each bar the tune is on one side. On the first beat and the third one hangs on the other side too, for the robin or for another ride.
+const LINE = [1.5, 0.5, 1, 1, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5, 1.5, 0.5, 1, 1, 2], MIDDLE = [1.5, 0.5, 1, 1, 1.5, 0.5, 1, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 1, 1, 2]; // how many beats each note is long
+const BEAT = 0.52, FIRST_BULB = 2.9, SIDE_OF_BAR = [-1, -1, 1, 1, -1, 1, -1, 1, -1, -1, 1, 1] as const; // seconds
+let beat = 0;
+const along: RideBulb[] = [LINE, MIDDLE, LINE].flatMap((line, part) => line.flatMap((long, i) => {
+  const side = SIDE_OF_BAR[Math.floor(beat / 4)]!, t = FIRST_BULB + beat * BEAT, note = i + LINE.length * (part && part + 1), strong = beat % 2 === 0;
+  beat += long;
+  return [{ t, side, note }, ...(strong ? [{ t, side: -side as -1 | 1, note }] : [])];
+}));
+const ride: Ride = { id: 'garland', points: GARLAND, seconds: 30, to: lying(at(73, 1.4, -1)), bulbs: along };
+
 const upright = ({ x, y, z }: Vec, r: number, high: number): Solid => ({ x, y, z, r, high });
 const solids = [
   ...posts.map((far) => upright(beside(land, far).p, 0.15, 3)),
@@ -157,7 +181,8 @@ export const cookieBough: Place = {
   ground: { ...land, solids },
   high: [...strings, ...baubles],
   things,
+  ride,
   oven,
-  residents: [{ id: 'ginger', at: ginger }],
-  wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }],
+  residents: [{ id: 'ginger', at: ginger }, { id: 'mouse', at: GARLAND[0]! }],
+  wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }, { id: 'mouse', from: 'mouse', needs: [], small: true }],
 };
