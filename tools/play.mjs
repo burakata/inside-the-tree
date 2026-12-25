@@ -267,21 +267,26 @@ async function playTheRide(who, pads) {
     await until(13.4);
     await picture('phone');
     await page.setViewportSize({ width: 1280, height: 720 });
-    for (const at of [15, 18, 21, 24, 27, 29.6]) {
+    for (const at of [15, 18, 21, 24]) {
       await until(at);
       await picture(String(Math.floor(at)));
       await up(at % 2 ? 'KeyD' : 'KeyA');
       await down(at % 2 ? 'KeyA' : 'KeyD');
     }
-    await up('KeyA');
+    await until(27);
+    await up('KeyA'); // before the end, or the star walks on from the landing at once
     await up('KeyD');
+    await picture('27');
+    await until(29.6);
+    await picture('29');
     await page.waitForFunction(() => !window.GAME.ride.riding, null, { timeout: 60_000 });
     await page.waitForTimeout(900);
     await picture('foot');
     const landed = await now();
     tell('the wish of the mouse has come true, and nothing else', landed.granted.join() === 'mouse' && !landed.found.length);
     tell(`${landed.garland.length} of ${ride.bulbs.length} bulbs are lit`, landed.garland.length > 20);
-    tell('the star stands on the landing', Math.hypot(landed.p.x - ride.to.x, landed.p.y - ride.to.y, landed.p.z - ride.to.z) < 0.1);
+    const beside = Math.hypot(landed.p.x - ride.to.x, landed.p.y - ride.to.y, landed.p.z - ride.to.z);
+    tell(`the star stands on the landing, ${beside.toFixed(2)} m from where it should`, beside < 0.1);
     await down('KeyW');
     await page.waitForTimeout(4200);
     await up('KeyW');
