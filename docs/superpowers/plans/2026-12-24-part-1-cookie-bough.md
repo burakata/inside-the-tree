@@ -408,6 +408,32 @@ it.**
 
 ---
 
+## Step 3b: the robin's own work (`feature/robin-lights`)
+R36 and R26, decided by Burak after this plan was approved.
+
+- [ ] Rules (implementer): which high bulbs and baubles the robin has lit, kept
+      with the rest of `Progress`. Touching one lights it once, and it stays lit.
+      Tests: none is needed for the wish, and A3 still holds with two players.
+- [ ] `src/places/cookie-bough.ts`: a high place for `button-plain` that the star
+      cannot reach from anywhere, also not by floating. Used with two players
+      only. Changing to one player moves the button to where the star can get it.
+- [ ] Drawing and sound (lead): something high and dark is in the picture from the
+      first second and all along the way. It rings and lights when touched.
+- [ ] The bubble and the map (R35) show the high button in the right place.
+- [ ] The speed holds, although more bulbs can be lit.
+
+**Done when** the wish has been played to the end with both sets of keys, and the
+robin's player was never without something to do. **Burak and the person he plays
+with try it.**
+
+---
+
+## Step 3c: game controllers (`feature/controllers`)
+Decided by Burak on 24 December 2026. It is planned in detail when it begins, and
+Burak approves that plan.
+
+---
+
 ## Step 4: off the main way (`feature/side-ways`)
 
 ### Task 4.1: rides, chimneys, doors (implementer)
