@@ -475,28 +475,28 @@ keyboard ends it on the star's controller too, and only there.
 `src/main.ts`, `src/companion.ts`, `src/keys.ts`, `src/draw/view.ts`,
 `src/draw/press.ts`, `src/draw/robin-keys.ts`, `src/draw/flight.ts`
 
-- [ ] Rules (implementer): who gets which controller, coming and going, the dead
+- [x] Rules (implementer): who gets which controller, coming and going, the dead
       middle of a stick, one press counted once, a held button that floats, and
       nobody walking on after a controller has gone or the window has lost the
       focus.
-- [ ] `src/hands.ts`: keyboard and controllers become the same few things for each
+- [x] `src/hands.ts`: keyboard and controllers become the same few things for each
       of the two: walk, jump, act, look, map. The rest of the game no longer asks
       for keys.
-- [ ] Pictures (lead): the paper beside the robin and the one above the star show
+- [x] Pictures (lead): the paper beside the robin and the one above the star show
       what that player used last. For a controller, the stick instead of the arrows,
       and four round buttons in a cross with the one to press lit, without letters,
       so that it fits every brand. The robin's stay red, the star's yellow. When they
       show and where they hang does not change.
-- [ ] The screen stays on while a controller is in use, because Windows may not count
+- [x] The screen stays on while a controller is in use, because Windows may not count
       one as activity. The browser's wake lock is let go when nothing has been
       touched for some minutes, and the game goes on without a word where the browser
       refuses it.
-- [ ] A press on a controller asks for the sound too. Whether Chrome lets it start
+- [x] A press on a controller asks for the sound too. Whether Chrome lets it start
       from that alone can only be heard with a real one.
-- [ ] Played in Chrome with made-up controllers and without one key: the whole wish,
+- [x] Played in Chrome with made-up controllers and without one key: the whole wish,
       with one player and with two. Also one controller together with the keyboard, the
       map, and a controller that goes away while the star walks.
-- [ ] The speed holds: `npm run speed` and `npm run speed two`.
+- [x] The speed holds: `npm run speed` and `npm run speed two`.
 
 Not in this step: vibration, changing buttons, letters of a brand on the pictures,
 choosing the number of players (step 6), phones, anything only for Steam.

@@ -176,7 +176,8 @@ Burak approves it.
   hints. The view follows the star, and the robin cannot leave it. On rides the
   robin flies alongside and lights the bulbs the star cannot reach. Its keys are
   shown as pictures beside it: the arrows until it has been flown a little, and
-  Enter wherever Enter fetches something or knocks the snow off it.
+  Enter wherever Enter fetches something or knocks the snow off it. For a controller
+  they are its stick and its round buttons.
 - **R36 The robin has work of its own** with two players, all the time and not
   only now and then. Bulbs and baubles high above the way stay dark until it
   touches them. Then they ring, light up and stay lit. None of them is needed to
@@ -269,7 +270,14 @@ Not needed to finish.
 |---|---|---|
 | Keyboard, one player | Arrow keys or W A S D, Space to jump, E or Enter for the rest, M for the map, mouse to look | |
 | Keyboard, two players | W A S D, Space, E, M for the map | Arrow keys, Enter (either of the two) |
+| Controller | Left stick or the cross to walk, a little tilt walks slowly. The lowest of the four round buttons to jump, the other three for the rest, the menu button for the map, right stick to look | Left stick or the cross to fly, any of the four round buttons to fetch, the menu button for the map |
 | Phone, one player | Drag on the left to walk, drag on the right to look, two round buttons | |
+
+With one player any controller and the keyboard both move the star. With two, the
+first controller that is used is the star's and the second the robin's, and the
+keyboard keeps working for both. Nothing has to be set up. One that goes away lets
+go of everything it held, and gets its player back when it returns. Its buttons are
+known by their place, and shown without letters, so that every brand will do.
 
 ## Ways to build the world
 
