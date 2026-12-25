@@ -33,6 +33,11 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [16-robin-keys.jpg](cookie-bough/16-robin-keys.jpg) | Two players: the start, with the robin's keys beside it |
 | [17-controller.jpg](cookie-bough/17-controller.jpg) | The same when the robin is flown with a controller: its stick is shown |
 | [18-controller-star.jpg](cookie-bough/18-controller-star.jpg) | The star's button for whoever plays with a controller, instead of E |
+| [19-mouse.jpg](cookie-bough/19-mouse.jpg) | The mouse in its walnut shell asks for company |
+| [20-ride.jpg](cookie-bough/20-ride.jpg) | On the ride, through a wreath |
+| [21-ride-two.jpg](cookie-bough/21-ride-two.jpg) | Two players: the shell leans to one side, and the robin lights the bulbs on the other |
+| [22-ride-phone.jpg](cookie-bough/22-ride-phone.jpg) | The ride at 390 px wide |
+| [23-foot.jpg](cookie-bough/23-foot.jpg) | Down at the landing, and the mouse is no longer afraid |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

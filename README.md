@@ -15,7 +15,8 @@ world inside it, helps who lives there and lights the tree again on the way.
 
 ## Where it stands
 The game is being built, one neighbourhood after the other. The first one,
-Cookie Bough, can be played from the gate to the clearing at the top.
+Cookie Bough, can be played from the gate to the clearing at the top, and back down
+in a walnut shell.
 
 | | |
 |---|---|
@@ -25,9 +26,10 @@ Cookie Bough, can be played from the gate to the clearing at the top.
 | **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
 | ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and a red Enter key is shown beside the robin](docs/mockups/cookie-bough/14-high-button.jpg) |
 | **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. The key that fetches it is shown beside the robin. |
+| ![A mouse sits in half a walnut shell at the start of a golden garland](docs/mockups/cookie-bough/19-mouse.jpg) | ![The star and the mouse slide down the garland, through a wreath of lights](docs/mockups/cookie-bough/20-ride.jpg) |
+| **A mouse at the top** would love to slide down the garland, but not alone. | **Hop in,** and it goes round the whole tree, half a minute long. Lean left and right to light the bulbs: each one is a note of the carol. |
 
-**Still to come in Part 1:** side ways with a garland to slide down, chimneys
-and little doors; the star's fall and the ending; title and pause screens in
+**Still to come in Part 1:** chimneys to bounce on and little doors to open; the star's fall and the ending; title and pause screens in
 English and Turkish; saving; phones. Four more neighbourhoods follow in later
 parts: [what the game is](docs/prd.md).
 
@@ -45,8 +47,8 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 
 | Keys | One player | Two players |
 |---|---|---|
-| W A S D | Walk. Holding only forward follows the way | The star walks |
-| The arrows | Walk | The robin flies, and lights what it touches high above the way. They are shown beside it until it has been flown a little |
+| W A S D | Walk. Holding only forward follows the way, up to the shell at the top. On the ride, A and D lean | The star walks, and leans on the ride |
+| The arrows | Walk, and lean | The robin flies, and lights what it touches high above the way and beside the garland. They are shown beside it until it has been flown a little |
 | Space | Jump. Keep it held to float | The same |
 | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
 | Enter, also the one beside the numbers | The same as E | The robin fetches the small thing near it, or knocks the snow off it. The key is shown beside it then. Where there is nothing near, it shows the way |
@@ -63,7 +65,7 @@ stick and the buttons to whoever holds a controller.
 
 | On the controller | The star | The robin |
 |---|---|---|
-| Left stick, or the cross | Walks. A little tilt walks slowly | Flies |
+| Left stick, or the cross | Walks. A little tilt walks slowly, and leans a little on the ride | Flies |
 | The lowest of the four round buttons | Jumps. Keep it held to float | Fetches, like Enter |
 | The other three | Shine, and give the buttons back, like E | Fetch, like Enter |
 | Right stick | Looks round | |
@@ -85,7 +87,7 @@ stick and the buttons to whoever holds a controller.
 
 | Folder | What is in it |
 |---|---|
-| `src/rules/` | What can happen: walking, wishes, hints, the robin |
+| `src/rules/` | What can happen: walking, wishes, hints, the robin, the ride |
 | `src/places/` | The neighbourhoods as data: ways, things, residents |
 | `src/draw/` | Shapes, light, the view |
 | `src/sound/` | The carol and the sounds |
@@ -100,7 +102,7 @@ stick and the buttons to whoever holds a controller.
 | `npm test` | The quick tests |
 | `npm run test:play` | Builds and plays the tests in Chrome |
 | `npm run play` | Plays the whole way with real keys and then with made-up controllers, and saves pictures in `tmp/` |
-| `npm run speed` | Measures the frames a second. `npm run speed two` does so for two players, with all the high lights on |
+| `npm run speed` | Measures the frames a second on the way, on the ride and when the wish comes true. `npm run speed two` does so for two players, with all the high lights on |
 
 ## Read more
 | | |

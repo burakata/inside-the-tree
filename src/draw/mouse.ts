@@ -12,7 +12,7 @@ export type Mood = {
   turn: number; // how far it has turned round in the shell, to its left
   hop: number; // metres
 };
-export type Shell = { root: THREE.Group; seat: THREE.Vector3; show(p: THREE.Vector3, along: THREE.Vector3, roll: number, mood: Mood, lamp: THREE.Vector3, time: number): void }; // seat: where the top of the mouse's head is
+export type Shell = { root: THREE.Group; show(p: THREE.Vector3, along: THREE.Vector3, roll: number, mood: Mood, lamp: THREE.Vector3, time: number): void };
 
 const GREY = '#a3938a', PALE = '#efe3d3', PINK = '#e59a92', INK = '#120a06', WOOL = '#3f7a55', NUT = '#9a6a3e', EDGE = '#c9995f', INNER = '#7a4c2c', CUSHION = '#b9382f';
 const HEAD = 0.72; // how high its neck is
@@ -20,7 +20,7 @@ const SITS = vec(0, 0.36, -0.66), SMALL = 0.8; // the mouse in the shell: behind
 
 export function createShell(): Shell {
   const root = new THREE.Group(), lamp1 = { value: vec() }, uniforms = { ...air, uNoise, uLook: { value: 0 }, uSing: { value: 0 }, uLamp: lamp1, uNear: { value: 1 } }, cloth = felt(uniforms);
-  const mouse = new THREE.Group(), head = new THREE.Group(), body = new THREE.Mesh(bodyShape(), cloth), nut = new THREE.Mesh(nutShape(), cloth), seat = vec();
+  const mouse = new THREE.Group(), head = new THREE.Group(), body = new THREE.Mesh(bodyShape(), cloth), nut = new THREE.Mesh(nutShape(), cloth);
   const ears = [1, -1].map((side) => at(new THREE.Mesh(earShape(side), cloth), side * 0.2, 0.36, 0.03)), arms = [1, -1].map((side) => at(new THREE.Mesh(armShape(), cloth), side * 0.25, 0.5, 0.12));
   head.add(new THREE.Mesh(headShape(), cloth), ...ears);
   head.position.y = HEAD;
@@ -31,7 +31,6 @@ export function createShell(): Shell {
 
   return {
     root,
-    seat,
     show(p, along, roll, { fear, joy, nod, look, flap, turn, hop }, lamp, time) {
       root.position.copy(p);
       root.rotation.set(-Math.asin(along.y), Math.atan2(along.x, along.z), roll);
@@ -52,7 +51,6 @@ export function createShell(): Shell {
       });
       lamp1.value.copy(lamp);
       root.updateMatrixWorld();
-      seat.set(0, 0.75, 0).applyMatrix4(head.matrixWorld);
     },
   };
 }
