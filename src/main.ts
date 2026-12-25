@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { createAwake } from './awake.ts';
 import { createCompanion } from './companion.ts';
 import { BLINK, createMoment } from './draw/moment.ts';
 import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, settle } from './draw/view.ts';
 import { createWorld } from './draw/world.ts';
-import { LETTERS, listen } from './keys.ts';
+import { createHands } from './hands.ts';
 import { cookieBough } from './places/cookie-bough.ts';
 import { errand, JOY } from './rules/errand.ts';
 import { goalOf } from './rules/goal.ts';
@@ -18,6 +19,7 @@ import { createSound } from './sound/notes.ts';
 const language = languageOf(navigator.language);
 document.documentElement.lang = language;
 const canvas = document.querySelector('canvas')!;
+const LOOK = { x: 440, y: 280 }; // how far the mouse would be dragged in a second to turn the view as fast as the right stick does
 
 function createRenderer(): THREE.WebGLRenderer | null {
   try {
@@ -39,10 +41,9 @@ function start(renderer: THREE.WebGLRenderer) {
   const place = { ...cookieBough, things: lying(cookieBough.things, players) };
   const { ground, start: from, bulbs, things, oven, residents, mainLength } = place;
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
-  const star = newStar(from), keys = listen(window), view = createView([...place.sights, residents[0]!.at]), world = createWorld(renderer, place, trip, players), sound = createSound();
+  const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, residents[0]!.at]), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
-  const companion = createCompanion({ place, star, progress, keys, view, world, sound }, players);
-  const hands = players === 2 ? [LETTERS] : undefined; // the star's. With two players the arrows and Enter are the robin's
+  const companion = createCompanion({ place, star, progress, view, world, sound }, players), awake = createAwake();
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
@@ -65,19 +66,23 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
+  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys: hands.keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
     const dt = Math.max(0.001, (now - last) / 1000);
     last = now;
-    if (keys.pressed('KeyM') || (map.open() && keys.pressed('Escape'))) turnMap();
+    const does = hands.read(), { walk, jump, floats, act: acts } = does.star;
+    awake(does.pads, dt);
+    if (jump || acts || does.robin.act) sound.wake(); // a key has done so already. Whether a controller may start the sound is up to the browser
+    if (does.map || (map.open() && hands.keys.pressed('Escape'))) return turnMap(); // whatever else has just been pressed was not meant for the game
     if (map.open()) return; // the game waits
-    const enter = keys.pressed('Enter'), e = keys.pressed('KeyE') || (enter && players === 1), space = keys.pressed('Space'), watching = since < ends;
-    if (watching && (e || space) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
-    else if (!watching && e) act();
+    const watching = since < ends;
+    lookAround(view, does.look.x * LOOK.x * Math.min(dt, 0.05), -does.look.y * LOOK.y * Math.min(dt, 0.05));
+    if (watching && (acts || jump) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
+    else if (!watching && acts) act();
     const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
-      : stepStar(star, { ...inTheWorld(view, ground, star, keys.direction(hands)), jump: space || keys.held.has('Space') }, ground, dt);
+      : stepStar(star, { ...inTheWorld(view, ground, star, walk), jump: jump || floats }, ground, dt);
     find(events);
     lightUp(dt);
     let away = 0, lit = false;
@@ -92,7 +97,7 @@ function start(renderer: THREE.WebGLRenderer) {
       passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
-    const helper = companion.step({ enter, lit, watching: since < ends, child: away ? world.child : null }, dt);
+    const helper = companion.step({ ...does, lit, watching: since < ends, child: away ? world.child : null }, dt);
     world.show(star, spot, progress, since, away, events, helper, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';
@@ -100,7 +105,7 @@ function start(renderer: THREE.WebGLRenderer) {
 
   function turnMap() {
     map.turn({ star: star.p, front: progress.front, goal: goalOf(progress, place, star.p) });
-    keys.letGo();
+    hands.letGo();
     sound.wake();
     sound.map(map.open());
   }

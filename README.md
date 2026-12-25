@@ -32,8 +32,8 @@ English and Turkish; saving; phones. Four more neighbourhoods follow in later
 parts: [what the game is](docs/prd.md).
 
 ## Play it
-You need [Node](https://nodejs.org) 24 or newer to build it, and a keyboard. It
-is tried in Chrome.
+You need [Node](https://nodejs.org) 24 or newer to build it, and a keyboard, a game
+controller or both. It is tried in Chrome.
 
 ```
 npm ci --ignore-scripts
@@ -53,6 +53,22 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | Drag with the mouse | Look round | The same |
 | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
 
+**With game controllers** nothing has to be set up: press a button on it, and it
+plays. Alone, any controller moves the star. With two players the first one used is
+the star's, the second the robin's, and with only one the robin stays on the
+keyboard. The keys above always go on working. The pictures in the game show the
+stick and the buttons to whoever holds a controller.
+
+![The robin beside the gate, with a small picture of a controller whose stick is lit](docs/mockups/cookie-bough/17-controller.jpg)
+
+| On the controller | The star | The robin |
+|---|---|---|
+| Left stick, or the cross | Walks. A little tilt walks slowly | Flies |
+| The lowest of the four round buttons | Jumps. Keep it held to float | Fetches, like Enter |
+| The other three | Shine, and give the buttons back, like E | Fetch, like Enter |
+| Right stick | Looks round | |
+| The menu button, on the right in the middle | The map | The map |
+
 ## How it is made
 - **TypeScript and [Three.js](https://threejs.org)**, built by esbuild into one
   `index.html` of less than a megabyte.
@@ -64,8 +80,8 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
   1920x1080 on a computer without a graphics card of its own (Intel Iris Plus).
   Sharpness goes down and up by itself to hold it.
 - **It is tested by playing.** Quick tests check the rules, and a script plays the
-  built game in Chrome with real keys, alone and as two players. Both run on
-  every pull request.
+  built game in Chrome, alone and as two players, with real keys and with made-up
+  controllers. Both run on every pull request.
 
 | Folder | What is in it |
 |---|---|
@@ -83,7 +99,7 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | `npm run check` | Checks the types |
 | `npm test` | The quick tests |
 | `npm run test:play` | Builds and plays the tests in Chrome |
-| `npm run play` | Plays the whole way with real keys, and saves pictures in `tmp/` |
+| `npm run play` | Plays the whole way with real keys and then with made-up controllers, and saves pictures in `tmp/` |
 | `npm run speed` | Measures the frames a second. `npm run speed two` does so for two players, with all the high lights on |
 
 ## Read more

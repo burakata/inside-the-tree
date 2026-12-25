@@ -1,4 +1,5 @@
 // The second player's keys on a piece of paper beside the robin, whose tail points at it: the arrows until it has been flown, Enter where it can do something.
+// With a controller they are the stick and the round buttons.
 // Like the robin it lives on the picture.
 import * as THREE from 'three';
 import type { Vec } from '../rules/ground.ts';
@@ -8,15 +9,16 @@ import { always, pressed, ROBINS } from './press.ts';
 import { air } from './shade.ts';
 import { fromPicture, onPicture } from './view.ts';
 
-type Which = keyof typeof ROBINS;
+type Which = 'arrows' | 'enter'; // what they are for: to fly, and to fetch
 type Spot = { x: number; y: number }; // on the picture, from -1 to 1
 type Seen = Spot & { deep: number }; // where the robin would land at a thing, and how many metres deep in the picture that is
-export type RobinKeys = { root: THREE.Group; show(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, which: Which | null, dt: number): void };
+export type RobinKeys = { root: THREE.Group; show(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, which: Which | null, pad: boolean, dt: number): void }; // pad: for a controller
 
 const DEEP = 7, LARGE = 1.85; // metres: how deep in the picture it hangs, where it is sharp, and how wide it is there
 const BIRD = 0.12, STAR = 2.4; // half heights of the picture round the robin, and metres from the star's feet to the top of its hat
 const THING = 0.7, UNDER = 0.25; // metres round a small thing, open or in the snow, and how far its middle is below where the robin lands
 const EDGE = 0.96;
+const ON_PAD = { arrows: 'stick', enter: 'round' } as const;
 
 const round = (x: number, y: number, half: number): Box => ({ left: x - half, right: x + half, low: y - half, high: y + half });
 
@@ -30,14 +32,15 @@ export function placesFor(camera: THREE.PerspectiveCamera, robin: Spot, star: Ve
 }
 
 export function createRobinKeys(): RobinKeys {
-  const root = new THREE.Group(), notes = { arrows: drawn('arrows'), enter: drawn('enter') };
-  let now: Which = 'arrows', where: Place | null = null, size = 0;
-  root.add(notes.arrows.mesh, notes.enter.mesh);
+  const root = new THREE.Group(), notes = { arrows: drawn('arrows'), enter: drawn('enter'), stick: drawn('stick'), round: drawn('round') }, papers = Object.values(notes);
+  let now: keyof typeof ROBINS = 'arrows', where: Place | null = null, size = 0;
+  root.add(...papers.map(({ mesh }) => mesh));
 
   return {
     root,
-    show(camera, robin, star, thing, which, dt) {
-      notes.arrows.mesh.visible = notes.enter.mesh.visible = false;
+    show(camera, robin, star, thing, what, pad, dt) {
+      const which = what && pad ? ON_PAD[what] : what;
+      for (const { mesh } of papers) mesh.visible = false;
       if (!which && size < 0.02) return;
       const { all, tall } = placesFor(camera, robin, star, thing), best = choose(all, where?.name ?? '');
       if (!where || size < 0.05) [now, where] = [which ?? now, best];
@@ -56,7 +59,7 @@ export function createRobinKeys(): RobinKeys {
 }
 
 // First the pictures with the tail below, then those with the tail on top.
-function drawn(which: Which) {
+function drawn(which: keyof typeof ROBINS) {
   const { keys, draw } = ROBINS[which], note = createNote(2 * (keys + 1));
   for (let i = 0; i < 2 * (keys + 1); i++) {
     note.pen.setTransform(1, 0, 0, 1, 0, i * HIGH);

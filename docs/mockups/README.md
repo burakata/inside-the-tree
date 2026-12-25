@@ -31,6 +31,8 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [14-high-button.jpg](cookie-bough/14-high-button.jpg) | Two players: the third button on its high bough, which only the robin gets to, and the key that sends it there |
 | [15-map-two.jpg](cookie-bough/15-map-two.jpg) | Two players: the same button on the map |
 | [16-robin-keys.jpg](cookie-bough/16-robin-keys.jpg) | Two players: the start, with the robin's keys beside it |
+| [17-controller.jpg](cookie-bough/17-controller.jpg) | The same when the robin is flown with a controller: its stick is shown |
+| [18-controller-star.jpg](cookie-bough/18-controller-star.jpg) | The star's button for whoever plays with a controller, instead of E |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

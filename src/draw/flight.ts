@@ -17,6 +17,7 @@ export type Flight = {
   beak: THREE.Vector3; // where it holds what it carries
   near: number; // how much smaller it is drawn than it is, see `Pose`
   asks: boolean; // whether it shows the key just now
+  pad: boolean; // the star's player holds a controller, so the key shown is one of its buttons
   /** With two players. `deep`: how deep in the picture the thing is that it has been sent to, or null. */
   steered(camera: THREE.PerspectiveCamera, robin: Robin, deep: number | null, star: Star, dt: number): void;
   /** With one player. `child`: whom it goes along with instead while the view does. True when it has come to where it shows the way. */
@@ -50,6 +51,7 @@ export function createFlight(lamps: Lamps): Flight {
     beak: bird.beak,
     near: 1,
     asks: false,
+    pad: false,
 
     steered(camera, robin, deep, star, dt) {
       if (deep !== null) depth = deep;
@@ -185,7 +187,7 @@ export function createFlight(lamps: Lamps): Flight {
     glow.mesh.scale.setScalar(2.3 * near);
     glow.power.value = 0.16 + 0.3 * pose.sing;
     sparks.show(dt);
-    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, flight.asks, air.uTime.value, dt);
+    press.show(over.set(star.p.x, star.p.y + 2.15, star.p.z), camera.position, flight.asks, flight.pad, air.uTime.value, dt);
   }
 }
 

@@ -49,6 +49,8 @@ What the scope does not say but a player will meet. Each has its test below.
 | Path | One job |
 |---|---|
 | `src/main.ts` | The loop: keys, rules, drawing, sound |
+| `src/hands.ts` | What the two players do, by keyboard or controller |
+| `src/awake.ts` | Keeps the screen on while a controller is in use |
 | `src/companion.ts` | What the robin does, for one player and for two |
 | `src/rules/ground.ts` | Where the star may stand |
 | `src/rules/star.ts` | How it moves |
@@ -57,6 +59,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/goal.ts` | The one place to go to now, and the key that helps there |
 | `src/rules/path.ts` | The way to it |
 | `src/rules/robin.ts` | The second player, what the robin lights, and the hints |
+| `src/rules/pads.ts` | Whose controller is which, and what its sticks and buttons mean |
 | `src/rules/ride.ts` | Garland and bauble |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
@@ -440,8 +443,66 @@ with try it.**
 ---
 
 ## Step 3c: game controllers (`feature/controllers`)
-Decided by Burak on 24 December 2026. It is planned in detail when it begins, and
-Burak approves that plan.
+Approved by Burak on 25 December 2026.
+
+**Who plays what**
+- One player: any controller and the keyboard both move the star.
+- Two players, one controller: it is the star's, and the robin stays on the
+  keyboard. There is one controller at home, so this case matters most.
+- Two players, two controllers: the first one on which a button is pressed is the
+  star's, the second is the robin's.
+- The keyboard always keeps working for both. A controller that goes away lets go
+  of everything it held. When it comes back it gets the same one again.
+- Nothing has to be set up, and nothing on screen asks for it.
+
+Buttons are known by their place in the browser's standard layout (Gamepad API,
+`mapping === 'standard'`), never by the letter on them.
+
+| | Star | Robin |
+|---|---|---|
+| Left stick, and the cross | Walks. A little tilt walks slowly | Flies |
+| The lowest of the four round buttons | Jumps, held to float (Space) | Fetches (Enter) |
+| The other three round buttons | Shine, and give the buttons to the child (E) | Fetches (Enter) |
+| Right stick | Looks round, as dragging with the mouse does | Nothing |
+| The menu button | Opens and closes the map (M) | The same |
+
+All four buttons fetch for the robin, because its player once pressed the wrong key
+at the keyboard and nothing happened. What ends the scene after the wish on the
+keyboard ends it on the star's controller too, and only there.
+
+**Files:** `tests/play/controllers.test.mjs` first; create `src/rules/pads.ts`,
+`tests/rules/pads.test.ts` (implementer), `src/hands.ts`, `src/awake.ts`; modify
+`src/main.ts`, `src/companion.ts`, `src/keys.ts`, `src/draw/view.ts`,
+`src/draw/press.ts`, `src/draw/robin-keys.ts`, `src/draw/flight.ts`
+
+- [x] Rules (implementer): who gets which controller, coming and going, the dead
+      middle of a stick, one press counted once, a held button that floats, and
+      nobody walking on after a controller has gone or the window has lost the
+      focus.
+- [x] `src/hands.ts`: keyboard and controllers become the same few things for each
+      of the two: walk, jump, act, look, map. The rest of the game no longer asks
+      for keys.
+- [x] Pictures (lead): the paper beside the robin and the one above the star show
+      what that player used last. For a controller, the stick instead of the arrows,
+      and four round buttons in a cross with the one to press lit, without letters,
+      so that it fits every brand. The robin's stay red, the star's yellow. When they
+      show and where they hang does not change.
+- [x] The screen stays on while a controller is in use, because Windows may not count
+      one as activity. The browser's wake lock is let go when nothing has been
+      touched for some minutes, and the game goes on without a word where the browser
+      refuses it.
+- [x] A press on a controller asks for the sound too. Whether Chrome lets it start
+      from that alone can only be heard with a real one.
+- [x] Played in Chrome with made-up controllers and without one key: the whole wish,
+      with one player and with two. Also one controller together with the keyboard, the
+      map, and a controller that goes away while the star walks.
+- [x] The speed holds: `npm run speed` and `npm run speed two`.
+
+Not in this step: vibration, changing buttons, letters of a brand on the pictures,
+choosing the number of players (step 6), phones, anything only for Steam.
+
+**Done when** the wish has been played to the end with controllers alone, and with no
+controller everything is as before. **Burak and the person he plays with try it.**
 
 ---
 

@@ -1,4 +1,4 @@
-// The keyboard. Keys are known by where they are (`event.code`), never by the letter on them.
+// The keyboard. `hands.ts` joins it with the controllers and lets go of it when the window loses the focus. Keys are known by where they are (`event.code`), never by the letter on them.
 type Hand = { right: string; left: string; up: string; down: string };
 export const LETTERS: Hand = { right: 'KeyD', left: 'KeyA', up: 'KeyW', down: 'KeyS' }, ARROWS: Hand = { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown' };
 const placed = ({ code }: KeyboardEvent) => (code === 'NumpadEnter' ? 'Enter' : code); // the one beside the numbers is just as good
@@ -28,10 +28,6 @@ export function listen(target: Window): Keys {
     if (!event.repeat) fresh.add(code);
   });
   target.addEventListener('keyup', (event) => held.delete(placed(event)));
-  target.addEventListener('blur', letGo);
-  target.document.addEventListener('visibilitychange', () => {
-    if (target.document.hidden) letGo();
-  });
 
   const any = (hands: Hand[], side: keyof Hand) => Number(hands.some((hand) => held.has(hand[side])));
   return {
