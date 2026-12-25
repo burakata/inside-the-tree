@@ -89,7 +89,7 @@ export function createFlight(lamps: Lamps): Flight {
         else v.set(0, 2.4, 0); // up and away
       }
       if (!sits) {
-        const own = Math.min(off * 4.2, 11) / (off || 1); // as fast as the star, and faster the further it is behind
+        const own = Math.min(off * 4.2, 11, off / dt) / (off || 1); // as fast as the star, and faster the further it is behind, but never past it when a picture takes long
         v.lerp(wish.copy(goal).sub(p).multiplyScalar(own).add(child || leads || sit ? vec() : vec(star.v.x, 0, star.v.z)), eased(7, dt));
         p.addScaledVector(v, dt);
         if (!sit) keepInView(camera, p); // the star walks on while it shows the way, and may leave it behind
