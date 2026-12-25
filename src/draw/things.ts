@@ -1,7 +1,8 @@
 // The small things to be found: how they hide, wait, fly to the star, go along with it and are given back.
 import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
-import type { Progress } from '../rules/wishes.ts';
+import type { Vec } from '../rules/ground.ts';
+import type { Progress, Thing } from '../rules/wishes.ts';
 import type { Star } from '../rules/star.ts';
 import { SUGAR } from './folk.ts';
 import type { Lamps } from './lamps.ts';
@@ -12,7 +13,15 @@ import { burst, haze } from './spark.ts';
 const SNOW = '#dfeaf6', TOP_OF_CONE = 2.05;
 
 type Button = { root: THREE.Group; glow: ReturnType<typeof haze>; at: THREE.Vector3; cover?: 'snow' | 'dark'; id: string; was: string; size: number };
-export type Things = { root: THREE.Group; show(progress: Progress, star: Star, to: THREE.Vector3, since: number, dt: number): void };
+// What the robin has to do with them: which one it would fly to now, which one it carries, where and how large.
+export type Helper = { reaches: string | null; carries: string | null; beak: THREE.Vector3; near: number };
+export type Things = { root: THREE.Group; show(progress: Progress, star: Star, helper: Helper, to: THREE.Vector3, since: number, dt: number): void };
+
+/** Where a bird lands to get at it: on the snow, on the cone, or beside it when it lies open. */
+export function landing({ id, at, cover }: Thing, { open }: Progress): Vec {
+  const high = open.includes(id) || !cover ? (cover === 'dark' ? TOP_OF_CONE + 0.5 : 1.15) : cover === 'dark' ? TOP_OF_CONE + 0.2 : 1.15;
+  return { x: at.x, y: at.y + high, z: at.z };
+}
 
 export function createThings(place: Place, lamps: Lamps): Things {
   const root = new THREE.Group(), puffs = burst(), heaps = new Map<string, THREE.Object3D>(), shape = sugarButton();
@@ -35,11 +44,11 @@ export function createThings(place: Place, lamps: Lamps): Things {
 
   return {
     root,
-    show({ open, found, granted }, star, to, since, dt) {
+    show({ open, found, granted }, star, helper, to, since, dt) {
       const time = air.uTime.value;
       buttons.forEach((it, i) => {
         const wish = place.wishes.find((w) => w.needs.includes(it.id));
-        const now = wish && granted.includes(wish.id) ? 'given' : found.includes(it.id) ? 'carried' : !it.cover || open.includes(it.id) ? 'free' : 'hidden';
+        const now = wish && granted.includes(wish.id) ? 'given' : helper.carries === it.id ? 'fetched' : found.includes(it.id) ? 'carried' : !it.cover || open.includes(it.id) ? 'free' : 'hidden';
         const first = !it.was;
         if (now !== it.was && !first && now !== 'given') puffs.at(it.root.position.clone(), now === 'free' && it.cover === 'snow' ? SNOW : '#ffd98a');
         it.was = now;
@@ -52,6 +61,9 @@ export function createThings(place: Place, lamps: Lamps): Things {
           [size, power, turn] = snow ? [0.8, 0.16, 0.6] : [0, 0.22 + 0.2 * Math.sin(time * 1.8), 0];
         } else if (now === 'free') {
           target.copy(it.at).add(vec(0, (it.cover === 'dark' ? TOP_OF_CONE + 0.35 : 1) + Math.sin(time * 2 + i) * 0.09, 0));
+        } else if (now === 'fetched') {
+          target.copy(helper.beak);
+          [size, power, turn] = [0.55 * helper.near, 0.3 * helper.near, it.root.rotation.y];
         } else if (now === 'carried') {
           const round = time * 1.3 + (found.indexOf(it.id) * Math.PI * 2) / 3;
           target.set(star.p.x + Math.cos(round) * 0.95, star.p.y + 1.15 + Math.sin(round * 1.7) * 0.12, star.p.z + Math.sin(round) * 0.95);
@@ -60,7 +72,11 @@ export function createThings(place: Place, lamps: Lamps): Things {
           target.copy(to);
           [size, power] = since > 0.75 ? [0, 0] : [0.25, 0.4];
         }
-        const part = first ? 1 : 1 - Math.exp(-(now === 'carried' ? 9 : 6) * dt);
+        if (helper.reaches === it.id) { // it calls: "send me the robin"
+          power += 0.55 + 0.35 * Math.sin(time * 9);
+          size *= 1.15;
+        }
+        const part = first || now === 'fetched' ? 1 : 1 - Math.exp(-(now === 'carried' ? 9 : 6) * dt);
         it.root.position.lerp(target, part);
         it.size += (size - it.size) * part;
         it.root.visible = it.size > 0.02;

@@ -49,11 +49,13 @@ What the scope does not say but a player will meet. Each has its test below.
 | Path | One job |
 |---|---|
 | `src/main.ts` | The loop: keys, rules, drawing, sound |
+| `src/companion.ts` | What the robin does, for one player and for two |
 | `src/rules/ground.ts` | Where the star may stand |
 | `src/rules/star.ts` | How it moves |
 | `src/rules/lights.ts` | Which bulbs are on |
 | `src/rules/wishes.ts` | Things, wishes, what has been done |
-| `src/rules/goal.ts` | The one place to go to now |
+| `src/rules/goal.ts` | The one place to go to now, and the key that helps there |
+| `src/rules/path.ts` | The way to it |
 | `src/rules/robin.ts` | The second player and the hints |
 | `src/rules/ride.ts` | Garland and bauble |
 | `src/rules/story.ts` | Fall, play, rise, ending |
@@ -370,14 +372,16 @@ R35, decided by Burak after this plan was approved.
 
 ### Task 3.1: the robin and the hints (implementer)
 **Files:** create `tests/acceptance/a5-in-view.test.ts` first, then
-`src/rules/robin.ts`, `tests/rules/robin.test.ts`
+`src/rules/robin.ts`, `src/rules/path.ts`, `tests/rules/robin.test.ts`,
+`tests/rules/path.test.ts`; modify `src/rules/goal.ts`
 
 **Produces**
 ```ts
 export type Robin = { x: number; y: number; carries: string | null }; // place on the screen, -1 to 1
 export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number): void;
 export function reach(r: Robin, seen: { id: string; x: number; y: number; far: number }[]): string | null;
-export function stepHint(h: { quiet: number }, progressed: boolean, dt: number): boolean;
+export type Hint = { quiet: number; soon: number };
+export function stepHint(h: Hint, now: { forward: boolean; finished: boolean; busy: boolean }, dt: number): boolean;
 ```
 The robin lives on the picture, not in the world: up is up. It is held between
 -0.85 and 0.85 across and -0.6 and 0.8 up. Enter sends it to the nearest thing
@@ -387,9 +391,12 @@ and is never dropped.
 
 - [ ] A5: ten minutes of random keys never take it out of those limits.
 - [ ] Hints: nothing for 19.9 seconds, one at 20, then quiet again for 20.
+      At once when something is finished, but not while the view is with the child.
 
 ### Task 3.2: the bird (lead)
-**Files:** create `src/draw/robin.ts`; modify `src/main.ts`, `src/keys.ts`
+**Files:** create `src/companion.ts`, `src/draw/robin.ts` (the bird),
+`src/draw/flight.ts` (where it flies), `src/draw/press.ts` and `src/draw/note.ts`
+(the picture of a key); modify `src/main.ts`, `src/keys.ts`
 
 - [ ] Two players: W A S D, Space and E for the star; arrows and Enter for the
       robin. Chirping makes something useful nearby twinkle. One player: the

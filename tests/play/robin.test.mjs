@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cookieBough } from '../../src/places/cookie-bough.ts';
+import { beside } from '../../src/rules/ground.ts';
+import { openGame } from './browser.mjs';
+
+const { ground, things, mainLength } = cookieBough, ids = things.map((thing) => thing.id);
+
+async function open(t, address) {
+  const g = await openGame({ address }); t.after(g.close);
+  await g.page.waitForSelector('body[data-ready]', { timeout: 60_000 });
+  return g;
+}
+
+// Puts the star somewhere, with what it has found.
+const put = (page, p, found = []) => page.evaluate(([p, found]) => {
+  Object.assign(window.GAME.star.p, p);
+  window.GAME.progress.found.push(...found);
+}, [p, found]);
+
+// How far from the middle of the picture the bird has been drawn, 1 being the edge. Looked at with every picture.
+const watch = (page) => page.evaluate(() => {
+  const { world, view } = window.GAME, bird = world.robin.root.children[0].position, seen = window.SEEN = { x: 0, y: 0, times: 0 };
+  const look = () => {
+    const { x, y, z } = bird.clone().project(view.camera);
+    if (z < 1) [seen.x, seen.y, seen.times] = [Math.max(seen.x, Math.abs(x)), Math.max(seen.y, Math.abs(y)), seen.times + 1];
+    else seen.x = 9; // behind the eye
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+const sparks = (page) => page.evaluate(() => window.GAME.world.robin.root.children[1].visible);
+
+for (const [who, address] of [['alone', '?test'], ['with two players', '?test&players=2']]) {
+  test(`the robin is in the picture all the time, ${who}`, async (t) => {
+    const { page, errors } = await open(t, address), { keyboard } = page;
+    await put(page, beside(ground, 90, 0).p);
+    await page.waitForTimeout(1500);
+    await watch(page);
+    for (const keys of [['KeyW', 'ArrowRight'], ['KeyW', 'ArrowDown'], ['KeyS', 'ArrowLeft'], ['KeyA', 'ArrowUp']]) {
+      const before = await page.evaluate(() => window.SEEN.times);
+      for (const key of keys) await keyboard.down(key);
+      await page.waitForTimeout(2000);
+      await keyboard.press('Enter');
+      await page.waitForFunction((before) => window.SEEN.times > before + 6, before, { timeout: 60_000 }); // GitHub's machine draws about one picture a second
+      for (const key of keys) await keyboard.up(key);
+    }
+    const { x, y } = await page.evaluate(() => window.SEEN);
+    assert.ok(x < 0.95 && y < 0.95, `it has been at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('the robin stays in the picture while it shows a way back and the star walks on', async (t) => {
+  const { page, errors } = await open(t, '?test'), { keyboard } = page;
+  await put(page, beside(ground, 280, 0).p);
+  await page.waitForTimeout(1500);
+  await watch(page);
+  await keyboard.down('KeyW');
+  await page.waitForFunction(() => window.GAME.progress.found.length === 1, null, { timeout: 60_000 });
+  await page.waitForFunction(() => window.GAME.world.robin.root.children[1].visible, null, { timeout: 30_000 });
+  await page.waitForTimeout(5000);
+  await keyboard.up('KeyW');
+  const { x, y } = await page.evaluate(() => window.SEEN);
+  assert.ok(x < 0.95 && y < 0.95, `it has been at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+  assert.deepEqual(errors, []);
+});
+
+test('two players do not get into each other\'s keys', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const now = () => page.evaluate(() => ({ star: { ...window.GAME.star.p }, shine: window.GAME.star.shine, robin: { ...window.GAME.robin } }));
+  const before = await now();
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.GAME.robin.x < -0.5, null, { timeout: 30_000 });
+  await keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  await keyboard.up('ArrowLeft');
+  const after = await now();
+  assert.ok(Math.hypot(after.star.x - before.star.x, after.star.z - before.star.z) < 0.01, 'the arrows walked the star');
+  assert.equal(after.shine, 0);
+  await keyboard.down('KeyW');
+  await page.waitForFunction(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z) > 2, after.star, { timeout: 30_000 });
+  await keyboard.up('KeyW');
+  assert.deepEqual(errors, []);
+});
+
+test('the robin\'s key does not end the scene of the wish', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  await put(page, beside(ground, 120, 0).p, ids);
+  await keyboard.press('KeyE');
+  await page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
+  // Until the child has reached its oven and the lights run on from there, long after it could have been ended.
+  while (await page.evaluate(() => window.GAME.front()) < cookieBough.oven.from) {
+    await keyboard.press('Enter');
+    await page.waitForTimeout(100);
+    assert.ok(await page.evaluate(() => window.GAME.watching()), 'Enter ended it');
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('what comes next is shown at once, but not while the view is with the child', async (t) => {
+  const { page, errors } = await open(t, '?test'), { keyboard } = page;
+  await put(page, beside(ground, 120, 0).p);
+  await page.waitForTimeout(500);
+  assert.equal(await sparks(page), false);
+  await put(page, beside(ground, 120, 0).p, ids);
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  assert.equal(await sparks(page), true);
+
+  await keyboard.press('KeyE');
+  await page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
+  assert.equal(await page.evaluate(() => window.GAME.world.robin.asks), false);
+  await page.evaluate(() => { window.EARLY = window.GAME.world.robin; const { lead } = window.EARLY; window.EARLY.lead = (...all) => { window.LED = window.GAME.watching() ? 'early' : 'in time'; lead(...all); }; });
+  await page.waitForFunction(() => window.LED, null, { timeout: 90_000 });
+  assert.equal(await page.evaluate(() => window.LED), 'in time');
+
+  // At the top there is nothing left to go to.
+  await put(page, beside(ground, mainLength, 0).p);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { window.LED = null; window.GAME.hint.quiet = 19.9; });
+  await page.waitForFunction(() => window.GAME.hint.quiet < 19, null, { timeout: 30_000 });
+  assert.equal(await page.evaluate(() => window.LED), null);
+  assert.deepEqual(errors, []);
+});
+
+test('the robin waits while the map is open', async (t) => {
+  const { page } = await open(t, '?test&players=2'), { keyboard } = page;
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.GAME.robin.x < 0, null, { timeout: 30_000 });
+  await keyboard.press('KeyM');
+  await page.locator('.card').waitFor({ timeout: 30_000 });
+  const before = await page.evaluate(() => ({ ...window.GAME.robin }));
+  await page.waitForTimeout(500);
+  assert.deepEqual(await page.evaluate(() => ({ ...window.GAME.robin })), before);
+});
+
+test('nothing stands before the key that helps, not even a cane', async (t) => {
+  const { page } = await open(t, '?test');
+  // As somebody who comes back down from the bakery: the view is on the other side of the star.
+  await put(page, beside(ground, 122, 0).p, ids);
+  await page.evaluate(() => { const { view } = window.GAME; [view.yaw, view.back] = [view.yaw + Math.PI, true]; });
+  await page.waitForTimeout(1500);
+  await put(page, beside(ground, 122.75, 0).p);
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  const middle = await page.evaluate(() => {
+    const { world, view } = window.GAME, note = world.robin.root.children[2], p = note.position.clone();
+    p.y += note.scale.x * 0.35;
+    p.project(view.camera);
+    return { x: (p.x + 1) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+  });
+  const picture = (await page.screenshot({ clip: { x: middle.x - 24, y: middle.y - 12, width: 48, height: 24 } })).toString('base64');
+  const paper = await page.evaluate(async (png) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const pen = Object.assign(document.createElement('canvas'), { width: 48, height: 24 }).getContext('2d');
+    pen.drawImage(image, 0, 0);
+    const dots = Array.from({ length: 48 * 24 }, (_, i) => pen.getImageData(i % 48, Math.floor(i / 48), 1, 1).data);
+    return dots.filter(([r, g, b]) => r > 170 && g > 150 && b > 110).length / dots.length;
+  }, picture);
+  assert.ok(paper > 0.8, `only ${Math.round(paper * 100)}% of it is to be seen`);
+});
+
+test('at the snow E helps, and the robin does not stand before the star', async (t) => {
+  const { page, errors } = await open(t, '?test'), { keyboard } = page;
+  const heap = things.find((thing) => thing.cover === 'snow'), off = (p) => Math.hypot(p.x - heap.at.x, p.z - heap.at.z);
+  // With the snow between the star and the eye, as Burak stood when nothing seemed to help.
+  await put(page, ground.ways.find((way) => way.id === 'snow-twig').points.findLast((p) => off(p) > 1.9 && off(p) < 2.6), ids.filter((id) => id !== heap.id));
+  await page.waitForTimeout(800);
+  await page.evaluate(() => { const { view } = window.GAME; [view.yaw, view.back] = [view.yaw + Math.PI, !view.back]; });
+  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  await page.waitForTimeout(3000);
+  const apart = await page.evaluate(() => {
+    const { world, view, star } = window.GAME, bird = world.robin.root.children[0].position.clone(), middle = bird.clone().set(star.p.x, star.p.y + 1, star.p.z);
+    for (const p of [bird, middle]) p.project(view.camera);
+    return { x: Math.abs(bird.x - middle.x) * view.camera.aspect, y: Math.abs(bird.y - middle.y) }; // both in half heights of the picture
+  });
+  assert.ok(apart.x > 0.3 || apart.y > 0.4, `only ${apart.x.toFixed(2)} beside and ${apart.y.toFixed(2)} above it`);
+  await keyboard.press('KeyE');
+  await page.waitForFunction((id) => window.GAME.progress.open.includes(id), heap.id, { timeout: 30_000 });
+  assert.deepEqual(errors, []);
+});

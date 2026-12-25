@@ -1,7 +1,7 @@
 // Small loose things made of light and dust: the haze round something, a burst that flies apart, steam that rises.
 import * as THREE from 'three';
 import { AIR, air, GLOWS } from './shade.ts';
-import { dice } from './shapes.ts';
+import { dice, vec } from './shapes.ts';
 
 const FACES_THE_EYE = /* glsl */ `
   varying vec2 vUv;
@@ -64,6 +64,51 @@ export function burst(): { points: THREE.Points; at(p: THREE.Vector3, colour: st
     show(dt) {
       uAge.value += dt;
       made.visible = uAge.value < 1.15;
+    },
+  };
+}
+
+/** Sparks that light up one after the other along a line, three times over. If it `ends` at something, they glitter round that. */
+export function trail(): { points: THREE.Points; along(line: THREE.Vector3[], ends: boolean): void; show(dt: number): void } {
+  const COUNT = 54, ROUND = 18, PACE = 9, LASTS = 5; // sparks, how many of them glitter round the end, metres a second, seconds
+  const uAge = { value: LASTS }, { roll } = dice(12);
+  const made = points(COUNT, { uAge }, /* glsl */ `
+    attribute float aAfter;
+    uniform float uAge;
+    void main() {
+      float since = uAge - aAfter, wave = mod(since, 1.6), shown = step(0.0, since) * smoothstep(${LASTS}.0, 4.2, uAge);
+      float k = shown * smoothstep(0.0, 0.10, wave) * exp(-2.3 * wave) * (0.75 + 0.25 * sin(uTime * 21.0 + aChance.x * 40.0));
+      vec4 e = viewMatrix * vec4(position + vec3(0.0, 0.10 * sin(uTime * 2.0 + aChance.y * 9.0), 0.0), 1.0);
+      vC = vec4(mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.72, 0.22), aChance.z) * (2.0 + 3.5 * k), min(k * 1.6, 1.0));
+      gl_Position = projectionMatrix * e;
+      gl_PointSize = k < 0.01 ? 0.0 : (0.30 + 0.30 * aChance.w) * (0.5 + 0.5 * k) * uPixels / -e.z;
+    }`, /* glsl */ `
+    void main() {
+      vec2 d = abs(gl_PointCoord - 0.5) * 2.0;
+      float round1 = max(1.0 - length(d), 0.0), rays = max(1.0 - d.x * 7.0 - d.y, 0.0) + max(1.0 - d.y * 7.0 - d.x, 0.0);
+      float core = smoothstep(0.62, 1.0, round1);
+      gl_FragColor = vec4(mix(vC.rgb, vec3(6.0, 5.4, 4.0), core), min(round1 * round1 * 0.9 + rays, 1.0) * vC.a); // not only added light, or it would not be seen in front of snow
+    }`);
+  const at = made.geometry.attributes.position!, after = new THREE.BufferAttribute(new Float32Array(COUNT), 1);
+  made.geometry.setAttribute('aAfter', after);
+  made.visible = false;
+  return {
+    points: made,
+    along(line, ends) {
+      const curve = new THREE.CatmullRomCurve3(line), long = curve.getLength(), run = ends ? COUNT - ROUND : COUNT, p = vec();
+      for (let i = 0; i < COUNT; i++) {
+        const part = Math.min(i / (run - 1), 1);
+        curve.getPointAt(part, p);
+        if (i >= run) p.add(vec(roll(-1, 1), roll(-1, 1), roll(-1, 1)).normalize().multiplyScalar(roll(0.45, 0.95)));
+        at.setXYZ(i, p.x, p.y, p.z);
+        after.setX(i, (part * long) / PACE + (i >= run ? roll(0, 1.2) : 0));
+      }
+      at.needsUpdate = after.needsUpdate = true;
+      uAge.value = 0;
+    },
+    show(dt) {
+      uAge.value += dt;
+      made.visible = uAge.value < LASTS;
     },
   };
 }

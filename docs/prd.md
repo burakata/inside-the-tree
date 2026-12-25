@@ -162,9 +162,11 @@ Burak approves it.
   chirp makes something useful nearby twinkle, so the second player gives the
   hints. The view follows the star, and the robin cannot leave it. On rides the
   robin flies alongside and lights the bulbs the star cannot reach.
-- **R16 With one player** the robin follows the star. If nothing has moved
-  forward for about 20 seconds, it flies towards something useful and chirps.
-  There are no other hints.
+- **R16 With one player** the robin follows the star. When something is finished,
+  a button found or a wish come true, it flies a little way towards the next
+  place at once, and comes back. After a wish it waits until the view is back
+  with the star. If nothing has moved forward for about 20 seconds, it shows the
+  way again. Where a key helps, it shows that key. There are no other hints.
 
 ### Life and music
 - **R17** Residents have small lives of their own. They sweep, bake, wave and
@@ -203,8 +205,9 @@ hollow under the main bough. The light is honey and candle.
 - **R26 The gingerbread child has lost three sugar buttons.** The bubble shows
   three empty circles that fill in. The buttons can be found in any order.
   - One lies in plain sight on the main way.
-  - One is under a cap of snow at the end of a side bough. The star jumping
-    there, or the robin landing there, shakes the snow off.
+  - One is under a cap of snow at the end of a side bough. The star's light
+    melts it (R8). The star jumping there, or the robin landing there, shakes
+    it off.
   - One is in a dark pine cone in the hollow and shows only when the star
     shines.
 - **R27** With its buttons back the child runs to the bakery and lights the

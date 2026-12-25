@@ -17,6 +17,7 @@ export type Sound = {
   moves(events: StarEvent[]): void;
   opens(cover: 'snow' | 'dark'): void; // snow slides off, or a cone lights up
   found(count: number): void; // the first, second or third thing for a wish
+  chirp(): void; // the robin
   joy(): void; // a wish has come true
   sweep(): void; // the lights run through the whole neighbourhood
   band(): void; // from now on there is music
@@ -55,6 +56,7 @@ export function createSound(): Sound {
       else [7, 12, 16].forEach((step, i) => box?.ping(step, 0.07, i * 0.09, 2));
     },
     found: (count) => [0, 4, 7, 12].slice(0, count + 1).forEach((step, i) => box?.ping(step + 12, 0.15, i * 0.1, 2)),
+    chirp: () => [[0, 31, 38], [0.13, 36, 29], [0.24, 33, 40], [0.36, 38, 34]].forEach(([after, from, to], i) => box?.tweet(from! + Math.random(), to!, i === 1 ? 0.05 : 0.038, after!)),
     joy: () => [12, 16, 19, 24, 19, 24, 28].forEach((step, i) => box?.ping(step, 0.15, i * 0.11, 2)),
     sweep() {
       for (let i = 0; i < 16; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09, i * 0.16, 2.4);
@@ -149,6 +151,25 @@ function openBox() {
     // One struck metal tongue: the note and three quieter ones above it.
     ping(step: number, loud: number, after = 0, long = 1.5) {
       strike(step, loud, context.currentTime + after, long, [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]], 'sine');
+    },
+    // A small bird: a note that slides to another, and trembles.
+    tweet(from: number, to: number, loud: number, after: number) {
+      const start = context.currentTime + after, tone = context.createOscillator(), volume = context.createGain(), tremble = context.createOscillator(), much = context.createGain();
+      tone.frequency.setValueAtTime(F4 * 2 ** (from / 12), start);
+      tone.frequency.exponentialRampToValueAtTime(F4 * 2 ** (to / 12), start + 0.09);
+      tremble.frequency.value = 42;
+      much.gain.value = 70;
+      tremble.connect(much).connect(tone.frequency);
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(loud, start + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0002, start + 0.12);
+      tone.connect(volume);
+      volume.connect(out);
+      volume.connect(echo);
+      for (const it of [tone, tremble]) {
+        it.start(start);
+        it.stop(start + 0.13);
+      }
     },
     voice: {
       now: () => context.currentTime,
