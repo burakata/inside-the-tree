@@ -50,7 +50,7 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | W A S D | Walk. Holding only forward follows the way, up to the shell at the top. On the ride, A and D lean | The star walks, and leans on the ride |
 | The arrows | Walk, and lean | The robin flies, and lights what it touches high above the way and beside the garland. They are shown beside it until it has been flown a little |
 | Space | Jump. Keep it held to float | The same |
-| E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
+| E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back. Beside the walnut shell: hop in, as walking into it does | The same |
 | Enter, also the one beside the numbers | The same as E | The robin fetches the small thing near it, or knocks the snow off it. The key is shown beside it then. Where there is nothing near, it shows the way |
 | Drag with the mouse | Look round | The same |
 | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
@@ -67,7 +67,7 @@ stick and the buttons to whoever holds a controller.
 |---|---|---|
 | Left stick, or the cross | Walks. A little tilt walks slowly, and leans a little on the ride | Flies |
 | The lowest of the four round buttons | Jumps. Keep it held to float | Fetches, like Enter |
-| The other three | Shine, and give the buttons back, like E | Fetch, like Enter |
+| The other three | Shine, give the buttons back and hop into the shell, like E | Fetch, like Enter |
 | Right stick | Looks round | |
 | The menu button, on the right in the middle | The map | The map |
 
@@ -102,7 +102,7 @@ stick and the buttons to whoever holds a controller.
 | `npm test` | The quick tests |
 | `npm run test:play` | Builds and plays the tests in Chrome |
 | `npm run play` | Plays the whole way with real keys and then with made-up controllers, and saves pictures in `tmp/` |
-| `npm run speed` | Measures the frames a second on the way, on the ride and when the wish comes true. `npm run speed two` does so for two players, with all the high lights on |
+| `npm run speed` | Measures the frames a second on the way, on the ride and when the wish comes true. `npm run speed two` does so for two players, with all the high lights on, and `npm run speed ride` only on the ride |
 
 ## Read more
 | | |
