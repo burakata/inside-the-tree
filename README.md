@@ -1,42 +1,95 @@
 # Inside the Tree (Ağacın İçi)
 
-A Christmas adventure for two people at one computer. The star has fallen off
-the tree. It climbs back up through the world inside it, helps who lives there
-and lights the tree again on the way.
+![The star and the robin in front of the gingerbread gate, at the start of the way](docs/mockups/cookie-bough/1-start.jpg)
 
-**Status:** being built. In the first neighbourhood, Cookie Bough, a gingerbread
-child has lost its three buttons. Find them, give them back and see what happens.
-A map shows where you are and where to go. A robin comes along and shows the way,
-or a second player flies it.
+A Christmas adventure in the browser, for two people at one computer or one
+person alone. The star has fallen off the tree. It climbs back up through the
+world inside it, helps who lives there and lights the tree again on the way.
 
-## Try it
-- **The trial** that chose the world: open `spike/inside-tree/index.html` with a
-  double click. It is thrown away in the end.
-- **The game:** needs [Node](https://nodejs.org) 24 or newer.
+- **Sweet, calm and fun.** Nobody can lose, fall out of the tree or get stuck. No
+  timers, lives or scores.
+- **Nobody has to read.** Residents ask with pictures, and the robin shows the
+  way.
+- **It stays on your computer.** One file that opens with a double click: no
+  account, no server, and no requests to other sites.
 
-  ```
-  npm ci --ignore-scripts
-  npm run build
-  ```
+## Where it stands
+The game is being built, one neighbourhood after the other. The first one,
+Cookie Bough, can be played from the gate to the clearing at the top.
 
-  Then open `dist/index.html` with a double click. For two players, until the
-  title screen asks: add `?players=2` to the end of the address and press Enter.
+| | |
+|---|---|
+| ![The gingerbread child asks for its three buttons](docs/mockups/cookie-bough/4-child.jpg) | ![The bakery lights up and the gingerbread people come out](docs/mockups/cookie-bough/5-lights.jpg) |
+| **Somebody needs help.** A gingerbread child has lost its three sugar buttons. One lies on the way, one under snow, one in the dark. | **Light is the reward.** With its buttons back, the child runs to light the oven, and the whole neighbourhood lights up. |
+| ![The robin leads along the ledge with a trail of sparks](docs/mockups/cookie-bough/9-robin-leads.jpg) | ![The map, drawn on a biscuit with icing](docs/mockups/cookie-bough/7-map.jpg) |
+| **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
 
-  | Keys | One player | Two players |
-  |---|---|---|
-  | W A S D | Walk. Holding only forward follows the way | The star walks |
-  | The arrows | Walk | The robin flies |
-  | Space | Jump. Keep it held to float | The same |
-  | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
-  | Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
-  | Drag with the mouse | Look round | The same |
-  | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
+**Still to come in Part 1:** side ways with a garland to slide down, chimneys
+and little doors; the star's fall and the ending; title and pause screens in
+English and Turkish; saving; phones. Four more neighbourhoods follow in later
+parts: [what the game is](docs/prd.md).
 
-## What is where
+## Play it
+You need [Node](https://nodejs.org) 24 or newer to build it, and a keyboard. It
+is tried in Chrome.
+
+```
+npm ci --ignore-scripts
+npm run build
+```
+
+Then open `dist/index.html` with a double click. For two players, until the
+title screen asks: add `?players=2` to the end of the address and press Enter.
+
+| Keys | One player | Two players |
+|---|---|---|
+| W A S D | Walk. Holding only forward follows the way | The star walks |
+| The arrows | Walk | The robin flies |
+| Space | Jump. Keep it held to float | The same |
+| E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
+| Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
+| Drag with the mouse | Look round | The same |
+| M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
+
+## How it is made
+- **TypeScript and [Three.js](https://threejs.org)**, built by esbuild into one
+  `index.html` of less than a megabyte.
+- **Everything is made in code:** every shape, picture, note and sound. There
+  are no model, picture or sound files in the game.
+- **The rules know nothing of the drawing.** What can happen is in `src/rules/`
+  and `src/places/`, how it looks in `src/draw/`. A test keeps them apart.
+- **It is made to stay fast:** the goal is 45 frames in every second at
+  1920x1080 on a computer without a graphics card of its own (Intel Iris Plus).
+  Sharpness goes down and up by itself to hold it.
+- **It is tested by playing.** Quick tests check the rules, and a script plays the
+  built game in Chrome with real keys, alone and as two players. Both run on
+  every pull request.
+
+| Folder | What is in it |
+|---|---|
+| `src/rules/` | What can happen: walking, wishes, hints, the robin |
+| `src/places/` | The neighbourhoods as data: ways, things, residents |
+| `src/draw/` | Shapes, light, the view |
+| `src/sound/` | The carol and the sounds |
+| `src/screens/` | The map, and the words in English and Turkish |
+| `tests/` | The tests. `tests/acceptance/` checks the promises of the scope document |
+| `tools/` | Build, play through, measure the speed, check the links |
+| `spike/` | The trial that chose the world. Never imported, and thrown away in the end |
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Checks the types |
+| `npm test` | The quick tests |
+| `npm run test:play` | Builds and plays the tests in Chrome |
+| `npm run play` | Plays the whole way with real keys, and saves pictures in `tmp/` |
+| `npm run speed` | Measures the frames a second |
+
+## Read more
 | | |
 |---|---|
 | [docs/prd.md](docs/prd.md) | What the game is, and what it is not |
 | [docs/design.md](docs/design.md) | How it looks |
+| [docs/mockups](docs/mockups/README.md) | More pictures |
 | [docs/decisions.md](docs/decisions.md) | What was decided, and why |
 | [The plan for Part 1](docs/superpowers/plans/2026-12-24-part-1-cookie-bough.md) | The steps |
 | [docs/engineering.md](docs/engineering.md) | How the code is written |
