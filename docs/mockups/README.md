@@ -15,7 +15,7 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 
 | Picture | Shows |
 |---|---|
-| [1-start.jpg](cookie-bough/1-start.jpg) | What the game opens with |
+| [1-start.jpg](cookie-bough/1-start.jpg) | The gate at the start of the way, with the robin on the star's hat |
 | [2-town.jpg](cookie-bough/2-town.jpg) | Coming to the town in the trunk |
 | [3-stair.jpg](cookie-bough/3-stair.jpg) | On the biscuit stair |
 | [4-child.jpg](cookie-bough/4-child.jpg) | The gingerbread child asks for its buttons |

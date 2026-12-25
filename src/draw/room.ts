@@ -97,7 +97,6 @@ function painted(renderer: THREE.WebGLRenderer, outside: THREE.Scene): THREE.Mes
   camera.update(renderer, outside);
   air.uEye.value.copy(was.eye);
   air.uStar.value.copy(was.star);
-  outside.traverse((thing) => { if (thing instanceof THREE.InstancedMesh) thing.dispose(); });
 
   const far = new THREE.Mesh(new THREE.SphereGeometry(200, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide,

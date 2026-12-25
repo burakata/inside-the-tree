@@ -4,7 +4,7 @@ import { air } from './shade.ts';
 
 export type Post = { target: THREE.WebGLRenderTarget; size(wide: number, high: number): void; finish(camera: THREE.PerspectiveCamera): void };
 
-const LEVELS = 6, SAMPLES = 2;
+const LEVELS = 6;
 const COMMON = 'varying vec2 vUv; uniform sampler2D uPicture; uniform vec2 uPixel;';
 
 export function createPost(renderer: THREE.WebGLRenderer): Post {
@@ -63,10 +63,25 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       float m = max(max(x.r, x.g), max(x.b, 1e-4));
       return mix(curve(x), mix(x / m, vec3(1.0), smoothstep(2.5, 14.0, m) * 0.75) * curve(vec3(m)).r, 0.62);
     }
+    // Smooths the edges of the finished picture (FXAA): finds the way an edge runs from the brightness of four neighbours, and
+    // mixes along it. Drawing everything with two samples in every pixel looks alike and takes a quarter of the whole time.
+    vec3 at(vec2 u) { vec3 c = texture2D(uPicture, u).rgb; return c / (1.0 + max(c.r, max(c.g, c.b))); } // so that a bright light does not outweigh the rest
+    float bright(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    vec3 smoothed(vec2 u) {
+      float a = bright(at(u + vec2(-0.5, -0.5) * uPixel)), b = bright(at(u + vec2(0.5, -0.5) * uPixel)), c = bright(at(u + vec2(-0.5, 0.5) * uPixel)), d = bright(at(u + vec2(0.5, 0.5) * uPixel));
+      vec3 own = at(u);
+      float least = min(bright(own), min(min(a, b), min(c, d))), most = max(bright(own), max(max(a, b), max(c, d)));
+      vec2 along = vec2(c + d - a - b, a + c - b - d);
+      along = clamp(along / (min(abs(along.x), abs(along.y)) + max((a + b + c + d) * 0.03, 0.004)), -6.0, 6.0) * uPixel;
+      vec3 close = 0.5 * (at(u - along / 6.0) + at(u + along / 6.0)), wide = close * 0.5 + 0.25 * (at(u - along * 0.5) + at(u + along * 0.5));
+      float k = bright(wide);
+      vec3 mixed = k < least || k > most ? close : wide;
+      return mixed / max(1.0 - max(mixed.r, max(mixed.g, mixed.b)), 0.001);
+    }
     void main() {
       vec2 middle = vUv - 0.5;
       float edge = dot(middle, middle), away = distanceAt(vUv);
-      vec3 c = texture2D(uPicture, vUv).rgb;
+      vec3 c = smoothed(vUv);
       float soft = max(smoothstep(34.0, 130.0, away) * 0.8, smoothstep(3.0, 1.2, away));
       vec3 half1 = texture2D(uHalf, vUv).rgb, quarter = vec3(0.0);
       for (int i = 0; i < 4; i++) {
@@ -93,7 +108,7 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
     size(wide, high) {
       post.target.depthTexture?.dispose();
       for (const old of [post.target, ...down, ...up]) old.dispose();
-      post.target = new THREE.WebGLRenderTarget(wide, high, { ...light, samples: SAMPLES, depthTexture: new THREE.DepthTexture(wide, high, THREE.UnsignedIntType) });
+      post.target = new THREE.WebGLRenderTarget(wide, high, { ...light, depthTexture: new THREE.DepthTexture(wide, high, THREE.UnsignedIntType) });
       const sizes = Array.from({ length: LEVELS }, (_, i) => [Math.max(2, wide >> (i + 1)), Math.max(2, high >> (i + 1))] as const);
       const make = () => sizes.map(([w, h]) => new THREE.WebGLRenderTarget(w, h, { ...light, depthBuffer: false }));
       down = make();

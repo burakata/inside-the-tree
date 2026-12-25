@@ -5,11 +5,11 @@ import { AIR, air } from './shade.ts';
 import { clamp, dice, UP, vec, type Dice } from './shapes.ts';
 
 // How much is drawn. quality.ts changes `share` to suit the computer; mirrors draw with a small one.
-export const detail = { share: 0.6 };
+export const detail = { share: 1 };
 
 export type Twig = { p: THREE.Vector3; way: THREE.Vector3; size: number; frost: number };
 type FrondPlan = { rows: number; sides: number; sideRows: number; wide: number; long: number; bits: number; full: number; least: number };
-type Frond = { shape: THREE.BufferGeometry; stems: number; needles: number; full: number; least: number };
+type Frond = { corners: THREE.BufferAttribute; ball: THREE.Sphere; stems: number; needles: number; full: number; least: number };
 
 // `full` is how near, in metres, every needle is still drawn; `least` is the part of them that is drawn at any distance.
 const PLANS = {
@@ -19,9 +19,24 @@ const PLANS = {
 } satisfies Record<string, FrondPlan>;
 export type FrondKind = keyof typeof PLANS;
 
+// Fetching the numbers for a corner takes the graphics chip longer than calculating with them, and there are more than a
+// million corners. So they are packed: two numbers of 16 bits, from -1 to 1 times these, in one of 32.
+const LOCAL = 2, OFF = 0.02;
+const pair = (a: number, b: number) => ((fine(a) & 0xffff) | (fine(b) << 16)) >>> 0;
+const fine = (x: number) => Math.round(clamp(x, -1, 1) * 32767);
+const halves = (a: number, b: number) => (THREE.DataUtils.toHalfFloat(a) | (THREE.DataUtils.toHalfFloat(b) << 16)) >>> 0; // for light, which has no upper limit
+// A direction in 24 bits, folded onto a square, and beside it a shade from 0 to 1 in 8.
+function wayAndShade({ x, y, z }: THREE.Vector3, shade: number): number {
+  const sum = Math.abs(x) + Math.abs(y) + Math.abs(z), sign = (v: number) => (v < 0 ? -1 : 1);
+  const [u, v] = z < 0 ? [(1 - Math.abs(y / sum)) * sign(x), (1 - Math.abs(x / sum)) * sign(y)] : [x / sum, y / sum];
+  const bits = (k: number) => Math.round((k * 0.5 + 0.5) * 4095);
+  return (bits(u) | (bits(v) << 12) | (Math.round(shade * 255) << 24)) >>> 0;
+}
+
+const CELL = 60; // metres: groups of twigs this close together are drawn as one from far away
 const DROOP = 0.26; // a frond is one long and bends down towards its end
 
-// Every needle is one thin triangle. Its width is kept apart (aOff), so that the shader can make it thinner or wider.
+// Every needle is one thin triangle. Its width is kept apart (`off`), so that the shader can make it thinner or wider.
 function makeFrond(plan: FrondPlan, { roll }: Dice): Frond {
   type Sliver = { a: THREE.Vector3; b: THREE.Vector3; tip: THREE.Vector3; off: THREE.Vector3; n: THREE.Vector3; shade: [number, number] };
   const stems: Sliver[] = [], needles: Sliver[] = [];
@@ -66,19 +81,15 @@ function makeFrond(plan: FrondPlan, { roll }: Dice): Frond {
     [needles[i], needles[j]] = [needles[j]!, needles[i]!];
   }
 
-  const position: number[] = [], off: number[] = [], normal: number[] = [], tip: number[] = [];
+  const corners: number[] = [], ball = new THREE.Sphere();
   for (const s of [...stems, ...needles]) {
-    position.push(...s.a.toArray(), ...s.b.toArray(), ...s.tip.toArray());
-    off.push(s.off.x, s.off.y, s.off.z, -s.off.x, -s.off.y, -s.off.z, 0, 0, 0);
-    for (let i = 0; i < 3; i++) normal.push(...s.n.toArray());
-    tip.push(s.shade[0], s.shade[0], s.shade[1]);
+    [s.a, s.b, s.tip].forEach((p, i) => {
+      const off = s.off.clone().multiplyScalar([1, -1, 0][i]! / OFF);
+      corners.push(pair(p.x / LOCAL, p.y / LOCAL), pair(p.z / LOCAL, off.x), pair(off.y, off.z), wayAndShade(s.n, s.shade[i === 2 ? 1 : 0]));
+    });
   }
-  const shape = new THREE.BufferGeometry();
-  shape.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  shape.setAttribute('aOff', new THREE.Float32BufferAttribute(off, 3));
-  shape.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  shape.setAttribute('aTip', new THREE.Float32BufferAttribute(tip, 1));
-  return { shape, stems: stems.length, needles: needles.length, full: plan.full, least: plan.least };
+  ball.setFromPoints([...stems, ...needles].flatMap((s) => [s.a, s.b, s.tip]));
+  return { corners: new THREE.BufferAttribute(new Uint32Array(corners), 4), ball, stems: stems.length, needles: needles.length, full: plan.full, least: plan.least };
 }
 
 // Lit in each corner, because a needle is thinner than a pixel or two.
@@ -87,72 +98,135 @@ const material = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
     ${AIR}
-    attribute float aTip;
-    attribute vec3 aOff, iAlways, iLater, iToward, iMore; // iMore: when it is lit, chance, frost
+    vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+    attribute uvec4 aCorner, iPlace, iTurn, iLight;
     uniform float uWide;
     varying vec3 vC;
     void main() {
-      float out1 = position.z, stem = step(aTip, 0.1);
-      vec3 root = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+      // Unpacked in the order in which they are packed below.
+      vec2 a = unpackSnorm2x16(aCorner.x), b = unpackSnorm2x16(aCorner.y), c1 = unpackSnorm2x16(aCorner.z);
+      vec3 at = vec3(a, b.x) * ${LOCAL.toFixed(1)}, aside = vec3(b.y, c1) * ${OFF};
+      vec2 fold = vec2(aCorner.w & 4095u, (aCorner.w >> 12) & 4095u) / 2047.5 - 1.0;
+      vec3 normal1 = vec3(fold, 1.0 - abs(fold.x) - abs(fold.y));
+      if (normal1.z < 0.0) normal1.xy = (1.0 - abs(fold.yx)) * vec2(fold.x < 0.0 ? -1.0 : 1.0, fold.y < 0.0 ? -1.0 : 1.0);
+      float tip = float(aCorner.w >> 24) / 255.0;
+      vec2 more = unpackHalf2x16(iLight.w), gb = unpackHalf2x16(iLight.y), last = unpackSnorm2x16(iTurn.w);
+      vec3 middle = uintBitsToFloat(iPlace.xyz), toward = vec3(unpackSnorm2x16(iTurn.z), last.x);
+      vec4 turn = vec4(unpackSnorm2x16(iTurn.x), unpackSnorm2x16(iTurn.y));
+      vec3 always = vec3(unpackHalf2x16(iLight.x), gb.x), late = vec3(gb.y, unpackHalf2x16(iLight.z));
+      float size = uintBitsToFloat(iPlace.w), when = more.x, chance = more.y, frost = last.y;
+
+      float out1 = at.z, stem = step(tip, 0.1);
+      vec3 root = middle + turned(turn, at) * size;
       // What stands before the star thins away instead of turning to dots.
       float thin = clearOf(root);
       // Never thinner than two pixels, or a needle far away breaks up into dots.
-      float least = distance(root, uEye) / (uPixels * max(length(aOff) * length(instanceMatrix[0].xyz), 0.00001));
-      vec4 w = modelMatrix * instanceMatrix * vec4(position + aOff * max(mix(uWide, min(uWide, 1.4), stem), least) * thin, 1.0);
-      vec3 p = w.xyz;
-      w.xyz += vec3(sin(uTime * 0.9 + iMore.y * 6.3 + p.x * 0.2), 0.7 * sin(uTime * 0.7 + iMore.y * 11.0), cos(uTime * 0.8 + iMore.y * 8.0)) * 0.09 * out1 * out1;
+      float least = distance(root, uEye) / (uPixels * max(length(aside) * size, 0.00001));
+      vec3 p = middle + turned(turn, at + aside * max(mix(uWide, min(uWide, 1.4), stem), least) * thin) * size, w = p;
+      w += vec3(sin(uTime * 0.9 + chance * 6.3 + p.x * 0.2), 0.7 * sin(uTime * 0.7 + chance * 11.0), cos(uTime * 0.8 + chance * 8.0)) * 0.09 * out1 * out1;
       vec3 push = p - uStar;
-      w.xyz += normalize(push + vec3(0.0, 0.01, 0.0)) * 0.22 * smoothstep(3.2, 0.2, dot(push, push)) * out1;
-      vec3 n = normalize(mat3(instanceMatrix) * normal);
-      vec3 c = mix(vec3(0.010, 0.040, 0.030), mix(vec3(0.045, 0.165, 0.075), vec3(0.030, 0.140, 0.105), iMore.y), aTip);
-      c = mix(c, vec3(0.50, 0.60, 0.72), iMore.z * smoothstep(0.1, 0.9, n.y) * smoothstep(0.25, 1.0, aTip));
-      vec3 later = iLater * reached(iMore.x);
-      vec3 light = night(n) + iAlways * (0.45 + 0.55 * max(n.y, 0.0)) + later * (0.36 + 0.64 * max(dot(n, iToward), 0.0)) + starlight(p, n, 0.5) * 1.25;
-      light += (later + iAlways) * 0.55 * pow(max(dot(normalize(p - uEye), iToward), 0.0), 3.0);
-      vC = throughAir(c * light * mix(0.38, 1.0, smoothstep(0.0, 0.7, aTip)) * 1.55, p);
-      gl_Position = thin < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * w;
+      w += normalize(push + vec3(0.0, 0.01, 0.0)) * 0.22 * smoothstep(3.2, 0.2, dot(push, push)) * out1;
+      vec3 n = normalize(turned(turn, normal1));
+      vec3 c = mix(vec3(0.010, 0.040, 0.030), mix(vec3(0.045, 0.165, 0.075), vec3(0.030, 0.140, 0.105), chance), tip);
+      c = mix(c, vec3(0.50, 0.60, 0.72), frost * smoothstep(0.1, 0.9, n.y) * smoothstep(0.25, 1.0, tip));
+      vec3 later = late * reached(when);
+      vec3 light = night(n) + always * (0.45 + 0.55 * max(n.y, 0.0)) + later * (0.36 + 0.64 * max(dot(n, toward), 0.0)) + starlight(p, n, 0.5) * 1.25;
+      light += (later + always) * 0.55 * pow(max(dot(normalize(p - uEye), toward), 0.0), 3.0);
+      vC = throughAir(c * light * mix(0.38, 1.0, smoothstep(0.0, 0.7, tip)) * 1.55, p);
+      gl_Position = thin < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0);
     }`,
   fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }',
 });
 
-export type Needles = { plant(twigs: Twig[], kind: FrondKind): THREE.Object3D | null };
+type Numbers = Record<'iPlace' | 'iTurn' | 'iLight', Uint32Array>;
+type Group = { frond: Frond; numbers: Numbers; ball: THREE.Sphere; mesh: THREE.Mesh };
+export type Needles = {
+  plant(twigs: Twig[], kind: FrondKind): THREE.Object3D | null;
+  gather(): THREE.Group; // everything planted so far once more, in few pieces for the view from far away
+  choose(): void; // before every picture: what is drawn group by group from here, and what as one
+};
 
 export function createNeedles(lamps: Lamps): Needles {
   const chance = dice(77), { roll } = chance;
   const fronds = Object.fromEntries(Object.entries(PLANS).map(([kind, plan]) => [kind, makeFrond(plan, chance)])) as Record<FrondKind, Frond>;
+  const planted: Group[] = [], cells: { whole: THREE.Mesh; groups: Group[] }[] = [];
 
   // One group of twigs that lie close together. The further away it is, the fewer and the wider its needles.
   const plant: Needles['plant'] = (twigs, kind) => {
     if (!twigs.length) return null;
-    const frond = fronds[kind], count = twigs.length, shape = new THREE.InstancedBufferGeometry();
-    for (const [name, attribute] of Object.entries(frond.shape.attributes)) shape.setAttribute(name, attribute);
-    const values = { iAlways: new Float32Array(count * 3), iLater: new Float32Array(count * 3), iToward: new Float32Array(count * 3), iMore: new Float32Array(count * 3) };
-    const mesh = new THREE.InstancedMesh(shape, material, count);
-    const place = new THREE.Matrix4(), lean = new THREE.Matrix4(), x = vec(), y = vec(), z = vec(), middle = vec();
-    twigs.forEach(({ p, way, size, frost }, i) => {
+    const frond = fronds[kind], places: number[] = [], turns: number[] = [], lights: number[] = [];
+    const turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), lean = new THREE.Matrix4(), x = vec(), y = vec(), z = vec(), middle = vec(), one = new THREE.Sphere(), ball = new THREE.Sphere().makeEmpty();
+    for (const { p, way, size, frost } of twigs) {
       z.copy(way).normalize();
       x.crossVectors(UP, z).normalize();
       y.crossVectors(z, x);
-      place.makeBasis(x, y, z).multiply(lean.makeRotationZ(roll(-0.45, 0.45))).scale(middle.setScalar(size)).setPosition(p);
-      mesh.setMatrixAt(i, place);
-      const glow = lamps.at(middle.copy(p).addScaledVector(z, size * 0.55));
-      values.iAlways.set(glow.always, i * 3);
-      values.iLater.set(glow.later, i * 3);
-      glow.toward.toArray(values.iToward, i * 3);
-      values.iMore.set([glow.when, roll(), frost], i * 3);
-    });
-    for (const [name, value] of Object.entries(values)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(value, 3));
-    mesh.computeBoundingSphere();
-    const ball = mesh.boundingSphere!;
-    mesh.onBeforeRender = () => {
-      const away = Math.max(0.1, ball.center.distanceTo(air.uEye.value) - ball.radius * 0.7);
-      const part = clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1) * (0.45 + 0.55 * detail.share);
-      material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
-      material.uniformsNeedUpdate = true;
-      const stems = part < 0.4 ? Math.round(frond.stems * 0.5) : frond.stems;
-      shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
-    };
+      turn.setFromRotationMatrix(basis.makeBasis(x, y, z).multiply(lean.makeRotationZ(roll(-0.45, 0.45))));
+      ball.union(one.copy(frond.ball).applyMatrix4(basis.compose(p, turn, middle.setScalar(size))));
+      const { always, later, toward, when } = lamps.at(middle.copy(p).addScaledVector(z, size * 0.55));
+      places.push(p.x, p.y, p.z, size);
+      turns.push(pair(turn.x, turn.y), pair(turn.z, turn.w), pair(toward.x, toward.y), pair(toward.z, frost));
+      lights.push(halves(always[0], always[1]), halves(always[2], later[0]), halves(later[1], later[2]), halves(Math.min(when, 6e4), roll()));
+    }
+    const numbers = { iPlace: new Uint32Array(new Float32Array(places).buffer), iTurn: new Uint32Array(turns), iLight: new Uint32Array(lights) };
+    const mesh = drawn(frond, numbers, ball, () => partOf(frond, ball));
+    planted.push({ frond, numbers, ball, mesh });
     return mesh;
   };
-  return { plant };
+
+  const gather: Needles['gather'] = () => {
+    const near = new Map<string, Group[]>(), root = new THREE.Group();
+    for (const group of planted) {
+      const { x, y, z } = group.ball.center, name = [group.frond.needles, ...[x, y, z].map((v) => Math.floor(v / CELL))].join(' ');
+      near.set(name, [...(near.get(name) ?? []), group]);
+    }
+    for (const groups of near.values()) {
+      const { frond, numbers } = groups[0]!, ball = groups.reduce((all, group) => all.union(group.ball), new THREE.Sphere().makeEmpty());
+      const all = Object.fromEntries(Object.keys(numbers).map((name) => [name, joined(groups.map((group) => group.numbers[name as keyof Numbers]))])) as Numbers;
+      const whole = drawn(frond, all, ball, () => frond.least);
+      whole.visible = false; // until choose() says so, or everything would be drawn twice
+      cells.push({ whole, groups });
+      root.add(whole);
+    }
+    return root;
+  };
+
+  const choose: Needles['choose'] = () => {
+    for (const { whole, groups } of cells) {
+      whole.visible = groups.every(({ frond, ball }) => partOf(frond, ball) === frond.least);
+      for (const { mesh } of groups) mesh.visible = !whole.visible;
+    }
+  };
+  return { plant, gather, choose };
+}
+
+// How much of its needles a group shows from here. From a certain distance on it is always the least.
+function partOf(frond: Frond, { center, radius }: THREE.Sphere): number {
+  const away = Math.max(0.1, center.distanceTo(air.uEye.value) - radius * 0.7);
+  return clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1);
+}
+
+function drawn(frond: Frond, numbers: Numbers, ball: THREE.Sphere, partNow: () => number): THREE.Mesh {
+  const shape = new THREE.InstancedBufferGeometry(), mesh = new THREE.Mesh(shape, material);
+  shape.setAttribute('aCorner', frond.corners);
+  for (const [name, list] of Object.entries(numbers)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(list, 4));
+  shape.instanceCount = numbers.iPlace.length / 4;
+  shape.boundingSphere = ball;
+  mesh.onBeforeRender = () => {
+    const part = partNow() * (0.45 + 0.55 * detail.share);
+    material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
+    material.uniformsNeedUpdate = true;
+    const stems = part < 0.4 ? Math.round(frond.stems * 1.25 * part) : frond.stems;
+    shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
+  };
+  return mesh;
+}
+
+function joined(parts: Uint32Array[]): Uint32Array {
+  const whole = new Uint32Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole;
 }

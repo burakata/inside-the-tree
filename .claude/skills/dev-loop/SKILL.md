@@ -78,8 +78,13 @@ Burak's. The pull request and the message to him say:
 - which decisions were recorded;
 - what is left.
 
-Never push to `main` directly and never force-push. Keep README.md true. The
-checks on the pull request must be green before you call it done.
+Never push to `main` directly and never force-push. The checks on the pull
+request must be green before you call it done.
+
+README.md is the first thing anyone sees, and Burak wants it kept up to date as
+the game grows. A pull request that changes what a player sees or does also
+changes what README.md says about it: where the game stands, the keys, how it is
+made. Retake a picture that no longer shows the game as it is.
 
 ## 7. Learn
 If Burak corrected anything, write the principle and its why into
