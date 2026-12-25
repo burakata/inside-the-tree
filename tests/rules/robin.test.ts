@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newHint, newRobin, reach, stepErrand, stepHint, stepRobin, type Hint, type Robin, type RobinEvent, type Seen } from '../../src/rules/robin.ts';
+import { newHint, newRobin, reach, ring, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
 import { fresh, type Thing } from '../../src/rules/wishes.ts';
 
 const FRAME = 1 / 50, STILL = { x: 0, y: 0 };
@@ -223,4 +223,53 @@ test('the 20 seconds do not run while the view is with the child, and start agai
   hints(h, 15);
   assert.deepEqual(hints(h, 30, 0.05, { busy: true }), []);
   assert.deepEqual(hints(h, 25), [20]);
+});
+
+// One of what hangs high, beside the robin at 0.3, 0.25.
+const hanging = (i: number, x: number, y = 0.25, far = 10, r = 0.1): SeenHigh => ({ i, x, y, r, far });
+
+test('flying into what hangs high lights it, once, and it stays lit', () => {
+  const r = newRobin(), p = fresh(), seen = [hanging(4, 0.3, 0.44)]; // 0.19 away: the bird and it are 0.2 together
+  assert.deepEqual(touches(r, seen, 1), { on: [4], near: null });
+  assert.deepEqual(ring(p, touches(r, seen, 1).on), [4]);
+  assert.deepEqual(ring(p, touches(r, seen, 1).on), []);
+  r.x = -0.8;
+  assert.deepEqual(ring(p, touches(r, seen, 1).on), []);
+  assert.deepEqual(p.rung, [4]);
+});
+
+test('each of them is put down once, also when it is touched twice', () => {
+  const p = fresh();
+  assert.deepEqual(ring(p, [2, 7, 2]), [2, 7]);
+  assert.deepEqual(ring(p, [7, 3, 3]), [3]);
+  assert.deepEqual(p.rung, [2, 7, 3]);
+});
+
+test('flying past close by does not light it, but it is near, the nearest one of them', () => {
+  const seen = [hanging(1, 0.3, 0.65), hanging(2, 0.3, 0.5), hanging(3, 0.3, 0.3)];
+  assert.deepEqual(touches(newRobin(), seen, 1), { on: [3], near: 2 });
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.3, 0.69)], 1), { on: [], near: 1 });
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.3, 0.71)], 1), { on: [], near: null });
+});
+
+test('what is more than 26 metres from the star is neither touched nor near', () => {
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.3, 0.25, 26.1), hanging(2, 0.3, 0.55, 26.1)], 1), { on: [], near: null });
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.3, 0.25, 26), hanging(2, 0.3, 0.55, 26)], 1), { on: [1], near: 2 });
+});
+
+test('on a wide picture the same step sideways is further', () => {
+  const seen = [hanging(1, 0.45)]; // 0.15 of the half width
+  assert.deepEqual(touches(newRobin(), seen, 1).on, [1]);
+  assert.deepEqual(touches(newRobin(), seen, 16 / 9), { on: [], near: 1 });
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.3, 0.4)], 16 / 9).on, [1]); // up and down is as it was
+});
+
+test('a larger one is touched from further off', () => {
+  assert.deepEqual(touches(newRobin(), [hanging(1, 0.6, 0.25, 10, 0.25)], 1).on, [1]);
+});
+
+test('a robin that is fetching or carrying something touches just as well', () => {
+  for (const busy of [{ errand: 'open' }, { carries: 'open' }]) {
+    assert.deepEqual(touches({ ...newRobin(), ...busy }, [hanging(1, 0.3)], 1).on, [1]);
+  }
 });

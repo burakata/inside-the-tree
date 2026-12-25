@@ -1,4 +1,4 @@
-// The second player's bird: how it flies, how it fetches a small thing, and when it gives a hint.
+// The second player's bird: how it flies, how it fetches a small thing, what it lights high up, and when it gives a hint.
 // It lives on the picture, not in the world: x and y from -1 to 1, up is up.
 import { uncover, type Progress, type Thing } from './wishes.ts';
 
@@ -13,11 +13,15 @@ export type Robin = {
 };
 export type Seen = { id: string; x: number; y: number; far: number }; // a thing on the picture. far: metres from the star
 export type RobinEvent = { id: string; did: 'snow' | 'dark' | 'took' | 'brought' };
+// One of place.high on the picture. x, y: like Robin. r: half its height there, in half heights of the picture. far: metres from the star.
+export type SeenHigh = { i: number; x: number; y: number; r: number; far: number };
 
 const ACROSS = 0.85, BOTTOM = -0.6, TOP = 0.8; // further out the whole bird is not seen
 const SPEED = 1.6; // across the picture in a second
 const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
 const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
+const BIRD = 0.1; // half the height of the bird as it is drawn, in half heights of the picture
+const BY = 0.45, LIGHTS = 26; // how near what hangs high is when it is close by, and how far from the star it can be, in metres
 const HINT = 20; // seconds without progress
 const PAUSE = 0.9; // seconds between something finished and the hint, so that both are seen
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
@@ -114,6 +118,21 @@ function place(r: Robin, to: { x: number; y: number }, done: number): void {
   const at = held(r.from.x + (to.x - r.from.x) * eased, r.from.y + (to.y - r.from.y) * eased);
   r.x = at.x;
   r.y = at.y;
+}
+
+/** What hangs high that the bird touches now, by number, and the nearest that it is close to but does not touch. */
+export function touches(r: Robin, seen: SeenHigh[], aspect: number): { on: number[]; near: number | null } {
+  const off = (s: SeenHigh) => Math.hypot((s.x - r.x) * aspect, s.y - r.y), touched = (s: SeenHigh) => off(s) <= BIRD + s.r;
+  const lit = seen.filter((s) => s.far <= LIGHTS);
+  const [nearest] = lit.filter((s) => !touched(s) && off(s) <= BY).sort((a, b) => off(a) - off(b));
+  return { on: lit.filter(touched).map((s) => s.i), near: nearest?.i ?? null };
+}
+
+/** Lights what has been touched, for good. Gives those that came on just now. */
+export function ring(p: Progress, touched: number[]): number[] {
+  const came = [...new Set(touched)].filter((i) => !p.rung.includes(i));
+  p.rung.push(...came);
+  return came;
 }
 
 export type Hint = { quiet: number; soon: number }; // seconds without progress, and until it shows what comes next (0: nothing to show)

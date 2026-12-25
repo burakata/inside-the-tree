@@ -2,6 +2,8 @@
 import type { Ground, Vec } from '../rules/ground.ts';
 import type { Resident, Thing, Wish } from '../rules/wishes.ts';
 
+export type High = { at: Vec; r: number; string?: number }; // r: half as tall as it is. string: the string of bulbs it is on, none for a large bauble
+
 export type Place = {
   id: string;
   ground: Ground;
@@ -13,6 +15,7 @@ export type Place = {
   sights: Vec[]; // what the view turns towards while the star passes
   posts: number[]; // where the string of bulbs is held up, measured along the main way
   bulbs: number[]; // where a bulb hangs, measured the same way
+  high: High[]; // what hangs high beside and over the ways. With two players the robin lights it by touching it, and none of it is needed
   things: Thing[];
   wishes: Wish[];
   residents: Resident[];
