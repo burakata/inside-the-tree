@@ -5,20 +5,24 @@
 //   Looks at the map before, in between and after.
 // two: the same with two players. The keys of both are held at once all the way. The robin lights what hangs high, and fetches the
 //   third button from its high bough.
-// `npm run play` plays all, `npm run play wish` only one.
+// pads: `wish` and `two` with made-up controllers instead of keys.
+// `npm run play` plays all, `npm run play wish` only one, `npm run play two pads` only that one with controllers.
 import { mkdir } from 'node:fs/promises';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { beside } from '../src/rules/ground.ts';
 import { lying } from '../src/rules/wishes.ts';
 import { openGame } from '../tests/play/browser.mjs';
+import { controller, LEFT, LOW, MENU } from '../tests/play/pads.mjs';
 
 const EVERY = 6, LIMIT = 75; // seconds between two pictures, and for the whole way
 
-const parts = process.argv.slice(2);
+const named = process.argv.slice(2), pads = named.includes('pads'), parts = named.filter((part) => part !== 'pads'), wants = (part) => !parts.length || parts.includes(part);
 await mkdir('tmp', { recursive: true });
-if (!parts.length || parts.includes('way')) await playTheWay();
-if (!parts.length || parts.includes('wish')) await playTheWish();
-if (!parts.length || parts.includes('two')) await playTheWish('two');
+if (!pads && wants('way')) await playTheWay();
+for (const withPads of pads ? [true] : named.length ? [false] : [false, true]) {
+  if (wants('wish')) await playTheWish('one', withPads);
+  if (wants('two')) await playTheWish('two', withPads);
+}
 
 function say(what, good = true) {
   console.log(good ? 'ok  ' : 'FAIL', what);
@@ -77,17 +81,17 @@ async function playTheWay() {
   }
 }
 
-async function playTheWish(who = 'one') {
+async function playTheWish(who, pads) {
   const { ground, residents, oven, mainLength } = cookieBough, two = who === 'two', things = lying(cookieBough.things, two ? 2 : 1);
-  const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720 }), { keyboard } = page;
+  const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720, pads }), { down, up, press } = pads ? controllers(page) : keys(page);
   const now = () => page.evaluate(() => ({ ...window.GAME.star.p, yaw: window.GAME.view.yaw + window.GAME.view.look.x, ...window.GAME.progress, watching: window.GAME.watching() }));
-  const picture = (name) => page.screenshot({ path: `tmp/play-${two ? 'two-' : ''}${name}.png` });
+  const picture = (name) => page.screenshot({ path: `tmp/play-${pads ? 'pads-' : ''}${two ? 'two-' : ''}${name}.png` });
   const map = async (name) => {
-    await keyboard.press('KeyM');
+    await press('KeyM');
     await page.waitForTimeout(500);
     await picture(`map-${name}`);
     const opened = await page.locator('.card').isVisible();
-    await keyboard.press('KeyM');
+    await press('KeyM');
     await page.waitForTimeout(200);
     say(`the map opens and closes, ${name}`, opened && await page.locator('.card').isHidden());
   };
@@ -96,8 +100,8 @@ async function playTheWish(who = 'one') {
   // The second player flies in circles while the first one walks.
   const hold = async (star, robin = two && star.length ? [['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][Math.floor(Date.now() / 600) % 4]] : []) => {
     const keys = [...star, ...robin];
-    for (const key of held) if (!keys.includes(key)) { held.delete(key); await keyboard.up(key); }
-    for (const key of keys) if (!held.has(key)) { held.add(key); await keyboard.down(key); }
+    for (const key of held) if (!keys.includes(key)) { held.delete(key); await up(key); }
+    for (const key of keys) if (!held.has(key)) { held.add(key); await down(key); }
   };
   // Steers with W A S D towards one point after the other, as someone would who sees where they are going.
   const walk = async (points, close1 = 1.6) => {
@@ -125,9 +129,9 @@ async function playTheWish(who = 'one') {
     }
     await hold([], []);
     await page.waitForTimeout(500);
-    say('the Enter key is shown beside the robin', await shown('enter'));
+    say(`${pads ? 'the round buttons are' : 'the Enter key is'} shown beside the robin`, await shown(pads ? 'round' : 'enter'));
     await picture('enter');
-    await keyboard.press('Enter');
+    await press('Enter');
     await page.waitForTimeout(700);
     await picture('fetches');
     await page.waitForTimeout(1600);
@@ -150,7 +154,7 @@ async function playTheWish(who = 'one') {
     await picture('snow');
     if (two) say('and no more once the robin has been flown', !await shown('arrows'));
     say('walking over the snow finds nothing', (await now()).found.length === 0);
-    await keyboard.press('Space', { delay: 250 });
+    await press('Space', { delay: 250 });
     await page.waitForTimeout(1500);
     say('a jump shakes the snow off the first button', (await now()).open.includes('button-snow'));
     await walk([thing('button-snow')], 1);
@@ -159,7 +163,7 @@ async function playTheWish(who = 'one') {
     await walk([...twig.reverse(), ...main(nearest(twig[0]), nearest(hollow[0])), ...hollow.filter((p) => p.z > 9 && p.x > 44)]);
     await hold([]);
     await picture('dark');
-    await keyboard.press('KeyE');
+    await press('KeyE');
     await page.waitForTimeout(700);
     await picture('shine');
     await walk([thing('button-dark')], 1.3);
@@ -175,12 +179,12 @@ async function playTheWish(who = 'one') {
     await walk([...main(284, child), ...main(child, child)]);
     await hold([]);
     await picture('give');
-    await keyboard.press('KeyE');
+    await press('KeyE');
     await page.waitForTimeout(200); // the game hears it with its next picture
     say('the child gets its buttons', (await now()).granted.join() === 'buttons');
     for (const second of [3, 5, 7, 9, 11]) {
       await page.waitForTimeout(2000);
-      if (two) await keyboard.press('Enter');
+      if (two) await press('Enter');
       await picture(`lights-${second}`);
     }
     await page.waitForFunction(() => !window.GAME.watching(), null, { timeout: 20_000 });
@@ -192,8 +196,29 @@ async function playTheWish(who = 'one') {
     say('the star walks on to the bakery');
     const { length } = (await now()).rung;
     say(`${length} of ${cookieBough.high.length} lights that hang high are lit`, two ? length > 10 : length === 0);
+    if (pads) say('without one key', await page.evaluate(() => window.KEYS) === 0);
     say('no errors' + errors.map((error) => `\n     ${error}`).join(''), errors.length === 0);
   } finally {
     await close();
   }
+}
+
+const keys = ({ keyboard }) => ({ down: (key) => keyboard.down(key), up: (key) => keyboard.up(key), press: (key, more) => keyboard.press(key, more) });
+
+// A controller for each of the two, spoken to like the keyboard: what is said in keys is done with sticks and buttons.
+function controllers(page) {
+  const star = controller(page, 0), robin = controller(page, 1), held = new Set(), is = (key) => Number(held.has(key));
+  const buttons = { Space: [star, LOW], KeyE: [star, LEFT], KeyM: [star, MENU], Enter: [robin, LOW] };
+  const tilt = (key) => (key.startsWith('Arrow') ? robin.stick(is('ArrowRight') - is('ArrowLeft'), is('ArrowUp') - is('ArrowDown')) : star.stick(is('KeyD') - is('KeyA'), is('KeyW') - is('KeyS')));
+  return {
+    down: (key) => { held.add(key); return tilt(key); },
+    up: (key) => { held.delete(key); return tilt(key); },
+    async press(key, { delay = 0 } = {}) {
+      const [it, button] = buttons[key];
+      if (!delay) return it.press(button);
+      await it.down(button);
+      await page.waitForTimeout(delay);
+      await it.up(button);
+    },
+  };
 }

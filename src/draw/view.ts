@@ -16,7 +16,7 @@ export type View = {
   swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
 };
 
-const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9;
+const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
@@ -51,11 +51,12 @@ export function wayForward(view: View, g: Ground, star: Star, distance: number):
   return Math.atan2(spot.along.x * turn, spot.along.z * turn);
 }
 
-// Turns "right and forward" on the keys into a direction in the world.
+// Turns "right and forward" on the keys or a stick into a direction in the world. A stick is never tilted exactly forward, so nearly will do:
+// what it goes to the side is still walked, but the way is followed.
 export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number; y: number }): { x: number; z: number } {
   if (keys.y >= 0) view.swung = false;
   if (!keys.x && !keys.y) return { x: 0, z: 0 };
-  const y = view.swung ? -keys.y : keys.y, straight = !keys.x && y > 0 && Math.abs(view.look.x) < 0.3;
+  const y = view.swung ? -keys.y : keys.y, straight = Math.abs(keys.x) < STRAIGHT * y && Math.abs(view.look.x) < 0.3;
   const yaw = view.swung || straight ? wayForward(view, g, star, 3.2) : view.yaw + view.look.x;
   const f = { x: Math.sin(yaw), z: Math.cos(yaw) };
   return { x: f.x * y - f.z * keys.x, z: f.z * y + f.x * keys.x };

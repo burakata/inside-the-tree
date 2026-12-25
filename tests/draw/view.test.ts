@@ -28,6 +28,13 @@ test('holding only forward leads from the landing to the clearing, by the main w
   for (const piece of ['main-bough', 'ledge', 'stair', 'upper-bough']) assert.ok(visited.has(piece), piece);
 });
 
+test('a stick that is not tilted exactly forward follows the way too', () => {
+  for (const off of [-15, -6, 6, 15]) {
+    const turn = (off * Math.PI) / 180, { time, visited } = walkTo('clearing', start, { x: Math.sin(turn), y: Math.cos(turn) }, 90);
+    assert.ok(time < 75 && visited.has('stair') && visited.has('upper-bough'), `${off} degrees: ${time} s by ${[...visited]}`);
+  }
+});
+
 test('holding only back leads home again, and the view comes round behind the star', () => {
   const upper = ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-20)!;
   const { view, star } = walkTo('landing', upper, BACK, 100);
