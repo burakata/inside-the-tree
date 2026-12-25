@@ -5,7 +5,7 @@ import { AIR, air } from './shade.ts';
 import { clamp, dice, UP, vec, type Dice } from './shapes.ts';
 
 // How much is drawn. quality.ts changes `share` to suit the computer; mirrors draw with a small one.
-export const detail = { share: 0.6 };
+export const detail = { share: 1 };
 
 export type Twig = { p: THREE.Vector3; way: THREE.Vector3; size: number; frost: number };
 type FrondPlan = { rows: number; sides: number; sideRows: number; wide: number; long: number; bits: number; full: number; least: number };
@@ -33,9 +33,10 @@ function wayAndShade({ x, y, z }: THREE.Vector3, shade: number): number {
   return (bits(u) | (bits(v) << 12) | (Math.round(shade * 255) << 24)) >>> 0;
 }
 
+const CELL = 60; // metres: groups of twigs this close together are drawn as one from far away
 const DROOP = 0.26; // a frond is one long and bends down towards its end
 
-// Every needle is one thin triangle. Its width is kept apart (aOff), so that the shader can make it thinner or wider.
+// Every needle is one thin triangle. Its width is kept apart (`off`), so that the shader can make it thinner or wider.
 function makeFrond(plan: FrondPlan, { roll }: Dice): Frond {
   type Sliver = { a: THREE.Vector3; b: THREE.Vector3; tip: THREE.Vector3; off: THREE.Vector3; n: THREE.Vector3; shade: [number, number] };
   const stems: Sliver[] = [], needles: Sliver[] = [];
@@ -137,44 +138,94 @@ const material = new THREE.ShaderMaterial({
   fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }',
 });
 
-export type Needles = { plant(twigs: Twig[], kind: FrondKind): THREE.Object3D | null };
+type Numbers = Record<'iPlace' | 'iTurn' | 'iLight', Uint32Array>;
+type Group = { frond: Frond; numbers: Numbers; ball: THREE.Sphere; mesh: THREE.Mesh };
+export type Needles = {
+  plant(twigs: Twig[], kind: FrondKind): THREE.Object3D | null;
+  gather(): THREE.Group; // everything planted so far once more, in few pieces for the view from far away
+  choose(): void; // before every picture: what is drawn group by group from here, and what as one
+};
 
 export function createNeedles(lamps: Lamps): Needles {
   const chance = dice(77), { roll } = chance;
   const fronds = Object.fromEntries(Object.entries(PLANS).map(([kind, plan]) => [kind, makeFrond(plan, chance)])) as Record<FrondKind, Frond>;
+  const planted: Group[] = [], cells: { whole: THREE.Mesh; groups: Group[] }[] = [];
 
   // One group of twigs that lie close together. The further away it is, the fewer and the wider its needles.
   const plant: Needles['plant'] = (twigs, kind) => {
     if (!twigs.length) return null;
     const frond = fronds[kind], places: number[] = [], turns: number[] = [], lights: number[] = [];
-    const turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), lean = new THREE.Matrix4(), x = vec(), y = vec(), z = vec(), middle = vec(), ball = new THREE.Sphere(), whole = new THREE.Sphere();
-    whole.makeEmpty();
+    const turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), lean = new THREE.Matrix4(), x = vec(), y = vec(), z = vec(), middle = vec(), one = new THREE.Sphere(), ball = new THREE.Sphere().makeEmpty();
     for (const { p, way, size, frost } of twigs) {
       z.copy(way).normalize();
       x.crossVectors(UP, z).normalize();
       y.crossVectors(z, x);
       turn.setFromRotationMatrix(basis.makeBasis(x, y, z).multiply(lean.makeRotationZ(roll(-0.45, 0.45))));
-      whole.union(ball.copy(frond.ball).applyMatrix4(basis.compose(p, turn, middle.setScalar(size))));
+      ball.union(one.copy(frond.ball).applyMatrix4(basis.compose(p, turn, middle.setScalar(size))));
       const { always, later, toward, when } = lamps.at(middle.copy(p).addScaledVector(z, size * 0.55));
       places.push(p.x, p.y, p.z, size);
       turns.push(pair(turn.x, turn.y), pair(turn.z, turn.w), pair(toward.x, toward.y), pair(toward.z, frost));
       lights.push(halves(always[0], always[1]), halves(always[2], later[0]), halves(later[1], later[2]), halves(Math.min(when, 6e4), roll()));
     }
-    const shape = new THREE.InstancedBufferGeometry(), mesh = new THREE.Mesh(shape, material);
-    shape.setAttribute('aCorner', frond.corners);
     const numbers = { iPlace: new Uint32Array(new Float32Array(places).buffer), iTurn: new Uint32Array(turns), iLight: new Uint32Array(lights) };
-    for (const [name, list] of Object.entries(numbers)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(list, 4));
-    shape.instanceCount = twigs.length;
-    shape.boundingSphere = whole;
-    mesh.onBeforeRender = () => {
-      const away = Math.max(0.1, whole.center.distanceTo(air.uEye.value) - whole.radius * 0.7);
-      const part = clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1) * (0.45 + 0.55 * detail.share);
-      material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
-      material.uniformsNeedUpdate = true;
-      const stems = part < 0.4 ? Math.round(frond.stems * 0.5) : frond.stems;
-      shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
-    };
+    const mesh = drawn(frond, numbers, ball, () => partOf(frond, ball));
+    planted.push({ frond, numbers, ball, mesh });
     return mesh;
   };
-  return { plant };
+
+  const gather: Needles['gather'] = () => {
+    const near = new Map<string, Group[]>(), root = new THREE.Group();
+    for (const group of planted) {
+      const { x, y, z } = group.ball.center, name = [group.frond.needles, ...[x, y, z].map((v) => Math.floor(v / CELL))].join(' ');
+      near.set(name, [...(near.get(name) ?? []), group]);
+    }
+    for (const groups of near.values()) {
+      const { frond, numbers } = groups[0]!, ball = groups.reduce((all, group) => all.union(group.ball), new THREE.Sphere().makeEmpty());
+      const all = Object.fromEntries(Object.keys(numbers).map((name) => [name, joined(groups.map((group) => group.numbers[name as keyof Numbers]))])) as Numbers;
+      const whole = drawn(frond, all, ball, () => frond.least);
+      cells.push({ whole, groups });
+      root.add(whole);
+    }
+    return root;
+  };
+
+  const choose: Needles['choose'] = () => {
+    for (const { whole, groups } of cells) {
+      whole.visible = groups.every(({ frond, ball }) => partOf(frond, ball) === frond.least);
+      for (const { mesh } of groups) mesh.visible = !whole.visible;
+    }
+  };
+  return { plant, gather, choose };
+}
+
+// How much of its needles a group shows from here. From a certain distance on it is always the least.
+function partOf(frond: Frond, { center, radius }: THREE.Sphere): number {
+  const away = Math.max(0.1, center.distanceTo(air.uEye.value) - radius * 0.7);
+  return clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1);
+}
+
+function drawn(frond: Frond, numbers: Numbers, ball: THREE.Sphere, partNow: () => number): THREE.Mesh {
+  const shape = new THREE.InstancedBufferGeometry(), mesh = new THREE.Mesh(shape, material);
+  shape.setAttribute('aCorner', frond.corners);
+  for (const [name, list] of Object.entries(numbers)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(list, 4));
+  shape.instanceCount = numbers.iPlace.length / 4;
+  shape.boundingSphere = ball;
+  mesh.onBeforeRender = () => {
+    const part = partNow() * (0.45 + 0.55 * detail.share);
+    material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
+    material.uniformsNeedUpdate = true;
+    const stems = part < 0.4 ? Math.round(frond.stems * 1.25 * part) : frond.stems;
+    shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
+  };
+  return mesh;
+}
+
+function joined(parts: Uint32Array[]): Uint32Array {
+  const whole = new Uint32Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole;
 }
