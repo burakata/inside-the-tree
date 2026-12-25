@@ -23,6 +23,8 @@ Cookie Bough, can be played from the gate to the clearing at the top.
 | **Somebody needs help.** A gingerbread child has lost its three sugar buttons. One lies on the way, one under snow, one in the dark. | **Light is the reward.** With its buttons back, the child runs to light the oven, and the whole neighbourhood lights up. |
 | ![The robin leads along the ledge with a trail of sparks](docs/mockups/cookie-bough/9-robin-leads.jpg) | ![The map, drawn on a biscuit with icing](docs/mockups/cookie-bough/7-map.jpg) |
 | **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
+| ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and the robin is on its way there](docs/mockups/cookie-bough/14-high-button.jpg) |
+| **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. |
 
 **Still to come in Part 1:** side ways with a garland to slide down, chimneys
 and little doors; the star's fall and the ending; title and pause screens in
@@ -44,7 +46,7 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | Keys | One player | Two players |
 |---|---|---|
 | W A S D | Walk. Holding only forward follows the way | The star walks |
-| The arrows | Walk | The robin flies |
+| The arrows | Walk | The robin flies, and lights what it touches high above the way |
 | Space | Jump. Keep it held to float | The same |
 | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back | The same |
 | Enter | The same as E | The robin fetches the small thing near it. Where there is none, it shows the way |
@@ -82,7 +84,7 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | `npm test` | The quick tests |
 | `npm run test:play` | Builds and plays the tests in Chrome |
 | `npm run play` | Plays the whole way with real keys, and saves pictures in `tmp/` |
-| `npm run speed` | Measures the frames a second |
+| `npm run speed` | Measures the frames a second. `npm run speed two` does so for two players, with all the high lights on |
 
 ## Read more
 | | |

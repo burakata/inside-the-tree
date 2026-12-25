@@ -47,7 +47,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
   };
   const size = `xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="0 0 ${wide} ${high}"`;
   return `<svg ${size}>${DEFS}<rect width="${wide}" height="${high}" fill="url(#air)"/>${sleeping()}${flakes()}
-    ${roads(true)}${trunk()}${clearings(false)}${roads(false)}${clearings(true)}${bulbs()}${stands()}</svg><svg class="moving" ${size}>${marks()}</svg>`;
+    ${roads(true)}${trunk()}${clearings(false)}${roads(false)}${clearings(true)}${bulbs()}${highBoughs()}${stands()}</svg><svg class="moving" ${size}>${marks()}</svg>`;
 
   // Cuts the ledge and the stair where they go behind the trunk and where they come out again.
   function cut(way: Way): Piece[] {
@@ -79,6 +79,17 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
     if (way.kind === 'bough') return needles(piece) + layers + lying(piece, 0.3, 0.55, dark[1]!) + lying(lit, 0.3, 0.55, light[1]!);
     const planks = points.flatMap((_, i) => (i % (way.kind === 'stair' ? 2 : 3) ? [] : [plank(points, i, way.half[0]! * 0.96)])).join('');
     return layers + stroke(planks, under, 1.4 * u, 'opacity=".6"');
+  }
+
+  // The end of a bough under each thing that lies out of the star's reach.
+  function highBoughs(): string {
+    return place.things.filter((thing) => thing.at === thing.high).map(({ at: p }) => {
+      const long = 15 / Math.hypot(p.x, p.z), points = Array.from({ length: 13 }, (_, i) => {
+        const k = 1 - i / 11; // a little beyond the thing
+        return { x: p.x * (1 - k * long), y: p.y - 0.4 + 4 * k * Math.abs(k), z: p.z * (1 - k * long) };
+      });
+      return road({ way: { id: 'high bough', kind: 'bough', points, half: [0.75] }, points, main: points.map(() => 0), behind: false, high: p.y });
+    }).join('');
   }
 
   // Snow and biscuit never have a quite straight edge. The same place always has the same one.

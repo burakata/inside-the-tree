@@ -76,7 +76,7 @@ export const AIR = /* glsl */ `
     for (int i = 0; i < 2; i++) if (uHighColour[i].r > 0.0) {
       d = uHigh[i] - p;
       q = dot(d, d) + 0.35;
-      light += uHighColour[i] * max(dot(n, d) / sqrt(q) * (1.0 - soft) + soft, 0.0) * 22.0 / (12.0 + q) * smoothstep(240.0, 0.0, q);
+      light += uHighColour[i] * max(dot(n, d) / sqrt(q) * (1.0 - soft) + soft, 0.0) * 15.0 / (12.0 + q) * smoothstep(240.0, 0.0, q);
     }
     return light;
   }

@@ -56,7 +56,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/wishes.ts` | Things, wishes, what has been done |
 | `src/rules/goal.ts` | The one place to go to now, and the key that helps there |
 | `src/rules/path.ts` | The way to it |
-| `src/rules/robin.ts` | The second player and the hints |
+| `src/rules/robin.ts` | The second player, what the robin lights, and the hints |
 | `src/rules/ride.ts` | Garland and bauble |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
@@ -73,6 +73,7 @@ Where each point of the scope is settled:
 | 1 | R1, R2, R3, R7, R9, R10, R11, A2 |
 | 2 | R4, R8, R12, R13, R17, R19, R26, R27, A3 |
 | 3 | R15, R16, A5 |
+| 3b | R36, the high button of R26, A3 with two players |
 | 4 | R6, R18, R28, R29, R30 |
 | 5 | R25, R31, R32, R33 |
 | 6 | R14, R20, R21, R22, R23, R24, A4, A6 |
@@ -411,15 +412,22 @@ it.**
 ## Step 3b: the robin's own work (`feature/robin-lights`)
 R36 and R26, decided by Burak after this plan was approved.
 
-- [ ] Rules (implementer): which high bulbs and baubles the robin has lit, kept
+**Files:** `tests/acceptance/a3-two-players.test.ts` first; `src/rules/robin.ts`
+(`touches`, `ring`), `src/rules/wishes.ts` (`lying`, `Progress.rung`),
+`src/rules/ground.ts` (`hidden`), `src/places/cookie-bough.ts` (`high`),
+`src/draw/high.ts` (the strings and the high bough), `src/companion.ts`
+
+- [x] Rules (implementer): which high bulbs and baubles the robin has lit, kept
       with the rest of `Progress`. Touching one lights it once, and it stays lit.
       Tests: none is needed for the wish, and A3 still holds with two players.
-- [ ] `src/places/cookie-bough.ts`: a high place for `button-plain` that the star
+- [x] `src/places/cookie-bough.ts`: a high place for `button-plain` that the star
       cannot reach from anywhere, also not by floating. Used with two players
-      only. Changing to one player moves the button to where the star can get it.
-- [ ] Drawing and sound (lead): something high and dark is in the picture from the
+      only. `lying(things, players)` says where everything lies, so changing to
+      one player moves the button to where the star can get it. Step 6 brings the
+      choice itself, and has to ask it again when the choice changes.
+- [x] Drawing and sound (lead): something high and dark is in the picture from the
       first second and all along the way. It rings and lights when touched.
-- [ ] The bubble and the map (R35) show the high button in the right place.
+- [x] The bubble and the map (R35) show the high button in the right place.
 - [ ] The speed holds, although more bulbs can be lit.
 
 **Done when** the wish has been played to the end with both sets of keys, and the
