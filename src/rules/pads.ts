@@ -14,7 +14,7 @@ type Who = { index: number; id: string };
 type Memory = { down: number; held: number };
 export type Pads = { memory: Map<string, Memory>; owners: [Who | null, Who | null] }; // the star's and the robin's
 
-const DEAD = 0.2, FULL = 0.9, CLAIMS = 0.5; // how far a stick is tilted: at rest below, at its fastest, and enough to claim a controller
+const DEAD = 0.27, FULL = 0.9, CLAIMS = 0.5; // how far a stick is tilted: at rest below, because worn ones rest up to a quarter off the middle, at its fastest, and enough to claim a controller
 const LOW = 1 << 0, ROUND = 1 << 1 | 1 << 2 | 1 << 3, MENU = 1 << 9, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15;
 
 const still = (): Tilt => ({ x: 0, y: 0 });
@@ -76,14 +76,13 @@ const both = (a: Does, b: Does): Does => ({
   holds: a.holds || b.holds, used: a.used || b.used, there: a.there || b.there,
 });
 
-// Gives a controller that is nobody's to a player, if one is free. One that comes back with its index and id never lost its player.
+// Gives a controller that is nobody's to a player who has none just now, the star first. One that comes back with its index and id never lost its player.
 function claim(p: Pads, pad: Who, shown: Who[]): void {
   if (p.owners.some((o) => same(o, pad))) return;
   const gone = (i: 0 | 1) => p.owners[i] !== null && !shown.some((s) => same(p.owners[i], s));
   const players = [0, 1] as const;
   const to = players.find((i) => gone(i) && p.owners[i]!.id === pad.id)
-    ?? players.find((i) => p.owners[i] === null)
-    ?? players.find(gone);
+    ?? players.find((i) => p.owners[i] === null || gone(i)); // the only one there is the star's, also if it has another name on its cable
   if (to !== undefined) p.owners[to] = { index: pad.index, id: pad.id };
 }
 

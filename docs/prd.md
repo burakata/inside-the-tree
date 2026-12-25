@@ -276,8 +276,9 @@ Not needed to finish.
 With one player any controller and the keyboard both move the star. With two, the
 first controller that is used is the star's and the second the robin's, and the
 keyboard keeps working for both. Nothing has to be set up. One that goes away lets
-go of everything it held, and gets its player back when it returns. Its buttons are
-known by their place, and shown without letters, so that every brand will do.
+go of everything it held, and gets its player back when it returns, unless another
+has taken its place. Buttons are known by their place, and shown without letters, so
+that every brand will do.
 
 ## Ways to build the world
 

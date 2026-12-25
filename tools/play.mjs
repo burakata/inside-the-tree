@@ -152,7 +152,7 @@ async function playTheWish(who, pads) {
     await walk([...main(5, nearest(twig[0])), ...twig, thing('button-snow')]);
     await hold([]);
     await picture('snow');
-    if (two) say('and no more once the robin has been flown', !await shown('arrows'));
+    if (two) say('and no more once the robin has been flown', !await shown(pads ? 'stick' : 'arrows'));
     say('walking over the snow finds nothing', (await now()).found.length === 0);
     await press('Space', { delay: 250 });
     await page.waitForTimeout(1500);
@@ -203,7 +203,9 @@ async function playTheWish(who, pads) {
   }
 }
 
-const keys = ({ keyboard }) => ({ down: (key) => keyboard.down(key), up: (key) => keyboard.up(key), press: (key, more) => keyboard.press(key, more) });
+function keys({ keyboard }) {
+  return { down: (key) => keyboard.down(key), up: (key) => keyboard.up(key), press: (key, more) => keyboard.press(key, more) };
+}
 
 // A controller for each of the two, spoken to like the keyboard: what is said in keys is done with sticks and buttons.
 function controllers(page) {

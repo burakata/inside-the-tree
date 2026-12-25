@@ -34,12 +34,12 @@ test('with no controller, and with nothing on it touched, everything is at rest'
 
 test('a stick has a dead middle, grows evenly and is full before its end', () => {
   const walk = (x: number, y = 0) => one(newPads(), pad(0, [], [x, y])).walk;
-  close(walk(0.19), 0, 0);
+  close(walk(0.265), 0, 0); // as far off the middle as a worn stick may rest
   // Each axis alone is inside the dead middle, the tilt as a whole is just outside it.
-  const just = (Math.hypot(0.15, 0.15) - 0.2) / 0.7 * Math.SQRT1_2;
-  close(walk(0.15, 0.15), just, -just);
-  close(walk(0.55), 0.5, 0);
-  close(walk(-0.55), -0.5, 0);
+  const just = (Math.hypot(0.2, 0.2) - 0.27) / 0.63 * Math.SQRT1_2;
+  close(walk(0.2, 0.2), just, -just);
+  close(walk(0.585), 0.5, 0);
+  close(walk(-0.585), -0.5, 0);
   close(walk(0.9), 1, 0);
   close(walk(1), 1, 0);
   close(walk(1, 1), Math.SQRT1_2, -Math.SQRT1_2);
@@ -48,7 +48,7 @@ test('a stick has a dead middle, grows evenly and is full before its end', () =>
 test('pushing a stick forward is up, and the right stick looks round', () => {
   const d = one(newPads(), pad(0, [], [0, -1, 0.3, 0.4]));
   close(d.walk, 0, 1);
-  close(d.look, 0.6 * 3 / 7, -0.8 * 3 / 7);
+  close(d.look, 0.6 * 0.23 / 0.63, -0.8 * 0.23 / 0.63);
   assert.equal(d.used, true);
 });
 
@@ -138,7 +138,7 @@ test('a controller is nobody\'s until it is used, and that use already counts', 
   assert.deepEqual([star.low, star.holds, robin], [true, true, REST]);
   const [, second] = two(p, lean(0, 0.51), pad(1));
   assert.equal(second.there, true);
-  assert.ok(second.walk.x > 0.4);
+  assert.ok(second.walk.x > 0.3);
 });
 
 test('a press claims before a tilt, then the lower index, and a third controller does nothing', () => {
@@ -167,7 +167,7 @@ test('it comes back to its player, also with a stick held and no press', () => {
   const robin = two(p, pad(0), lean(1, 0.3));
   assert.ok(robin[1].walk.x > 0 && robin[0].walk.x === 0);
   two(p, pad(1));
-  const star = two(p, lean(0, 0.3), pad(1));
+  const star = two(p, lean(0, 0.4), pad(1));
   assert.ok(star[0].walk.x > 0 && star[1].walk.x === 0);
 });
 
@@ -183,16 +183,19 @@ test('the same index and id come before the same id', () => {
   assert.deepEqual(whose(two(p, lean(1, 1, 'pad', [LOW]))), [null, 1]);
 });
 
-test('a new controller goes to a player who never had one before one whose own is gone', () => {
+test('the only controller there is the star\'s, also when it comes back under another name, as with its cable', () => {
+  const p = newPads();
+  two(p, pad(0, [LOW], [0, 0], 'by air'));
+  two(p);
+  assert.deepEqual(whose(two(p, lean(0, 1, 'by cable'))), [1, null]);
+});
+
+test('a controller whose place has been taken goes to the player who has none', () => {
   const p = newPads();
   two(p, pad(0, [LOW], [0, 0], 'A'));
-  two(p);
-  assert.deepEqual(whose(two(p, lean(3, 1, 'C', [LOW]))), [null, 1]);
-  // The same id comes first even so.
-  const q = newPads();
-  two(q, pad(0, [LOW], [0, 0], 'A'));
-  two(q);
-  assert.deepEqual(whose(two(q, lean(3, 1, 'A', [LOW]))), [1, null]);
+  two(p, lean(1, 1, 'C'));
+  assert.deepEqual(whose(two(p, lean(0, 0.5, 'A', [LOW]), lean(1, 1, 'C'))).map(Boolean), [true, true]);
+  assert.equal(whose(two(p, pad(0, [], [0, 0], 'A'), lean(1, 1, 'C')))[0], 1);
 });
 
 test('a new controller takes a gone player\'s place, the star\'s first', () => {

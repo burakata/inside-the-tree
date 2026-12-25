@@ -10,7 +10,7 @@ import { controller, LEFT, LOW, MENU, RIGHT, TOP } from './pads.mjs';
 const { ground, oven } = cookieBough, SLOW = { timeout: 60_000 };
 
 async function open(address, more = {}) {
-  const g = await openGame({ address, pads: true, ...more });
+  const g = await openGame({ address, pads: true, width: 320, height: 180, ...more }); // small, because GitHub's machine draws about one picture a second
   await g.page.waitForSelector('body[data-ready]', SLOW);
   return g;
 }
@@ -112,19 +112,24 @@ describe('two players with one controller and the keyboard', () => {
   const pace = () => page.evaluate(() => Math.hypot(window.GAME.star.v.x, window.GAME.star.v.z));
   const walks = () => until(page, () => Math.hypot(window.GAME.star.v.x, window.GAME.star.v.z) > 3);
   const stands = () => until(page, () => Math.hypot(window.GAME.star.v.x, window.GAME.star.v.z) < 0.05);
-  // The pictures that are to be seen: the robin's by their names, and the star's, whose first two are of a key and the next two of a controller.
-  const pictures = () => page.evaluate(() => {
-    const { root } = window.GAME.world.robin, star = root.children[2];
-    return [...['arrows', 'enter', 'stick', 'round'].filter((name) => root.getObjectByName(name)?.visible), ...(star.visible ? [star.material.uniforms.uShown.value < 2 ? 'e' : 'star round'] : [])];
-  });
+  // Waits until this and no other picture is to be seen beside the robin.
+  const shows = (name) => until(page, (name) => {
+    const { root } = window.GAME.world.robin;
+    return ['arrows', 'enter', 'stick', 'round'].filter((it) => root.getObjectByName(it).visible).join() === name;
+  }, name);
 
   test('the controller is the star\'s and the arrows are the robin\'s', async () => {
     await pad.stick(0, 1);
     await page.keyboard.down('ArrowLeft');
     await walks();
     await until(page, () => window.GAME.robin.x < 0);
-    assert.ok(await page.evaluate(() => window.GAME.robin.y) > 0.39, 'the controller flew the robin');
     await page.keyboard.up('ArrowLeft');
+    await frames(page, 15);
+    const robin = () => page.evaluate(() => ({ x: window.GAME.robin.x, y: window.GAME.robin.y })), before = await robin();
+    await walks(); // the stick is still tilted
+    await frames(page, 10);
+    const now = await robin();
+    assert.ok(Math.hypot(now.x - before.x, now.y - before.y) < 0.01, 'the controller flew the robin');
     await pad.stick(0, 0);
     await stands();
     await page.keyboard.down('KeyW'); // the star's keys go on working
@@ -185,8 +190,16 @@ describe('two players with one controller and the keyboard', () => {
   });
 
   test('the pictures show what each of the two used last', async () => {
-    await page.evaluate(() => { window.GAME.robin.flown = 0; });
-    await until(page, () => window.GAME.world.robin.root.getObjectByName('arrows').visible);
+    const second = controller(page, 2), forget = () => page.evaluate(() => { window.GAME.robin.flown = 0; }); // as if it had never been flown
+    await forget();
+    await shows('arrows');
+    await second.stick(0, 1); // a second controller is the robin's from its first use
+    await until(page, () => window.GAME.robin.y > 0.5);
+    await second.stick(0, 0);
+    await forget();
+    await shows('stick');
+    await page.keyboard.press('ArrowDown', { delay: 100 });
+    await shows('arrows');
     // At the snow, beside its middle, the robin has something to fetch.
     const snow = cookieBough.things.find((thing) => thing.cover === 'snow');
     await put(page, ground.ways.find((way) => way.id === 'snow-twig').points.find((p) => Math.hypot(p.x - snow.at.x, p.z - snow.at.z) < 4));
@@ -196,16 +209,11 @@ describe('two players with one controller and the keyboard', () => {
       window.HOLD = () => { const p = view.camera.position.clone().set(x, y + 1, z).project(view.camera); [robin.x, robin.y] = [p.x, p.y]; if (window.HOLD) requestAnimationFrame(window.HOLD); };
       window.HOLD();
     }, snow.at);
-    await until(page, () => window.GAME.world.robin.root.getObjectByName('enter').visible);
-    // A second controller is the robin's from its first use.
-    const second = controller(page, 2);
+    await shows('enter');
     await second.stick(0, 1);
-    await until(page, () => window.GAME.world.robin.root.getObjectByName('round').visible);
-    await second.stick(0, 0);
-    assert.deepEqual((await pictures()).filter((name) => name === 'enter'), []);
-    await page.keyboard.press('ArrowUp', { delay: 100 });
-    await until(page, () => window.GAME.world.robin.root.getObjectByName('enter').visible);
-    await second.away();
+    await shows('round');
+    await second.away(); // and the keyboard is all there is again
+    await shows('enter');
     await page.evaluate(() => { window.HOLD = null; });
   });
 

@@ -38,7 +38,7 @@ export function createHands(target: Window, players: 1 | 2): Hands {
     letGo: drop,
     read() {
       // A browser may go on showing what is pressed while somebody writes in another window.
-      const shown = target.navigator.getGamepads().filter((pad): pad is Gamepad => pad?.mapping === 'standard');
+      const shown = (target.navigator.getGamepads?.() ?? []).filter((pad): pad is Gamepad => pad?.mapping === 'standard'); // not every browser has it
       const [first, second] = stepPads(pads, shown satisfies Pad[], players, target.document.hasFocus());
       const enter = keys.pressed('Enter'), e = keys.pressed('KeyE');
       return {

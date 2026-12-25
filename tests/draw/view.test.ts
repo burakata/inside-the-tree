@@ -35,6 +35,14 @@ test('a stick that is not tilted exactly forward follows the way too', () => {
   }
 });
 
+test('forward and to the side at once goes there on the picture, and does not follow the way', () => {
+  const star = newStar(start), view = createView();
+  settle(view, ground, star);
+  view.yaw += 0.4; // so that the way and the view do not point alike
+  const { x, z } = inTheWorld(view, ground, star, { x: Math.SQRT1_2, y: Math.SQRT1_2 }), to = view.yaw - Math.PI / 4;
+  assert.ok(Math.hypot(x - Math.sin(to), z - Math.cos(to)) < 1e-9, `${x}, ${z}`);
+});
+
 test('holding only back leads home again, and the view comes round behind the star', () => {
   const upper = ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-20)!;
   const { view, star } = walkTo('landing', upper, BACK, 100);

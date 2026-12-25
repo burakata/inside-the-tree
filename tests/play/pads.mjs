@@ -36,9 +36,9 @@ export function controller(page, index, id = 'made up') {
       up: (button) => { pad.buttons[button] = false; },
       async press(button) {
         pad.buttons[button] = true;
-        await FRAMES(2);
+        await FRAMES(2); // the first may come before the game has looked
         pad.buttons[button] = false;
-        await FRAMES(2);
+        await FRAMES(1);
       },
       // As somebody who sees where they are going.
       walk: (to, close = 1, most = 2000) => steer(() => {
