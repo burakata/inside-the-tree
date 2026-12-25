@@ -2,11 +2,11 @@
 // It begins less than sharp, because a picture that jerks is noticed more. Sharpness is also what goes first: from 0.7 to 0.5
 // it saves a sixth of the time or more, while half of the needles saves a twentieth.
 import { detail } from './needles.ts';
-import { clamp } from './shapes.ts';
 
-// Most screens show a frame every 16.7 milliseconds and some every 20. SLOW and EASY are how many times as long frames take on
-// average: on most screens 55 and 57 a second. Slow has to come well before the 45 that must hold.
-const FAST_SCREEN = 16.7, SLOW_SCREEN = 20, SLOW = 1.1, EASY = 1.045;
+// Most screens show a frame every 16.7 milliseconds or sooner, and some every 20. The rest are how many times as long frames take
+// on average: on most screens 55, 57 and 55.5 a second. Slow has to come well before the 45 that must hold. Coming back from
+// less than it began with is easier, or a few late frames would keep the picture poor for ever.
+const FAST_SCREEN = 16.7, SLOW_SCREEN = 20, SLOW = 1.1, EASY = 1.045, EASY_BACK = 1.08;
 const VERY_SLOW = 24; // milliseconds
 const BEGIN = 0.7;
 const LEAST = { scale: 0.5, share: 0.5 };
@@ -29,9 +29,10 @@ export function createQuality(changed: () => void): Quality {
       frames.push(seconds * 1000);
       if (sum < EVERY) return;
       // Most frames of a computer that nearly keeps up are on time, so the one in the middle tells what the screen can show.
-      const screen = clamp(frames.sort((a, b) => a - b)[frames.length >> 1]!, FAST_SCREEN, SLOW_SCREEN);
+      // Longer than on a slow screen, it only says that the computer is slow.
+      const middle = frames.sort((a, b) => a - b)[frames.length >> 1]!, screen = middle > SLOW_SCREEN + 0.4 ? FAST_SCREEN : Math.max(middle, FAST_SCREEN);
       const time = (sum / frames.length) * 1000;
-      calm = time < screen * EASY ? calm + sum : 0;
+      calm = time < screen * (quality.scale < BEGIN || detail.share < 1 ? EASY_BACK : EASY) ? calm + sum : 0;
       frames = [];
       sum = 0;
       if (time > screen * SLOW) less(time > VERY_SLOW);
@@ -49,8 +50,7 @@ export function createQuality(changed: () => void): Quality {
   };
   const more = () => {
     calm = 0;
-    if (quality.scale < BEGIN) quality.scale = Math.min(BEGIN, quality.scale * 1.06);
-    else if (detail.share < 1) detail.share = Math.min(1, detail.share + 0.1);
+    if (detail.share < 1) detail.share = Math.min(1, detail.share + 0.1);
     else if (quality.scale < 1) quality.scale = Math.min(1, quality.scale * 1.06);
     else return;
     trying = true;

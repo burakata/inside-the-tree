@@ -50,6 +50,25 @@ test('a screen that only shows fifty pictures a second is not a slow computer', 
   assert.ok(quality.scale > before, `${quality.scale}`);
 });
 
+test('a fast screen that shows every third picture is a slow computer', () => {
+  const quality = createQuality(() => {}), before = quality.scale;
+  run(quality, 48, 10); // a third of 144
+  assert.ok(quality.scale < before, `${quality.scale}`);
+});
+
+test('after a busy moment everything comes back, needles first, also when a few frames are still late', () => {
+  detail.share = 1;
+  let needles = 0;
+  const quality = createQuality(() => { if (detail.share === 1) needles ||= quality.scale; }), before = quality.scale;
+  run(quality, 60, 2);
+  run(quality, 20, 10);
+  assert.ok(quality.scale === 0.5 && detail.share === 0.5, `only fell to ${quality.scale} and ${detail.share}`);
+  needles = 0;
+  for (let i = 0; i < 60 * 90; i++) quality.watch(i % 20 ? 1 / 60 : 2 / 60);
+  assert.equal(needles, 0.5);
+  assert.ok(quality.scale >= before && detail.share === 1, `stuck at ${quality.scale} and ${detail.share}`);
+});
+
 test('one late frame now and then is not a slow computer', () => {
   detail.share = 1;
   let least = 1;

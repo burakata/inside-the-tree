@@ -183,6 +183,7 @@ export function createNeedles(lamps: Lamps): Needles {
       const { frond, numbers } = groups[0]!, ball = groups.reduce((all, group) => all.union(group.ball), new THREE.Sphere().makeEmpty());
       const all = Object.fromEntries(Object.keys(numbers).map((name) => [name, joined(groups.map((group) => group.numbers[name as keyof Numbers]))])) as Numbers;
       const whole = drawn(frond, all, ball, () => frond.least);
+      whole.visible = false; // until choose() says so, or everything would be drawn twice
       cells.push({ whole, groups });
       root.add(whole);
     }
