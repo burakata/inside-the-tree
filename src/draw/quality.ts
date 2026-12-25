@@ -2,9 +2,12 @@
 // It begins less than sharp, because a picture that jerks is noticed more. Sharpness is also what goes first: from 0.7 to 0.5
 // it saves a sixth of the time or more, while half of the needles saves a twentieth.
 import { detail } from './needles.ts';
+import { clamp } from './shapes.ts';
 
-// Milliseconds a frame takes; most screens show one every 16.7. SLOW is 54 frames a second, well before the 45 that must hold.
-const SLOW = 18.5, VERY_SLOW = 24, EASY = 17.4;
+// Most screens show a frame every 16.7 milliseconds and some every 20. SLOW and EASY are how many times as long frames take on
+// average: on most screens 55 and 57 a second. Slow has to come well before the 45 that must hold.
+const FAST_SCREEN = 16.7, SLOW_SCREEN = 20, SLOW = 1.1, EASY = 1.045;
+const VERY_SLOW = 24; // milliseconds
 const BEGIN = 0.7;
 const LEAST = { scale: 0.5, share: 0.5 };
 const SETTLING = 1.5, EVERY = 0.5; // seconds: before the first measurement, and between two
@@ -13,7 +16,7 @@ const PATIENCE = 3, LONGEST = 60; // seconds of ease before drawing more
 export type Quality = { scale: number; watch(seconds: number): void };
 
 export function createQuality(changed: () => void): Quality {
-  let sum = 0, count = 0, settled = 0, calm = 0, patience = PATIENCE, trying = false;
+  let frames: number[] = [], sum = 0, settled = 0, calm = 0, patience = PATIENCE, trying = false;
   const quality: Quality = {
     scale: BEGIN, // of the full size of the window, in each direction
     watch(seconds) {
@@ -23,12 +26,15 @@ export function createQuality(changed: () => void): Quality {
         return;
       }
       sum += seconds;
-      count++;
+      frames.push(seconds * 1000);
       if (sum < EVERY) return;
-      const time = (sum / count) * 1000;
-      calm = time < EASY ? calm + sum : 0;
-      sum = count = 0;
-      if (time > SLOW) less(time > VERY_SLOW);
+      // Most frames of a computer that nearly keeps up are on time, so the one in the middle tells what the screen can show.
+      const screen = clamp(frames.sort((a, b) => a - b)[frames.length >> 1]!, FAST_SCREEN, SLOW_SCREEN);
+      const time = (sum / frames.length) * 1000;
+      calm = time < screen * EASY ? calm + sum : 0;
+      frames = [];
+      sum = 0;
+      if (time > screen * SLOW) less(time > VERY_SLOW);
       else if (calm >= patience) more();
     },
   };

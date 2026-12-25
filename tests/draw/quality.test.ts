@@ -39,8 +39,15 @@ test('sharpness goes before needles, because fewer needles save next to nothing'
 
 test('fifty frames a second is too few to stay there: a busy moment would push it under 45', () => {
   const quality = createQuality(() => {}), before = quality.scale;
-  run(quality, 50, 5);
+  for (let i = 0; i < 250; i++) quality.watch(i % 5 ? 1 / 60 : 2 / 60); // the screen shows sixty, and every fifth comes too late
   assert.ok(quality.scale < before, `still ${quality.scale}`);
+});
+
+test('a screen that only shows fifty pictures a second is not a slow computer', () => {
+  detail.share = 1;
+  const quality = createQuality(() => {}), before = quality.scale;
+  run(quality, 50, 20);
+  assert.ok(quality.scale > before, `${quality.scale}`);
 });
 
 test('one late frame now and then is not a slow computer', () => {
