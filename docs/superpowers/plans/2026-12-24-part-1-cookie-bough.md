@@ -428,7 +428,7 @@ R36 and R26, decided by Burak after this plan was approved.
 - [x] Drawing and sound (lead): something high and dark is in the picture from the
       first second and all along the way. It rings and lights when touched.
 - [x] The bubble and the map (R35) show the high button in the right place.
-- [ ] The speed holds, although more bulbs can be lit.
+- [x] The speed holds, although more bulbs can be lit: `npm run speed two`.
 
 **Done when** the wish has been played to the end with both sets of keys, and the
 robin's player was never without something to do. **Burak and the person he plays

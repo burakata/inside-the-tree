@@ -243,3 +243,9 @@ test('the heights that count are those of the line where it passes through', () 
   assert.equal(hidden(TRUNK, place(-10, 20), place(10, 0)), true); // down through it, though both ends are clear of the middle height
   assert.equal(hidden(TRUNK, place(-10, 5), place(10, 30)), false); // already above it on arriving: 15 and up
 });
+
+test('an eye inside something solid sees outwards, but not through its middle', () => {
+  assert.equal(hidden(TRUNK, place(-1.5), place(-10)), false);
+  assert.equal(hidden(TRUNK, place(-1.5), place(-10, 8, 4)), false);
+  assert.equal(hidden(TRUNK, place(-1.5), place(10)), true);
+});

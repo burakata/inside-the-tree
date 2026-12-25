@@ -21,7 +21,8 @@ const SPEED = 1.6; // across the picture in a second
 const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
 const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
 const BIRD = 0.1; // half the height of the bird as it is drawn, in half heights of the picture
-const BY = 0.45, LIGHTS = 26; // how near what hangs high is when it is close by, and how far from the star it can be, in metres
+const BY = 0.45; // how near on the picture what hangs high is when it is close by
+export const LIGHTS = 26; // metres from the star beyond which nothing that hangs high can be lit
 const HINT = 20; // seconds without progress
 const PAUSE = 0.9; // seconds between something finished and the hint, so that both are seen
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause

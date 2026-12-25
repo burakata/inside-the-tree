@@ -3,6 +3,7 @@
 // what only the robin can fetch.
 import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
+import { LARGE } from './baubles.ts';
 import { bulbShape, drawHalos, hangBulbs, type Bulb } from './bulbs.ts';
 import type { Lamps } from './lamps.ts';
 import type { Needles } from './needles.ts';
@@ -18,7 +19,7 @@ export type High = {
   show(rung: number[], near: number | null, dt: number): void;
 };
 
-const GLASS_STAR = '#ffd27a', BALLS = ['#ff4a3c', '#3fd6a0', '#ffc24a', '#ff7aa8', '#5a9cff', '#ff4a3c', '#ffc24a', '#ff4a3c'];
+const GLASS_STAR = '#ffd27a';
 const UP = 13; // metres of cord above a string, up into the dark
 const WAITS = 14; // seconds without a touch after which they call again
 const SEEN = 34; // metres: from further away nobody can see which one calls
@@ -31,7 +32,7 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
   place.high.forEach(({ string }, i) => { if (string !== undefined) (strings[string] ??= []).push(i); });
   const balls = place.high.flatMap(({ string }, i) => (string === undefined ? [i] : []));
   const middle = new Set(strings.map((list) => list[list.length >> 1]!));
-  const colourOf = (i: number) => (middle.has(i) ? GLASS_STAR : balls.includes(i) ? BALLS[balls.indexOf(i) % BALLS.length]! : colours[(i * 3) % colours.length]!);
+  const colourOf = (i: number) => (middle.has(i) ? GLASS_STAR : balls.includes(i) ? LARGE[balls.indexOf(i)]! : colours[(i * 3) % colours.length]!);
   const paints = at.map((_, i) => new THREE.Color(colourOf(i)));
 
   const bulbs = strings.flat().filter((i) => !middle.has(i)), stars = [...middle];
@@ -47,7 +48,8 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
     ...strings.map((list) => ({ p: at[list[list.length >> 1]!]!, members: list, power: 1 })),
     ...balls.map((i) => ({ p: at[i]!, members: [i], power: 0.8 })),
   ];
-  const on = new Float32Array(count), since = new Float32Array(count).fill(99), glows = new Array<number>(count).fill(0), lit = new Set<number>();
+  // `since`: seconds since it was touched. `again`: since the whole of its string flared up, less than 0 before.
+  const on = new Float32Array(count), since = new Float32Array(count).fill(99), again = new Float32Array(count).fill(99), glows = new Array<number>(count).fill(0), lit = new Set<number>();
   let idle = WAITS, next = 0;
 
   return {
@@ -62,17 +64,18 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
         puffs[next++ % puffs.length]!.at(at[i]!, colourOf(i));
         // The last of a string sets all of it off once more, one after the other.
         const list = strings[place.high[i]!.string!] ?? [];
-        if (list.every((one) => lit.has(one))) list.forEach((one, k) => (since[one] = -0.35 - 0.09 * k));
+        if (list.every((one) => lit.has(one))) list.forEach((one, k) => (again[one] = -0.35 - 0.09 * k));
       }
       for (let i = 0; i < count; i++) {
         since[i]! += dt;
-        const is = lit.has(i), past = Math.max(since[i]!, 0), flash = is && since[i]! > 0 ? Math.exp(-2.4 * past) : 0;
+        again[i]! += dt;
+        const is = lit.has(i), flash = Math.max(Math.exp(-2.4 * since[i]!), again[i]! < 0 ? 0 : Math.exp(-2.4 * again[i]!));
         on[i]! += ((is ? 1 : 0) - on[i]!) * (1 - Math.exp(-10 * dt));
         // Asleep, a little light still stirs in them. The one the robin would touch next brightens, and when nothing has been
         // touched for a while a light runs along every string: "here, up here".
         const runs = idle > WAITS ? Math.exp(-6 * ((time * 0.42 - (i % 5) * 0.09 + 1) % 1)) : 0;
         const call = is ? 0 : i === near ? 0.75 + 0.25 * Math.sin(time * 9) : 0.05 + 0.04 * Math.sin(time * 1.3 + i * 2.1) + 0.8 * runs;
-        const swing = 0.55 * Math.exp(-1.1 * past) * Math.sin(past * 5.2) + 0.035 * Math.sin(time * 0.8 + i);
+        const swing = 0.55 * Math.exp(-1.1 * since[i]!) * Math.sin(since[i]! * 5.2) + 0.035 * Math.sin(time * 0.8 + i);
         glows[i] = on[i]! * (1 + 1.6 * flash) + 0.22 * call;
         shining.setX(i, on[i]! * (0.8 + 1.8 * flash) + (at[i]!.distanceTo(air.uEye.value) < SEEN ? 0.4 * call : 0));
         for (const { state, slot } of hung) if (slot.has(i)) state.setXYZW(slot.get(i)!, on[i]!, flash, call, swing);
@@ -84,18 +87,19 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
     },
   };
 
-  // The two nearest that are lit shine on everything round them. The third nearest is always too far away to be missed.
+  // The two nearest that are lit shine on everything round them, each only by as much as it is brighter than the third. So none of
+  // them comes on or goes out at once when another becomes one of the two.
   function shineBelow(): void {
     const near = groups.map((group) => {
       const share = group.members.reduce((sum, i) => sum + glows[i]! * Number(lit.has(i)), 0) / group.members.length;
-      return { group, power: share * group.power * smoothstep(-group.p.distanceTo(air.uStar.value), -24, -13) };
+      return { group, power: share * group.power * smoothstep(-group.p.distanceTo(air.uStar.value), -24, 0) };
     }).filter(({ power }) => power > 0).sort((a, b) => b.power - a.power);
     air.uHigh.value.forEach((p, k) => {
       const one = near[k], colour = air.uHighColour.value[k]!.setScalar(0);
       if (!one) return;
       p.copy(one.group.p);
       for (const i of one.group.members) if (lit.has(i)) colour.add(vec(paints[i]!.r, paints[i]!.g, paints[i]!.b).lerp(vec(1, 0.62, 0.28), 0.45).multiplyScalar(1 / one.group.members.length));
-      colour.normalize().multiplyScalar(one.power);
+      colour.normalize().multiplyScalar(one.power - (near[2]?.power ?? 0));
     });
   }
 

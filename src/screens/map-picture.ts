@@ -88,7 +88,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
         const k = 1 - i / 11; // a little beyond the thing
         return { x: p.x * (1 - k * long), y: p.y - 0.4 + 4 * k * Math.abs(k), z: p.z * (1 - k * long) };
       });
-      return road({ way: { id: 'high bough', kind: 'bough', points, half: [0.75] }, points, main: points.map(() => 0), behind: false, high: p.y });
+      return road({ way: { id: 'high bough', kind: 'bough', points, half: [0.75] }, points, main: points.map(() => NaN), behind: false, high: p.y });
     }).join('');
   }
 

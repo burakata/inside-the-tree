@@ -173,13 +173,13 @@ export function spotAt(g: Ground, p: Vec): Spot | null {
   return spotsAt(g, p)[0] ?? null;
 }
 
-/** Whether something solid stands in the straight line from the eye to `at`. What is on the eye's side of its middle is seen. */
+/** Whether something solid stands in the straight line from the eye to `at`. What is on the eye's side of its middle is seen, and a solid whose middle is behind the eye hides nothing. */
 export function hidden(solids: Solid[], eye: Vec, at: Vec): boolean {
   const dx = at.x - eye.x, dz = at.z - eye.z, len2 = dx * dx + dz * dz;
   return solids.some(({ x, z, r, y, high }) => {
     // How far along the line it comes nearest to the middle, as seen from above, and how far either side of that it is inside.
     const nearest = ((x - eye.x) * dx + (z - eye.z) * dz) / len2;
-    if (!(nearest < 1)) return false; // `at` is reached before the middle is, or the line goes straight down
+    if (!(nearest > 0 && nearest < 1)) return false; // the middle is behind the eye or beyond `at`, or the line goes straight down
     const off2 = (eye.x + dx * nearest - x) ** 2 + (eye.z + dz * nearest - z) ** 2;
     if (off2 >= r * r) return false;
     const half = Math.sqrt((r * r - off2) / len2), from = Math.max(nearest - half, 0), to = Math.min(nearest + half, 1);

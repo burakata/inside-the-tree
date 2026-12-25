@@ -9,7 +9,7 @@ import type { Place } from './places/place.ts';
 import { goalOf, keyHelps } from './rules/goal.ts';
 import { beside, hidden } from './rules/ground.ts';
 import { paths } from './rules/path.ts';
-import { newHint, newRobin, reach, ring, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
+import { LIGHTS, newHint, newRobin, reach, ring, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
 import type { Star } from './rules/star.ts';
 import { within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
@@ -74,15 +74,16 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
   function wake(it: Robin): number | null {
     const { camera } = view, eye = camera.position, high = Math.tan((camera.fov * Math.PI) / 360);
     const seen = place.high.flatMap(({ at, r }, i) => {
-      if (progress.rung.includes(i)) return [];
-      const { x, y, deep } = onPicture(camera, at), far = Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z);
+      const far = Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z);
+      if (far > LIGHTS || progress.rung.includes(i)) return [];
+      const { x, y, deep } = onPicture(camera, at);
       return deep > 1 && Math.abs(x) < 1.2 && Math.abs(y) < 1.2 && !hidden(ground.solids ?? [], eye, at) ? [{ i, x, y, r: r / (deep * high), far }] : [];
     });
     const { on, near } = touches(it, seen, camera.aspect);
-    for (const i of ring(progress, on)) {
-      const { string } = place.high[i]!, whole = string !== undefined && place.high.every((one, k) => one.string !== string || progress.rung.includes(k));
-      sound.rings(i, string, whole);
-    }
+    ring(progress, on).forEach((i, n, came) => {
+      const { string } = place.high[i]!, last = !came.slice(n + 1).some((k) => place.high[k]!.string === string); // two can come on at once
+      sound.rings(i, string, last && string !== undefined && place.high.every((one, k) => one.string !== string || progress.rung.includes(k)));
+    });
     return near;
   }
 

@@ -11,7 +11,7 @@ type Bauble = { p: THREE.Vector3; r: number; colour: string; cord: number };
 export type Baubles = { build(lamps: Lamps): THREE.Group; glow(glows: number[]): void; reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, without: THREE.Object3D[]): void };
 
 const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff', '#ff6a1c'];
-const LARGE = ['#ff1c22', '#19b88a', '#ffb02e', '#ff5a8a', '#2f8cff', '#ff1c22', '#ffb02e', '#ff1c22']; // in the order of the place
+export const LARGE = ['#ff1c22', '#19b88a', '#ffb02e', '#ff5a8a', '#2f8cff', '#ff1c22', '#ffb02e', '#ff1c22']; // the colours of the large ones, in the order of the place
 const MIRROR = 256, REST = 10; // one side of the mirror picture is renewed every REST frames, because that frame takes longer
 
 export function createBaubles({ ground, high }: Place, tree: Tree): Baubles {
