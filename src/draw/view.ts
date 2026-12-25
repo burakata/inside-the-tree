@@ -12,16 +12,20 @@ export type View = {
   on: Spot | null; // the piece the view follows
   back: boolean; // the star goes along the piece from its end to its start
   sights: Vec[]; // what it turns towards while the star passes
+  waits: { at: Vec; out: Vec } | null; // somebody in a clearing, where there is no way to follow: forward leads to them, and back out again
   against: number; // seconds the star has been walking towards the view
+  wide: number; // degrees that it is wider than at rest, on a ride
   swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
 };
 
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
+const CLEARING = 18; // metres across
+const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
 export function createView(sights: Vec[] = []): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, against: 0, swung: false };
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: null, against: 0, wide: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -63,9 +67,16 @@ export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number;
 }
 
 // How far the view turns from the way towards something worth seeing: more the closer it is, and never so far that the way is lost.
-function glance(view: View, star: Star, way: number): number {
+// In a clearing where somebody waits: how far to turn, so that forward leads to them and back leads out. `ahead`: how fast the star goes forward.
+function lead({ waits, yaw }: View, star: Star, ahead: number): number {
+  if (!waits || Math.hypot(star.p.x - waits.at.x, star.p.y - waits.at.y, star.p.z - waits.at.z) > CLEARING) return 0;
+  const to = glance([waits.at], star, yaw - PAST), out = turnTo(0, Math.atan2(star.p.x - waits.out.x, star.p.z - waits.out.z) - yaw, 1);
+  return to + (out - to) * smoothstep(-ahead, 0.5, 3); // not from one to the other at once, or the view would tremble when the star walks across
+}
+
+function glance(sights: Vec[], star: Star, way: number): number {
   let turn = 0;
-  for (const { x, y, z } of view.sights) {
+  for (const { x, y, z } of sights) {
     const near = Math.abs(star.p.y - y) < 4 ? smoothstep(-Math.hypot(x - star.p.x, z - star.p.z), -13, -4) : 0;
     turn += clamp(turnTo(0, Math.atan2(x - star.p.x, z - star.p.z) - way, 1), -0.95, 0.95) * near;
   }
@@ -73,12 +84,13 @@ function glance(view: View, star: Star, way: number): number {
 }
 
 export function follow(view: View, g: Ground, star: Star, dt: number): void {
+  widen(view, 0, dt);
   choose(view, g, star);
   const speed = Math.hypot(star.v.x, star.v.z), f = heading(view);
 
   // Whoever walks towards the view for a while is on the way back: the view swings round behind the star.
   // Not when the player has turned the view by hand: then the star only walks where they look.
-  const towards = speed > 3 && Math.abs(view.look.x) < 1 && (star.v.x * f.x + star.v.z * f.z) / speed < -0.7;
+  const ahead = star.v.x * f.x + star.v.z * f.z, towards = speed > 3 && Math.abs(view.look.x) < 1 && ahead / speed < -0.7;
   view.against = towards ? view.against + dt : 0;
   const onWay = view.on !== null && (view.on.along.x !== 0 || view.on.along.z !== 0);
   if (onWay && view.against > TURN_ROUND && !view.swung) {
@@ -90,7 +102,7 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
   // In a clearing there is no way to follow: the view turns gently after a star that walks across it.
   const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
-  const way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = onWay ? way + glance(view, star, way) : view.yaw + aside * 0.6;
+  const way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = onWay ? way + glance(view.sights, star, way) : view.yaw + aside * 0.6 + lead(view, star, ahead);
   view.yaw = turnTo(view.yaw, want, eased(speed > 0.5 ? 2.3 : 1, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
@@ -138,6 +150,38 @@ export function lookAround(view: View, x: number, y: number): void {
   view.look.y = clamp(view.look.y + y * 0.004, -0.24, 0.95); // any lower and the eye would be under the snow
 }
 
+/** On a ride: close behind the shell and low, banking with it, and wider the faster it goes. It looks into the bend, towards `ahead`. `calm`: for whoever has told their computer that things should move less. */
+export function ride(view: View, { p, along, speed }: { p: Vec; along: Vec; speed: number }, ahead: Vec, roll: number, calm: boolean, dt: number): void {
+  const { camera } = view, x = ahead.x - p.x, z = ahead.z - p.z;
+  view.yaw = turnTo(view.yaw, Math.hypot(x, z) > 3 ? Math.atan2(x, z) : Math.atan2(along.x, along.z), eased(calm ? 2.6 : 4, dt));
+  view.look.x *= Math.exp(-0.9 * dt);
+  view.look.y *= Math.exp(-0.9 * dt);
+  const yaw = view.yaw + view.look.x, f = vec(Math.sin(yaw), 0, Math.cos(yaw)), high = 2.75 + 5 * Math.max(view.look.y, -0.2);
+  eye.set(p.x, p.y + high - along.y * 4.6, p.z).addScaledVector(f, -6.2);
+  aim.set(p.x, p.y + 1.25 + along.y * 4.5, p.z).addScaledVector(f, 5);
+  camera.position.lerp(eye, eased(9, dt));
+  aimed.lerp(aim, eased(11, dt));
+  camera.lookAt(aimed);
+  if (!calm) camera.rotateZ(-roll * 0.42);
+  widen(view, calm ? 0 : clamp((speed - 9) * 0.85, 0, 14), dt);
+}
+
+/** After a ride: it looks for the way again. */
+export function arrive(view: View): void {
+  Object.assign(view, { on: null, back: false, against: 0, swung: false });
+}
+
+function widen(view: View, to: number, dt: number): void {
+  if (Math.abs(view.wide - to) < 0.01) return;
+  view.wide += (to - view.wide) * eased(2.4, dt);
+  zoom(view);
+}
+
+function zoom({ camera, wide }: View): void {
+  camera.fov = 55 * (1 + 0.25 * (1 - smoothstep(camera.aspect, 0.6, 1.2))) + wide;
+  camera.updateProjectionMatrix();
+}
+
 // Back behind the star at once, after the view has been somewhere else.
 export function rejoin(view: View, star: Star): void {
   place(view, star, 1);
@@ -153,8 +197,6 @@ export function settle(view: View, g: Ground, star: Star): void {
 }
 
 export function resize(view: View, wide: number, high: number): void {
-  const { camera } = view;
-  camera.aspect = wide / high;
-  camera.fov = 55 * (1 + 0.25 * (1 - smoothstep(camera.aspect, 0.6, 1.2)));
-  camera.updateProjectionMatrix();
+  view.camera.aspect = wide / high;
+  zoom(view);
 }

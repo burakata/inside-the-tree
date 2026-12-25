@@ -13,13 +13,14 @@ const LEAST = { scale: 0.5, share: 0.5 };
 const SETTLING = 1.5, EVERY = 0.5; // seconds: before the first measurement, and between two
 const PATIENCE = 3, LONGEST = 60; // seconds of ease before drawing more
 
-export type Quality = { scale: number; watch(seconds: number): void };
+/** `most`: no sharper than this, however easy it is just now. */
+export type Quality = { scale: number; watch(seconds: number, most?: number): void };
 
 export function createQuality(changed: () => void): Quality {
   let frames: number[] = [], sum = 0, settled = 0, calm = 0, patience = PATIENCE, trying = false;
   const quality: Quality = {
     scale: BEGIN, // of the full size of the window, in each direction
-    watch(seconds) {
+    watch(seconds, most = 1) {
       seconds = Math.min(seconds, 0.05); // one late frame is something else holding the page up; many of them still count
       if (settled < SETTLING) {
         settled += seconds;
@@ -36,7 +37,7 @@ export function createQuality(changed: () => void): Quality {
       frames = [];
       sum = 0;
       if (time > screen * SLOW) less(time > VERY_SLOW);
-      else if (calm >= patience) more();
+      else if (calm >= patience) more(most);
     },
   };
   const less = (much: boolean) => {
@@ -48,10 +49,10 @@ export function createQuality(changed: () => void): Quality {
     else return;
     changed();
   };
-  const more = () => {
+  const more = (most: number) => {
     calm = 0;
     if (detail.share < 1) detail.share = Math.min(1, detail.share + 0.1);
-    else if (quality.scale < 1) quality.scale = Math.min(1, quality.scale * 1.06);
+    else if (quality.scale < most) quality.scale = Math.min(most, quality.scale * 1.06);
     else return;
     trying = true;
     changed();

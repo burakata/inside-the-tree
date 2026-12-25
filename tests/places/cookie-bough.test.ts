@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { beside, BODY, hidden, hold, spotAt, spotsAt } from '../../src/rules/ground.ts';
+import { stepsIn } from '../../src/rules/ride.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
 import { canGive, fresh, HAND, lying, uncover } from '../../src/rules/wishes.ts';
 
-const { ground, houses, cookies, gate, things, residents, oven, bulbs, high, mainLength } = cookieBough, solids = ground.solids!;
+const { ground, houses, cookies, gate, things, residents, oven, bulbs, high, mainLength, ride } = cookieBough, solids = ground.solids!;
 
 test('whoever walks at a thing from any side never ends up inside it', () => {
   for (const { x, z, r, y } of solids.slice(0, -1)) {
@@ -105,4 +106,57 @@ test('with two players the plain button lies well above the main way beside it',
   const q = ground.ways.filter((w) => w.main !== undefined).flatMap((w) => w.points).sort((a, b) => flat(a) - flat(b))[0]!;
   const up = at.y - spotAt(ground, { ...q, y: q.y + 0.4 })!.y;
   assert.ok(up >= 3, `only ${up.toFixed(2)} above`);
+});
+
+// How far p is from the nearest place on the garland.
+const offGarland = (p: { x: number; y: number; z: number }) => Math.min(...ride.points.slice(1).map((b, i) => {
+  const a = ride.points[i]!, x = b.x - a.x, y = b.y - a.y, z = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.y - a.y) * y + (p.z - a.z) * z) / (x * x + y * y + z * z || 1)));
+  return Math.hypot(p.x - a.x - x * t, p.y - a.y - y * t, p.z - a.z - z * t);
+}));
+
+test('the star steps into the shell from the rim of the clearing, and from nowhere else', () => {
+  const shell = ride.points[0]!, clearing = ground.pads.find((pad) => pad.id === 'clearing')!;
+  assert.equal(spotAt(ground, shell), null, 'the shell stands where one can walk');
+  assert.equal(stepsIn(ride, clearing.at), false, 'from the middle of the clearing');
+  for (const way of ground.ways) assert.ok(!way.points.some((p) => stepsIn(ride, p)), `from ${way.id}`);
+  const star = newStar(clearing.at);
+  for (let time = 0; time < 5 && !stepsIn(ride, star.p); time += 1 / 60) {
+    const x = shell.x - star.p.x, z = shell.z - star.p.z, far = Math.hypot(x, z);
+    stepStar(star, { x: x / far, z: z / far, jump: false }, ground, 1 / 60);
+  }
+  assert.ok(stepsIn(ride, star.p) && !star.air, `not reached: ${JSON.stringify(star.p)}`);
+});
+
+test('the shell stands outside the walkable places at the end too', () => {
+  assert.equal(spotAt(ground, ride.points.at(-1)!), null);
+});
+
+test('the garland keeps clear of the ways and the pads, but for its two ends', () => {
+  const walkable = [
+    ...ground.ways.flatMap((way) => way.points.map((p, i) => ({ id: way.id, p, half: way.half[i]! }))),
+    ...ground.pads.map((pad) => ({ id: pad.id, p: pad.at, half: pad.r })),
+  ];
+  const along = [0];
+  for (let i = 1; i < ride.points.length; i++) {
+    const a = ride.points[i - 1]!, b = ride.points[i]!;
+    along.push(along[i - 1]! + Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
+  }
+  for (const [i, p] of ride.points.entries()) {
+    if (along[i]! <= 12 || along.at(-1)! - along[i]! <= 12) continue;
+    for (const { id, p: q, half } of walkable) {
+      const far = Math.hypot(Math.max(0, Math.hypot(p.x - q.x, p.z - q.z) - half), p.y - q.y);
+      assert.ok(far >= 5, `${far.toFixed(2)} from ${id}, ${along[i]!.toFixed(0)} m down the garland`);
+    }
+  }
+});
+
+test('the bulbs of the ride are in order of time, and none at its very start or end', () => {
+  const times = ride.bulbs.map((bulb) => bulb.t);
+  assert.ok(times.every((t, i) => i === 0 || t >= times[i - 1]!), 'out of order');
+  assert.ok(times[0]! > 2 && times.at(-1)! <= ride.seconds - 2, `${times[0]} to ${times.at(-1)}`);
+});
+
+test('nothing that hangs high is in the way of the ride', () => {
+  for (const [i, { at, r }] of high.entries()) assert.ok(offGarland(at) >= 3.5 + r, `${i} is ${offGarland(at).toFixed(2)} from the garland`);
 });

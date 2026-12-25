@@ -85,3 +85,18 @@ test('a computer that shows three frames a second gets less to draw too', () => 
   run(quality, 3, 40);
   assert.ok(quality.scale < before, `still ${quality.scale}`);
 });
+
+test('on a ride it draws less when it must, and never more than when the ride began', () => {
+  detail.share = 1;
+  const quality = createQuality(() => {}), began = quality.scale, ride = (frames: number, seconds: number) => {
+    for (let time = 0; time < seconds; time += 1 / frames) quality.watch(1 / frames, began);
+  };
+  ride(60, 20); // an empty stretch, where more would be easy
+  assert.equal(quality.scale, began);
+  ride(40, 1.5);
+  assert.ok(quality.scale < began, `still ${quality.scale}`);
+  ride(60, 60);
+  assert.equal(quality.scale, began);
+  run(quality, 60, 20);
+  assert.ok(quality.scale > began, 'and as before once it is over');
+});

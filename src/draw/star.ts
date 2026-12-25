@@ -2,15 +2,18 @@
 import * as THREE from 'three';
 import { WALK, type Star, type StarEvent } from '../rules/star.ts';
 import { AIR, air } from './shade.ts';
+import { lerp } from './shapes.ts';
 import { haze } from './spark.ts';
 
-export type StarFigure = { root: THREE.Group; hat: THREE.Object3D; show(star: Star, events: StarEvent[], points: number, dt: number): void }; // points: how many of its points glow
+export type StarFigure = { root: THREE.Group; hat: THREE.Object3D; show(star: Star, events: StarEvent[], points: number, seat: Seat | null, dt: number): void }; // points: how many of its points glow. seat: while it rides
+export type Seat = { pitch: number; roll: number; low: number }; // how far what it sits in is tilted forwards and to its right, and how low it has sat down, from 0 to 1
 
 const POINTS = 5, AROUND = 120, RINGS = 16, WAIST = 0.56, THICK = 0.4;
 const TIP = Math.PI / 2 - (Math.PI * 2) / POINTS; // where the first point to glow is: the one on the right, seen from the front
 
 export function createStar(): StarFigure {
   const root = new THREE.Group(), body = new THREE.Group(), tip = haze('#ffd27a');
+  root.rotation.order = 'YXZ';
   const glow = glowing();
   const star = new THREE.Mesh(starShape(), glow);
   star.scale.setScalar(0.66);
@@ -27,14 +30,14 @@ export function createStar(): StarFigure {
   return {
     root,
     hat,
-    show({ p, v, air: flying, face: turn, stride, shine }, events, points, dt) {
+    show({ p, v, air: flying, face: turn, stride, shine }, events, points, seat, dt) {
       const time = air.uTime.value, speed = Math.hypot(v.x, v.z), move = Math.min(speed / WALK, 1), swing = Math.sin(stride);
       if (events.includes('jump') || events.includes('bounce')) squash = -0.2;
       if (events.includes('land')) squash = 0.3;
       squash *= Math.exp(-7 * dt);
       still = move > 0.1 || flying ? 0 : still + dt;
       root.position.set(p.x, p.y, p.z);
-      root.rotation.y = turn;
+      root.rotation.set(seat ? seat.pitch : 0, turn, seat ? seat.roll : 0);
       body.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
       body.position.y = flying ? 0 : Math.abs(swing) * 0.13 * move + Math.sin(time * 2.2) * 0.02 * Math.min(still, 1);
       body.rotation.set(move * 0.13, 0, swing * 0.07 * move + Math.sin(time * 1.1) * 0.03 * Math.min(still, 1));
@@ -42,6 +45,11 @@ export function createStar(): StarFigure {
         const side = i ? -1 : 1;
         leg.rotation.x = flying ? side * 0.45 + Math.sin(time * 9 + i * 2) * 0.15 : side * swing * 0.85 * move;
       });
+      if (seat) { // leaning back, its feet in front
+        body.position.y += 0.06 * seat.low; // so high that it is seen over the mouse behind it
+        body.rotation.x -= 0.3 * seat.low;
+        for (const leg of legs) leg.rotation.x = lerp(leg.rotation.x, -1.3 + 0.05 * Math.sin(time * 11), seat.low);
+      }
       face.blink(time % 3.7 < 0.12);
       glow.uniforms.uHot!.value = Math.min(shine, 1);
       lit += (points - lit) * (1 - Math.exp(-1.5 * dt));

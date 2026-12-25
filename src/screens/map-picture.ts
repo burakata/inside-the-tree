@@ -36,7 +36,8 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
     return { x: x * scale + aside, y: (y - lift * look.high) * scale + below };
   };
   const line = (points: Vec[], lift = 0) => through(points.map((p) => on(p, lift)));
-  const put = (p: Vec, size: number, picture: string, thin = 1) => `<g transform="translate(${at(on(p))}) scale(${n(size * u * thin)} ${n(size * u)})">${picture}</g>`;
+  const put = (p: Vec, size: number, picture: string, thin = 1) => set(on(p), size, picture, thin);
+  const set = (p: Point, size: number, picture: string, thin = 1) => `<g transform="translate(${at(p)}) scale(${n(size * u * thin)} ${n(size * u)})">${picture}</g>`;
   const middle = on({ x: 0, y: 0, z: 0 }).x, half = TRUNK * scale;
 
   // Side ways come first, so that the main way lies over the place where they leave it.
@@ -198,12 +199,13 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
 
   // Where to go, and the star itself on top of everything. Where the two are close, the bubble leans away from the star.
   function marks(): string {
-    const to = on(goal.at), me = on(star), close = Math.abs(to.x - me.x) < 70 * u && me.y - to.y < 60 * u && to.y - me.y < 90 * u;
+    const inside = (x: number, all: number) => Math.min(Math.max(x, 24 * u), all - 24 * u); // the garland hangs beside the ways, and on a tall map outside the picture
+    const to = on(goal.at), it = on(star), me = { x: inside(it.x, wide), y: inside(it.y, high) }, close = Math.abs(to.x - me.x) < 70 * u && me.y - to.y < 60 * u && to.y - me.y < 90 * u;
     const lean = close ? (to.x < me.x ? -44 : 44) : 0, i = place.things.findIndex((thing) => thing.id === goal.id);
     const wanted = goal.id === null ? TWINKLE : i < 0 ? CHILD : button(SUGAR[i % SUGAR.length]!);
     const bubble = `<g class="bob"><path d="M0 -4Q${lean * 0.5 - 9} -18 ${lean - 15} -32L${lean + 15} -32Q${lean * 0.5 + 9} -18 0 -4Z" fill="var(--cotton)"/>
       <circle cx="${lean}" cy="-46" r="22" fill="var(--cotton)"/><g transform="translate(${lean} -46)">${wanted}</g></g>`;
-    return put(goal.at, 1.1, `<circle class="halo" r="58" fill="url(#glow)"/><ellipse class="ring" rx="26" ry="${n(26 * look.deep)}" fill="none" stroke="#fff3cf" stroke-width="3.4"/>${bubble}`) + put(star, 1.15, `<g class="bob">${STAR}</g>`);
+    return put(goal.at, 1.1, `<circle class="halo" r="58" fill="url(#glow)"/><ellipse class="ring" rx="26" ry="${n(26 * look.deep)}" fill="none" stroke="#fff3cf" stroke-width="3.4"/>${bubble}`) + set(me, 1.15, `<g class="bob">${STAR}</g>`);
   }
 }
 

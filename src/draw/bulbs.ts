@@ -120,7 +120,7 @@ const bulbMaterial = (own: boolean) => new THREE.ShaderMaterial({
         vCall = iState.z;
       #else
         vOn = lit(iWhen);
-        vFlash = exp(-max(0.0, uFront - iWhen) * 0.35) * step(iWhen, uFront);
+        vFlash = exp(-max(0.0, since(iWhen)) * 0.35) * step(0.0, since(iWhen));
       #endif
       vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
       vP = w.xyz;
@@ -184,7 +184,7 @@ export function drawHalos(halos: Halo[], own = false): THREE.Points {
           float on = aOn, flash = 0.0;
         #else
           float on = aMore.y < 0.0 ? 1.0 : lit(aMore.y);
-          float flash = aMore.y < 0.0 ? 0.0 : exp(-max(0.0, uFront - aMore.y) * 0.3) * step(aMore.y, uFront);
+          float flash = aMore.y < 0.0 ? 0.0 : exp(-max(0.0, since(aMore.y)) * 0.3) * step(0.0, since(aMore.y));
         #endif
         float d = length(position - uEye);
         vC = aColour * on * (1.0 + flash * 1.5) * exp(-d * 0.009) * smoothstep(0.8, 5.0, d) * clearOf(position);
