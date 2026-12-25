@@ -51,6 +51,25 @@ for (const [who, address] of [['alone', '?test'], ['with two players', '?test&pl
   });
 }
 
+test('the robin lands on the hat, however long a picture takes', async (t) => {
+  const g = await openGame({ address: '?test', every: 1 }); t.after(g.close);
+  const { page, errors } = g;
+  await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
+  await put(page, beside(ground, 90, 0).p);
+  await watch(page);
+  await page.evaluate(() => { window.GAME.hint.quiet = 0; }); // or it would soon be off to show the way
+  await page.keyboard.press('KeyW', { delay: 100 });
+  await page.waitForFunction(() => window.SEEN.times > 15, null, { timeout: 60_000 });
+  const off = await page.evaluate(() => {
+    const { world, view } = window.GAME, [bird, hat] = [world.robin.root.children[0].position, world.hat].map((p) => p.clone().project(view.camera));
+    return Math.hypot(bird.x - hat.x, bird.y - hat.y); // on the picture, because it is drawn nearer to the eye than it is
+  });
+  assert.ok(off < 0.2, `it is ${off.toFixed(2)} from the hat`);
+  const { x, y } = await page.evaluate(() => window.SEEN);
+  assert.ok(x < 0.95 && y < 0.95, `it has been at ${x.toFixed(2)}, ${y.toFixed(2)}`);
+  assert.deepEqual(errors, []);
+});
+
 test('the robin stays in the picture while it shows a way back and the star walks on', async (t) => {
   const { page, errors } = await open(t, '?test'), { keyboard } = page;
   await put(page, beside(ground, 280, 0).p);
