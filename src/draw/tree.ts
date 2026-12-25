@@ -24,12 +24,13 @@ const FRAMING: [number, number, number, number, number, number][] = [
   [196, 33, 62, 0.02, 0.2, 1.3], [222, 31, 70, 0.03, -0.2, 1.2], [172, 32, 60, 0.04, 0.3, 1.1],
 ];
 
-export function createTree(ground: Ground, whenLit: (p: THREE.Vector3, near: number) => number): Tree { // near: how far it is to the nearest way
+export function createTree(ground: Ground, garland: Vec[], whenLit: (p: THREE.Vector3, near: number) => number): Tree { // garland: it is kept free as well. near: how far it is to the nearest way
   const { roll } = dice(20261224);
   const walked: Vec[] = [...ground.ways.flatMap((way) => way.points.filter((_, i) => i % 3 === 0)), ...ground.pads.map((pad) => pad.at)];
   const clear = (p: Vec) => Math.min(...walked.map((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)));
   // Above the way there has to be room for the view, and for the needles that hang down.
-  const inTheWay = (p: Vec) => walked.some((q) => Math.hypot(p.x - q.x, (p.y - q.y) * (p.y > q.y ? 0.62 : 1), p.z - q.z) < 5.4);
+  const passed = garland.filter((_, i) => i % 3 === 0), kept = [...walked, ...passed], beside = (p: Vec) => passed.some((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 14);
+  const inTheWay = (p: Vec) => kept.some((q) => Math.hypot(p.x - q.x, (p.y - q.y) * (p.y > q.y ? 0.62 : 1), p.z - q.z) < 5.4);
   const boughs = findBoughs();
   const bulbs: Bulb[] = boughs.flatMap((bough) => {
     let colour = Math.floor(roll(0, 7));
@@ -50,7 +51,7 @@ export function createTree(ground: Ground, whenLit: (p: THREE.Vector3, near: num
       root.add(new THREE.Mesh(lamps.bake(join(boughs.map((bough) => snowOn(bough, (i) => size(bough, i))))), solid('snow', { bothSides: true })));
       for (const bough of boughs) for (const group of twigsOn(bough, roll)) {
         const nearest = Math.min(...group.map(({ p }) => clear(p)));
-        const mesh = needles.plant(group, nearest < 11 ? 'close' : nearest < 24 ? 'near' : 'far');
+        const mesh = needles.plant(group, nearest < 11 ? 'close' : nearest < 24 || group.some(({ p }) => beside(p)) ? 'near' : 'far');
         if (mesh) root.add(mesh);
       }
       return root;

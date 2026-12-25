@@ -24,20 +24,29 @@ export function always({ mesh }: Note): void {
 /** Which picture to show: 0 with every key up, then one after the other goes down. */
 export const pressed = (time: number, keys: number) => (time % EVERY < DOWN ? 1 + (Math.floor(time / EVERY) % keys) : 0);
 
-/** The star's one button, above it: the E key, or on a controller the round one on the left. */
-export function createPress(): Press {
-  const note = createNote(4), { mesh, pen, picture, drawn } = note;
+// What the star's player can be asked to do: use the one button, or lean to both sides. `keys`: how many of them go down in turn.
+const ASKS = {
+  act: { keys: 1, bright: ['E'], pad: (pen: CanvasRenderingContext2D, down: number) => controller(pen, BRIGHT, 2, down) }, // on a controller the round one on the left
+  lean: { keys: 2, bright: ['A', 'D'], pad: (pen: CanvasRenderingContext2D, down: number) => controller(pen, BRIGHT, 'stick', [0, 3, 1][down]!) },
+};
+
+/** What the star's player can press, above the star. */
+export function createPress(asks: keyof typeof ASKS = 'act'): Press {
+  const { keys, bright, pad: onPad } = ASKS[asks], count = keys + 1, note = createNote(2 * count), { mesh, pen, picture, drawn } = note;
   always(note);
-  [0, DEEP].forEach((down, i) => {
-    pen.setTransform(1, 0, 0, 1, 0, i * HIGH);
-    paper(pen);
-    ['A', 'S', 'D'].forEach((letter, k) => key(pen, 172 + k * GAP, LOWER, 0, QUIET, letter));
-    key(pen, 172 + GAP - 28, UPPER, 0, QUIET, 'W');
-    key(pen, 172 + GAP * 2 - 28, UPPER, down, BRIGHT, 'E');
-    pen.setTransform(1, 0, 0, 1, 0, (i + 2) * HIGH);
-    paper(pen);
-    controller(pen, BRIGHT, 2, down);
+  const row = (letters: string[], x: number, y: number, down: number) => letters.forEach((letter, k) => {
+    const lit = bright.indexOf(letter);
+    key(pen, x + k * GAP, y, lit >= 0 && down === lit + 1 ? DEEP : 0, lit >= 0 ? BRIGHT : QUIET, letter);
   });
+  for (let down = 0; down < count; down++) {
+    pen.setTransform(1, 0, 0, 1, 0, down * HIGH);
+    paper(pen);
+    row(['A', 'S', 'D'], 172, LOWER, down);
+    row(['W', 'E'], 172 + GAP - 28, UPPER, down);
+    pen.setTransform(1, 0, 0, 1, 0, (down + count) * HIGH);
+    paper(pen);
+    onPad(pen, down);
+  }
   drawn();
   let size = 0;
 
@@ -46,7 +55,7 @@ export function createPress(): Press {
     show(p, eye, shown, pad, time, dt) {
       size += ((shown ? 1 : 0) - size) * (1 - Math.exp(-8 * dt));
       mesh.visible = size > 0.02;
-      picture.value = (pad ? 2 : 0) + pressed(time, 1);
+      picture.value = (pad ? count : 0) + pressed(time, keys);
       mesh.position.copy(p);
       mesh.scale.setScalar(clamp(p.distanceTo(eye) * 0.26, 1.6, 3) * Math.max(size, 0.001));
     },

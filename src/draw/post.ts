@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { air } from './shade.ts';
 
-export type Post = { target: THREE.WebGLRenderTarget; size(wide: number, high: number): void; finish(camera: THREE.PerspectiveCamera): void };
+export type Post = { target: THREE.WebGLRenderTarget; size(wide: number, high: number): void; rush: { value: number }; finish(camera: THREE.PerspectiveCamera): void }; // rush: how much the edge of the picture streams past, from 0 to 1
 
 const LEVELS = 6;
 const COMMON = 'varying vec2 vUv; uniform sampler2D uPicture; uniform vec2 uPixel;';
@@ -52,9 +52,9 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       gl_FragColor = vec4(texture2D(uOwn, vUv).rgb + c / 16.0 * 0.9, 1.0);
     }`, { uOwn: { value: null } });
 
-  const last = step(/* glsl */ `
+  const rush = { value: 0 }, last = step(/* glsl */ `
     uniform sampler2D uHalf, uQuarter, uGlow, uDepth;
-    uniform float uTime, uNear, uFar;
+    uniform float uTime, uNear, uFar, uRush;
     float distanceAt(vec2 u) { return uNear * uFar / (uFar - texture2D(uDepth, u).r * (uFar - uNear)); }
     // Keeps the hue of bright lights: a red bulb stays red instead of turning white.
     vec3 curve(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
@@ -82,6 +82,11 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       vec2 middle = vUv - 0.5;
       float edge = dot(middle, middle), away = distanceAt(vUv);
       vec3 c = smoothed(vUv);
+      if (uRush > 0.01) {
+        float much = uRush * smoothstep(0.02, 0.34, edge);
+        for (int i = 1; i < 7; i++) c += min(texture2D(uHalf, vUv - middle * float(i) * 0.017 * much).rgb, vec3(6.0)) * much;
+        c /= 1.0 + 6.0 * much;
+      }
       float soft = max(smoothstep(34.0, 130.0, away) * 0.8, smoothstep(3.0, 1.2, away));
       vec3 half1 = texture2D(uHalf, vUv).rgb, quarter = vec3(0.0);
       for (int i = 0; i < 4; i++) {
@@ -99,12 +104,13 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       c = pow(c, vec3(1.0 / 2.2));
       c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 91.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.014;
       gl_FragColor = vec4(c, 1.0);
-    }`, { uHalf: { value: null }, uQuarter: { value: null }, uGlow: { value: null }, uDepth: { value: null }, uTime: air.uTime, uNear: { value: 0.1 }, uFar: { value: 100 } });
+    }`, { uHalf: { value: null }, uQuarter: { value: null }, uGlow: { value: null }, uDepth: { value: null }, uRush: rush, uTime: air.uTime, uNear: { value: 0.1 }, uFar: { value: 100 } });
 
   const light = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' as const, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   let down: THREE.WebGLRenderTarget[] = [], up: THREE.WebGLRenderTarget[] = [];
   const post: Post = {
     target: new THREE.WebGLRenderTarget(1, 1),
+    rush,
     size(wide, high) {
       post.target.depthTexture?.dispose();
       for (const old of [post.target, ...down, ...up]) old.dispose();

@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createView, follow, inTheWorld, lookAround, settle } from '../../src/draw/view.ts';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { spotsAt, type Vec } from '../../src/rules/ground.ts';
+import { beside, spotsAt, type Vec } from '../../src/rules/ground.ts';
+import { STEP_IN } from '../../src/rules/ride.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
 
-const { ground, start } = cookieBough, STEP = 1 / 60;
+const { ground, start, ride, mainLength } = cookieBough, STEP = 1 / 60;
 const FORWARD = { x: 0, y: 1 }, BACK = { x: 0, y: -1 };
 
 // Holds one direction until the star is in `goal`, and gives the seconds it took.
@@ -182,3 +183,22 @@ test('dragging never puts the eye under the snow', () => {
     }
   }
 });
+
+// Found by playing: forward led past the mouse to the far edge of the clearing, and back from the mouse to another one.
+for (const near of [9, 6, 4, STEP_IN]) {
+  test(`in the clearing forward leads to the mouse, and back leads out again from ${near} m before it`, () => {
+    const star = newStar(ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-40)!), view = createView(), at = ride.points[0]!, far = () => Math.hypot(star.p.x - at.x, star.p.z - at.z);
+    view.waits = { at, out: beside(ground, mainLength - 5, 0).p };
+    settle(view, ground, star);
+    const hold = (keys: { x: number; y: number }, there: () => boolean) => {
+      for (let time = 0; time < 12; time += STEP) {
+        stepStar(star, { ...inTheWorld(view, ground, star, keys), jump: false }, ground, STEP);
+        follow(view, ground, star, STEP);
+        if (there()) return true;
+      }
+      return false;
+    };
+    assert.ok(hold(FORWARD, () => far() < near), `it stopped ${far().toFixed(1)} m away`);
+    assert.ok(hold(BACK, () => far() > 25), `it is still ${far().toFixed(1)} m away`);
+  });
+}

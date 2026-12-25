@@ -1,12 +1,14 @@
 // The air and the light everything in the tree shares, and the materials of all solid things.
 import * as THREE from 'three';
 
+export const BY_RIDE = 5000; // a `when` from here on waits for the ride, and says how many metres down the garland
 const MARKS = 4; // posts that throw a shadow at one time
 
 // Values every material reads. main.ts and world.ts set them once in each frame.
 export const air = {
   uTime: { value: 0 },
   uFront: { value: -10 }, // how far along the lights have come on
+  uRide: { value: 0 }, // the same for the boughs beside the garland, whose lights come on when a ride passes them: from BY_RIDE on
   uPower: { value: 1 }, // how brightly the star shines
   uStar: { value: new THREE.Vector3() },
   uEye: { value: new THREE.Vector3() },
@@ -51,7 +53,7 @@ const noise = (() => {
 export const uNoise = { value: noise };
 
 export const AIR = /* glsl */ `
-  uniform float uTime, uFront, uPower, uPixels;
+  uniform float uTime, uFront, uRide, uPower, uPixels;
   uniform vec3 uStar, uEye, uHigh[2], uHighColour[2];
   // What the air looks like in a direction: dark below, blue moonlight above.
   vec3 airColour(vec3 way) {
@@ -86,8 +88,9 @@ export const AIR = /* glsl */ `
     float t = clamp(dot(p - uEye, line) / dot(line, line), 0.0, 1.0);
     return min(mix(smoothstep(0.5, 1.3, distance(p, uEye + line * t)), 1.0, smoothstep(0.7, 0.82, t)), smoothstep(0.5, 1.5, distance(p, uEye)));
   }
-  float lit(float when) { return smoothstep(-1.2, 1.2, uFront - when); } // a bulb
-  float reached(float when) { return smoothstep(-2.5, 4.5, uFront - when); } // what it shines on: slower, or its light has a hard edge
+  float since(float when) { return (when < ${BY_RIDE.toFixed(1)} ? uFront : uRide) - when; } // how many metres ago its light has come on
+  float lit(float when) { return smoothstep(-1.2, 1.2, since(when)); } // a bulb
+  float reached(float when) { return smoothstep(-2.5, 4.5, since(when)); } // what it shines on: slower, or its light has a hard edge
 `;
 
 const VERTEX = /* glsl */ `
