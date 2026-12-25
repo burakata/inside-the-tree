@@ -10,6 +10,7 @@ const LEAST = 45, LONGEST = 10, LIMIT = 75; // seconds the walk may take
 const began = performance.now();
 const game = await openGame({ address: '?test', width: 1920, height: 1080 });
 try {
+  await game.page.evaluate(() => navigator.wakeLock.request('screen')); // the picture stands still for up to a second when Windows switches the screen off
   await game.page.waitForSelector('body[data-ready]', { timeout: 60000 });
   const opened = (performance.now() - began) / 1000;
   await game.page.waitForTimeout(3000); // the game finds out how much this computer can draw

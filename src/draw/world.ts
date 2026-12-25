@@ -59,6 +59,8 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     const group = needles.plant(twigs, 'close');
     if (group) scene.add(group);
   }
+  scene.add(needles.gather()); // before the room, whose own needles are only painted once
+  scene.onBeforeRender = needles.choose;
   scene.add(createRoom(renderer, needles), drawBulbs(garland.bulbs, 14), drawBulbs(tree.bulbs, 7), drawHalos([
     ...garland.bulbs.map((bulb) => ({ ...bulb, size: 2.5, power: 0.40 })),
     ...tree.bulbs.map((bulb) => ({ ...bulb, size: 4.2 * bulb.size, power: 0.34 })),
@@ -73,10 +75,11 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   const quality = createQuality(() => resize(wide, high));
   function resize(w: number, h: number) {
     [wide, high] = [w, h];
-    const scale = Math.min(window.devicePixelRatio, 1.5) * quality.scale;
+    const scale = Math.min(window.devicePixelRatio, 1.5) * quality.scale, across = Math.round(w * scale), up = Math.round(h * scale);
+    if (post.target.width === across && post.target.height === up) return; // only the needles have changed. Making the pictures anew costs a frame or two
     renderer.setPixelRatio(1);
-    renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
-    post.size(Math.round(w * scale), Math.round(h * scale));
+    renderer.setSize(across, up, false);
+    post.size(across, up);
     air.uPixels.value = h * scale;
   }
 
