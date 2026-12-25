@@ -9,6 +9,7 @@ import { createBaubles } from './baubles.ts';
 import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
 import { createCookies } from './cookies.ts';
 import { createFlight, type Flight } from './flight.ts';
+import { createHigh } from './high.ts';
 import { createLamps } from './lamps.ts';
 import { createLife } from './life.ts';
 import { createNeedles, detail } from './needles.ts';
@@ -39,7 +40,7 @@ export type World = {
 const LATER = 1000; // the rest of the tree lights up long after the neighbourhood
 const HERE = 24; // a bough this near to a way belongs to the neighbourhood. No less than a lamp reaches
 
-export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: Errand): World {
+export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: Errand, players: 1 | 2): World {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.ts does the colour
   const scene = new THREE.Scene(), lamps = createLamps(), centre = place.ground.pads.at(-1)!.at;
 
@@ -52,13 +53,15 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), ways = createWays(place.ground, [...town.mounds, ...life.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place.ground, tree);
+  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), ways = createWays(place.ground, [...town.mounds, ...life.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), hat = vec();
   scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), cookies.build(), baubles.build(lamps), star.root, things.root, life.root, robin.root, smoke.points);
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
     if (group) scene.add(group);
   }
+  const work = players === 2 ? createHigh(place, COLOURS, lamps, needles) : null; // the second player's
+  if (work) scene.add(work.root);
   scene.add(needles.gather()); // before the room, whose own needles are only painted once
   scene.onBeforeRender = needles.choose;
   scene.add(createRoom(renderer, needles), drawBulbs(garland.bulbs, 14), drawBulbs(tree.bulbs, 7), drawHalos([
@@ -100,6 +103,10 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.
       air.uStar.value.set(who.p.x, who.p.y + 0.95, who.p.z).lerp(life.child, away);
       air.uPower.value = lerp(1 + granted.length * 0.35 + Math.min(who.shine, 1) * 2.4, 0.45, away) + Math.sin(air.uTime.value * 3) * 0.03;
+      if (work) {
+        work.show(progress.rung, helper.wakes, dt);
+        baubles.glow(work.glows);
+      }
       air.uGround.value = lerp(spot?.y ?? who.p.y, life.child.y - 0.7, away);
       const near = [...garland.posts].sort((a, b) => a.distanceToSquared(air.uStar.value) - b.distanceToSquared(air.uStar.value));
       air.uPosts.value.forEach((post1, i) => post1.copy(near[i]!));

@@ -7,9 +7,9 @@ import type { World } from './draw/world.ts';
 import { ARROWS, type Keys } from './keys.ts';
 import type { Place } from './places/place.ts';
 import { goalOf, keyHelps } from './rules/goal.ts';
-import { beside } from './rules/ground.ts';
+import { beside, hidden } from './rules/ground.ts';
 import { paths } from './rules/path.ts';
-import { newHint, newRobin, reach, stepErrand, stepHint, stepRobin, type Hint, type Robin } from './rules/robin.ts';
+import { newHint, newRobin, reach, ring, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
 import type { Star } from './rules/star.ts';
 import { within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
@@ -23,10 +23,11 @@ type Now = {
 export type Companion = { robin: Robin | null; hint: Hint; step(now: Now, dt: number): Helper };
 type Game = { place: Place; star: Star; progress: Progress; keys: Keys; view: View; world: World; sound: Sound };
 
+const BIRD = { x: 0.2, y: 0.4 }; // where the second player's bird starts on the picture: beside something that is still dark, touching nothing
 const THERE = 8; // metres from the end of the way at which the star has arrived
 
 export function createCompanion({ place, star, progress, keys, view, world, sound }: Game, players: 1 | 2): Companion {
-  const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? newRobin() : null, hint = newHint();
+  const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint();
   const wayTo = paths(ground), top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
   let open = 0, won = 0, been = false; // been: the star has been to the top since the wish
 
@@ -34,7 +35,7 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
     robin,
     hint,
     step(now, dt) {
-      const helper = robin ? steer(robin, now, dt) : { reaches: null, carries: null };
+      const helper = robin ? steer(robin, now, dt) : { reaches: null, carries: null, wakes: null };
       been ||= progress.granted.length > 0 && within(star.p, top, THERE);
       const before = { open, won };
       [open, won] = [progress.open.length, progress.found.length + progress.granted.length];
@@ -49,7 +50,7 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
   };
 
   // Enter sends it to the small thing near it. Where there is none, it chirps and shows the way.
-  function steer(it: Robin, { enter, watching }: Now, dt: number): Pick<Helper, 'reaches' | 'carries'> {
+  function steer(it: Robin, { enter, watching }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
     const { camera } = view, seen = things.filter(({ id }) => !progress.found.includes(id) && id !== it.carries).map((thing) => {
       const at = landing(thing, progress);
       return { id: thing.id, ...onPicture(camera, at), far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
@@ -66,7 +67,23 @@ export function createCompanion({ place, star, progress, keys, view, world, soun
     if (event?.did === 'took') sound.chirp();
     if (event?.did === 'brought') sound.found(progress.found.length);
     bird.steered(camera, it, seen.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
-    return { reaches: busy ? null : reach(it, seen), carries: it.carries };
+    return { reaches: busy ? null : reach(it, seen), carries: it.carries, wakes: wake(it) };
+  }
+
+  // Whatever hangs high rings and lights up when the robin flies into it. Gives the one it is close to.
+  function wake(it: Robin): number | null {
+    const { camera } = view, eye = camera.position, high = Math.tan((camera.fov * Math.PI) / 360);
+    const seen = place.high.flatMap(({ at, r }, i) => {
+      if (progress.rung.includes(i)) return [];
+      const { x, y, deep } = onPicture(camera, at), far = Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z);
+      return deep > 1 && Math.abs(x) < 1.2 && Math.abs(y) < 1.2 && !hidden(ground.solids ?? [], eye, at) ? [{ i, x, y, r: r / (deep * high), far }] : [];
+    });
+    const { on, near } = touches(it, seen, camera.aspect);
+    for (const i of ring(progress, on)) {
+      const { string } = place.high[i]!, whole = string !== undefined && place.high.every((one, k) => one.string !== string || progress.rung.includes(k));
+      sound.rings(i, string, whole);
+    }
+    return near;
   }
 
   // It chirps, and shows the way if there is one. Once the star has been to the top there is nothing left to go to, until there are more wishes.

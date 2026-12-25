@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { beside } from '../../src/rules/ground.ts';
+import { lying } from '../../src/rules/wishes.ts';
 import { openGame } from './browser.mjs';
 
 const { ground, things, mainLength } = cookieBough, ids = things.map((thing) => thing.id);
@@ -101,6 +102,45 @@ test('two players do not get into each other\'s keys', async (t) => {
   await keyboard.down('KeyW');
   await page.waitForFunction(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z) > 2, after.star, { timeout: 30_000 });
   await keyboard.up('KeyW');
+  assert.deepEqual(errors, []);
+});
+
+test('what hangs high is dark until the robin flies into it, and stays lit', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const pictures = (n) => page.evaluate((n) => new Promise((then) => { const next = () => (n-- ? requestAnimationFrame(next) : then()); next(); }), n);
+  const rung = () => page.evaluate(() => [...window.GAME.progress.rung]);
+  await pictures(8);
+  assert.deepEqual(await rung(), [], 'something lit up before anybody pressed a key');
+  await keyboard.down('ArrowRight');
+  await page.waitForFunction(() => window.GAME.progress.rung.length > 0, null, { timeout: 60_000 });
+  await keyboard.up('ArrowRight');
+  const lit = await rung();
+  await keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => window.GAME.robin.x < 0, null, { timeout: 60_000 });
+  await keyboard.up('ArrowLeft');
+  assert.deepEqual((await rung()).slice(0, lit.length), lit);
+  assert.deepEqual(errors, []);
+});
+
+test('the robin fetches the button from the high bough', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  const { id, at } = lying(things, 2).find((thing) => thing.high);
+  await put(page, beside(ground, 288, 0).p);
+  const held = new Set(), since = Date.now();
+  while (Date.now() - since < 90_000) {
+    const { x, y, on } = await page.evaluate(({ x, y, z }) => {
+      const { robin, view } = window.GAME, p = view.camera.position.clone().set(x, y, z).project(view.camera);
+      return { x: p.x - robin.x, y: p.y - robin.y, on: view.on?.id };
+    }, at);
+    if (on && Math.hypot(x, y) < 0.15) break;
+    const keys = [...(Math.abs(x) > 0.08 ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(Math.abs(y) > 0.08 ? [y > 0 ? 'ArrowUp' : 'ArrowDown'] : [])];
+    for (const key of held) if (!keys.includes(key)) { held.delete(key); await keyboard.up(key); }
+    for (const key of keys) if (!held.has(key)) { held.add(key); await keyboard.down(key); }
+    await page.waitForTimeout(30);
+  }
+  for (const key of held) await keyboard.up(key);
+  await keyboard.press('Enter');
+  await page.waitForFunction((id) => window.GAME.progress.found.includes(id), id, { timeout: 60_000 });
   assert.deepEqual(errors, []);
 });
 

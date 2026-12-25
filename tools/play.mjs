@@ -3,11 +3,13 @@
 //   changes the size of the window.
 // wish: finds the three buttons off and on the main way, gives them to the gingerbread child and watches the lights.
 //   Looks at the map before, in between and after.
-// two: the same with two players. The keys of both are held at once all the way, and the robin fetches the third button.
+// two: the same with two players. The keys of both are held at once all the way. The robin lights what hangs high, and fetches the
+//   third button from its high bough.
 // `npm run play` plays all, `npm run play wish` only one.
 import { mkdir } from 'node:fs/promises';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { beside } from '../src/rules/ground.ts';
+import { lying } from '../src/rules/wishes.ts';
 import { openGame } from '../tests/play/browser.mjs';
 
 const EVERY = 6, LIMIT = 75; // seconds between two pictures, and for the whole way
@@ -76,7 +78,7 @@ async function playTheWay() {
 }
 
 async function playTheWish(who = 'one') {
-  const { ground, things, residents, oven, mainLength } = cookieBough, two = who === 'two';
+  const { ground, residents, oven, mainLength } = cookieBough, two = who === 'two', things = lying(cookieBough.things, two ? 2 : 1);
   const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720 }), { keyboard } = page;
   const now = () => page.evaluate(() => ({ ...window.GAME.star.p, yaw: window.GAME.view.yaw + window.GAME.view.look.x, ...window.GAME.progress, watching: window.GAME.watching() }));
   const picture = (name) => page.screenshot({ path: `tmp/play-${two ? 'two-' : ''}${name}.png` });
@@ -179,6 +181,8 @@ async function playTheWish(who = 'one') {
     await picture('after');
     await map('after');
     say('the star walks on to the bakery');
+    const { length } = (await now()).rung;
+    say(`${length} of ${cookieBough.high.length} lights that hang high are lit`, two ? length > 10 : length === 0);
     say('no errors' + errors.map((error) => `\n     ${error}`).join(''), errors.length === 0);
   } finally {
     await close();

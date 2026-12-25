@@ -13,6 +13,8 @@ export const air = {
   uPosts: { value: Array.from({ length: MARKS }, () => new THREE.Vector3(0, -999, 0)) },
   uTracks: { value: null as THREE.Texture | null },
   uGround: { value: 0 }, // height of the ground under the star
+  uHigh: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // the nearest two lights the robin has lit, and how they shine
+  uHighColour: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uPixels: { value: 800 }, // how many pixels high something one metre tall is, seen from one metre away
 };
 
@@ -50,7 +52,7 @@ export const uNoise = { value: noise };
 
 export const AIR = /* glsl */ `
   uniform float uTime, uFront, uPower, uPixels;
-  uniform vec3 uStar, uEye;
+  uniform vec3 uStar, uEye, uHigh[2], uHighColour[2];
   // What the air looks like in a direction: dark below, blue moonlight above.
   vec3 airColour(vec3 way) {
     return mix(vec3(0.0035, 0.009, 0.022), vec3(0.015, 0.038, 0.076), smoothstep(0.1, 0.95, way.y * 0.5 + 0.5));
@@ -65,12 +67,18 @@ export const AIR = /* glsl */ `
   vec3 night(vec3 n) {
     return mix(vec3(0.020, 0.034, 0.060), vec3(0.070, 0.118, 0.205), n.y * 0.5 + 0.5) + vec3(0.115, 0.185, 0.325) * pow(max(dot(n, MOON), 0.0), 1.5);
   }
-  // Light from the star itself. soft: how much of it goes round corners.
+  // Light from the star itself, and from what the robin has lit. soft: how much of it goes round corners.
   vec3 starlight(vec3 p, vec3 n, float soft) {
     vec3 d = uStar - p;
     float q = dot(d, d) + 0.35;
     float k = max(dot(n, d) / sqrt(q) * (1.0 - soft) + soft, 0.0);
-    return vec3(1.0, 0.60, 0.25) * uPower * k * 6.4 / (1.9 + q) * smoothstep(420.0, 0.0, q);
+    vec3 light = vec3(1.0, 0.60, 0.25) * uPower * k * 6.4 / (1.9 + q) * smoothstep(420.0, 0.0, q);
+    for (int i = 0; i < 2; i++) if (uHighColour[i].r > 0.0) {
+      d = uHigh[i] - p;
+      q = dot(d, d) + 0.35;
+      light += uHighColour[i] * max(dot(n, d) / sqrt(q) * (1.0 - soft) + soft, 0.0) * 22.0 / (12.0 + q) * smoothstep(240.0, 0.0, q);
+    }
+    return light;
   }
   // 0 for what stands between the eye and the star or touches the eye, 1 for everything else and for what the star stands beside.
   float clearOf(vec3 p) {
