@@ -18,6 +18,7 @@ const ROPE = 0.24, UNDER = 0.52; // half as thick as the rope in the middle, and
 const PIECE = 30, DENSE = 130; // points of the line in one piece, and threads of tinsel on one metre
 const ASIDE = 2.35, HIGH = 1.35, BULB = 1.45; // where a bulb hangs beside the shell, and its size
 const HOOP = 3.05, RAISED = HOOP - UNDER - 0.1, EVERY = 56, FIRST = 26; // half as wide as a wreath, its middle over the line, and metres from one to the next
+const SEEN = 60; // metres: from further away the tinsel hides the rope, and the wires are thinner than a point of the picture
 const CORD = 15; // metres up into the dark
 const ON_HOOP = 11; // small lights on each wreath
 
@@ -35,8 +36,8 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
     return { p: onHoop(p, side, turn, 0.42), colour: '#ffcf6a', when: 0, size: 0.62, far };
   }));
 
-  const uLit = { value: new Float32Array(bulbs.length) }, uShell = { value: vec(0, -999, 0) }, uFar = { value: -999 }, uGold = { value: 0 };
-  const threads = threadMaterial({ uLit, uShell, uFar, uGold }, bulbs.length);
+  const uLit = { value: new Float32Array(bulbs.length) }, uShell = { value: vec(0, -999, 0) }, uFar = { value: -999 }, uGold = { value: 0 }, uNear = { value: 11 }; // uNear: up to how many metres away every thread is drawn
+  const threads = threadMaterial({ uLit, uShell, uFar, uGold, uNear }, bulbs.length), thin: THREE.Mesh[] = [];
   for (let from = 0; from < steps.length - 1; from += PIECE) root.add(...piece(from, Math.min(from + PIECE, steps.length - 1)));
   for (const hoop of hoops) root.add(...wreath(hoop));
 
@@ -52,6 +53,8 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
   return {
     root,
     show(riding, ever, done, dt) {
+      uNear.value = 11 * (0.5 + 0.5 * detail.share);
+      for (const mesh of thin) mesh.visible = awayFrom(mesh.geometry.boundingSphere!) < SEEN;
       const time = air.uTime.value, at = riding ? onGarland(ride, riding.t) : null;
       if (at) {
         uShell.value.set(at.p.x, at.p.y, at.p.z);
@@ -89,11 +92,13 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
   function piece(from: number, to: number): THREE.Object3D[] {
     const part = steps.slice(from, to + 1), rope = part.map(({ p, along, side }) => ({ p: p.clone().add(vec(0, -UNDER, 0)), along, side }));
     const mine = bulbs.flatMap((bulb, i) => (hangsAt[i]! >= metres[from]! && hangsAt[i]! < metres[to]! ? [{ bulb, i }] : []));
-    return [
+    const under = [
       new THREE.Mesh(lamps.bake(paint(branch(rope, () => [ROPE, ROPE], 7, 0), '#6b3f0e')), solid('plain')),
       ...(mine.length ? [new THREE.Mesh(lamps.bake(join(mine.map(({ bulb, i }) => wire(i, bulb)))), solid('gold'))] : []),
-      tinselOn(rope, from),
     ];
+    for (const { geometry } of under) geometry.computeBoundingSphere();
+    thin.push(...under);
+    return [...under, tinselOn(rope, from)];
   }
 
   // From the rope outwards and up, and over the bulb it holds.
@@ -137,13 +142,8 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
     ball.radius += 1;
     g.instanceCount = count;
     const mesh = new THREE.Mesh(g, threads);
-    // Further away fewer of them, and wider ones.
-    mesh.onBeforeRender = () => {
-      const away = Math.max(0.1, ball.center.distanceTo(air.uEye.value) - ball.radius), part = clamp((11 * (0.5 + 0.5 * detail.share)) / away, 0.14, 1);
-      g.instanceCount = Math.round(count * part);
-      threads.uniforms.uWide!.value = part ** -0.6;
-      threads.uniformsNeedUpdate = true;
-    };
+    // Further away fewer of them, and wider ones: the shader makes them so.
+    mesh.onBeforeRender = () => { g.instanceCount = Math.round(count * clamp(uNear.value / awayFrom(ball), 0.14, 1)); };
     return mesh;
   }
 
@@ -175,6 +175,8 @@ function onHoop(p: THREE.Vector3, side: THREE.Vector3, turn: number, in1: number
   return p.clone().addScaledVector(side, Math.sin(turn) * r).add(vec(0, RAISED + Math.cos(turn) * r, 0));
 }
 
+const awayFrom = (ball: THREE.Sphere) => Math.max(0.1, ball.center.distanceTo(air.uEye.value) - ball.radius);
+
 function lengths(steps: Step[]): number[] {
   let run = 0;
   return steps.map(({ p }, i) => (run += i ? p.distanceTo(steps[i - 1]!.p) : 0));
@@ -182,12 +184,12 @@ function lengths(steps: Step[]): number[] {
 
 // Thin strips of gold foil. Each mirrors the night above it and glints when it is turned the right way.
 const threadMaterial = (uniforms: Record<string, THREE.IUniform>, bulbs: number) => new THREE.ShaderMaterial({
-  uniforms: { ...air, uWide: { value: 1 }, ...uniforms },
+  uniforms: { ...air, ...uniforms },
   side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
     ${AIR}
     attribute vec4 iAt, iWay, iGlow; // where it grows and how far down the garland, its direction and chance, the light of the nearest bulb and which that is
-    uniform float uWide, uFar, uGold, uLit[${bulbs}];
+    uniform float uNear, uFar, uGold, uLit[${bulbs}];
     uniform vec3 uShell;
     varying vec3 vC;
     void main() {
@@ -201,7 +203,7 @@ const threadMaterial = (uniforms: Record<string, THREE.IUniform>, bulbs: number)
       float bend = (chance - 0.5) * 0.9, size = (0.72 + 0.36 * fract(chance * 7.3)) * (1.0 - 0.25 * under);
       vec3 p = iAt.xyz + (way * y + n * bend * y * y * 0.55) * size - vec3(0.0, 0.10 * y * y, 0.0);
       p += across * 0.02 * sin(uTime * 1.6 + chance * 50.0) * y;
-      p += across * position.x * max(0.021 * uWide, 0.75 * away / uPixels) * thin;
+      p += across * position.x * max(0.021 * pow(clamp(uNear / away, 0.14, 1.0), -0.6), 0.75 * away / uPixels) * thin;
       n = normalize(n - way * bend * y * 1.4);
 
       vec3 v = normalize(uEye - p);
