@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,6 +27,42 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: npm test
-      - run: npm run build
-      - run: npm run test:play
       - run: pwsh -File tools/check-doc-links.ps1
+
+  # Playing takes most of the time, so two machines share it. The second plays
+  # whatever the first does not, so that no new test file can be left out.
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: robin
+            files: tests/play/robin.test.mjs
+          - part: everything else
+            files: $(find tests/play -name '*.test.mjs' ! -path tests/play/robin.test.mjs)
+    name: play (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node --test --test-concurrency=1 ${{ matrix.files }}
+
+  # The rule for `main` on GitHub asks for this one by its name. It always runs,
+  # because GitHub takes a check that was skipped for one that has passed.
+  checks:
+    if: always()
+    needs: [rules, play]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$RESULTS" = "success success"
+        env:
+          RESULTS: ${{ needs.rules.result }} ${{ needs.play.result }}
