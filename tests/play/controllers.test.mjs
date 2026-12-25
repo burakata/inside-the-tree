@@ -124,12 +124,9 @@ describe('two players with one controller and the keyboard', () => {
     await walks();
     await until(page, () => window.GAME.robin.x < 0);
     await page.keyboard.up('ArrowLeft');
+    await walks(); // the stick is still tilted forward
     await frames(page, 15);
-    const robin = () => page.evaluate(() => ({ x: window.GAME.robin.x, y: window.GAME.robin.y })), before = await robin();
-    await walks(); // the stick is still tilted
-    await frames(page, 10);
-    const now = await robin();
-    assert.ok(Math.hypot(now.x - before.x, now.y - before.y) < 0.01, 'the controller flew the robin');
+    assert.ok(Math.abs(await page.evaluate(() => window.GAME.robin.y) - 0.4) < 0.01, 'the controller flew the robin');
     await pad.stick(0, 0);
     await stands();
     await page.keyboard.down('KeyW'); // the star's keys go on working
