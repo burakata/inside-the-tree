@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canGive, fresh, GLOW, grant, HAND, lying, NEAR, points, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
+import { goalOf } from '../../src/rules/goal.ts';
+import { canGive, clearChimney, fresh, GLOW, grant, HAND, lying, NEAR, points, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0) => ({ x, y, z: 0 });
 const things: Thing[] = [{ id: 'plain', at: at(0) }, { id: 'snowy', at: at(20), cover: 'snow' }, { id: 'hidden', at: at(40), cover: 'dark' }];
@@ -99,4 +100,46 @@ test('the star glows a point for each wish come true that is not small', () => {
 
 test('nothing on the garland has been lit at the start', () => {
   assert.deepEqual(fresh().garland, []);
+});
+
+const roofs = ['one', 'two', 'three'].map((id, i) => ({ id, at: at(80 + i * 4), back: at(80 + i * 4, 0) }));
+const chimneys = { id: 'chimneys', from: 'neighbours', needs: ['one', 'two', 'three'], small: true as const };
+const street = { roofs, wishes: [...place.wishes, chimneys] };
+
+for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+  test(`the chimneys can be cleared in the order ${order.join(', ')}, and the last makes the wish come true`, () => {
+    const p = fresh();
+    for (const [n, i] of order.entries()) {
+      assert.equal(clearChimney(p, street, roofs[i]!.id), true);
+      assert.deepEqual(p.granted, n < 2 ? [] : ['chimneys'], `after ${n + 1}`);
+    }
+  });
+}
+
+test('a second bounce on the same roof takes no snow off and changes nothing', () => {
+  const p = fresh();
+  clearChimney(p, street, 'one');
+  const before = structuredClone(p);
+  assert.equal(clearChimney(p, street, 'one'), false);
+  assert.deepEqual(p, before);
+});
+
+test('a bounce on what is not a roof changes nothing', () => {
+  const p = fresh();
+  for (const id of ['plain', 'nowhere', undefined]) assert.equal(clearChimney(p, street, id), false);
+  assert.deepEqual(p, fresh());
+});
+
+test('the chimneys give the star no glowing point, are not given by the key, and the big wish does not wait for them', () => {
+  const p = fresh();
+  for (const { id } of roofs) clearChimney(p, street, id);
+  assert.equal(points(p, street.wishes), 0);
+  const near = { wishes: [chimneys], residents: [{ id: 'neighbours', at: at(0) }] };
+  assert.equal(canGive({ ...fresh(), found: chimneys.needs }, near, at(0)), null);
+  p.found.push('plain', 'snowy', 'hidden');
+  assert.equal(canGive(p, { ...place, wishes: street.wishes }, at(60))?.id, 'buttons');
+  assert.equal(canGive(having('plain', 'snowy', 'hidden'), { ...place, wishes: street.wishes }, at(60))?.id, 'buttons');
+  const whole = { ...place, ...street, things, mainLength: 1, ground: { ways: [{ id: 'way', kind: 'bough' as const, points: [at(0), at(1)], half: [1, 1], main: 0 }], pads: [] } };
+  assert.equal(goalOf(having('plain', 'snowy', 'hidden'), whole, at(0)).id, 'child');
+  assert.deepEqual(goalOf({ ...fresh(), granted: ['buttons'] }, whole, at(0)), { id: null, at: at(1) });
 });

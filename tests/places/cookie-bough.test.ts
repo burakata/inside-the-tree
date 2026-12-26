@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { beside, BODY, hidden, hold, spotAt, spotsAt } from '../../src/rules/ground.ts';
 import { stepsIn } from '../../src/rules/ride.ts';
-import { newStar, stepStar } from '../../src/rules/star.ts';
+import { newStar, stepStar, type Star } from '../../src/rules/star.ts';
 import { canGive, fresh, HAND, lying, uncover } from '../../src/rules/wishes.ts';
 
 const { ground, houses, cookies, gate, things, residents, oven, bulbs, high, mainLength, ride } = cookieBough, solids = ground.solids!;
@@ -159,4 +159,157 @@ test('the bulbs of the ride are in order of time, and none at its very start or 
 
 test('nothing that hangs high is in the way of the ride', () => {
   for (const [i, { at, r }] of high.entries()) assert.ok(offGarland(at) >= 3.5 + r, `${i} is ${offGarland(at).toFixed(2)} from the garland`);
+});
+
+// The three roofs with a blocked chimney, round the small square at the end of their twig. All of it is played at a
+// quick and at a slow frame rate.
+const { roofs } = cookieBough, court = ground.pads.find((pad) => pad.id === 'roofs')!;
+const cushion = (id: string) => ground.pads.find((pad) => pad.id === id)!;
+const FRONT = 1.8; // half as wide as the front of a house
+const PAIRS = [['roof-left', 'roof-middle'], ['roof-middle', 'roof-left'], ['roof-middle', 'roof-right'], ['roof-right', 'roof-middle']] as const;
+const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+// The keys held to go from where the star is towards `to`.
+const towards = (star: Star, to: { x: number; z: number }, jump = false) => {
+  const far = flat(to, star.p);
+  return far < 0.1 ? { x: 0, z: 0, jump } : { x: (to.x - star.p.x) / far, z: (to.z - star.p.z) / far, jump };
+};
+const under = (star: Star) => spotAt(ground, star.p)!.id;
+const still = { x: 0, z: 0, jump: false };
+// The middle of a roof, and a metre off it all round.
+const onRoof = (id: string) => [cushion(id).at, ...Array.from({ length: 8 }, (_, k) => {
+  const p = { x: cushion(id).at.x + Math.cos((k * Math.PI) / 4), y: cushion(id).at.y, z: cushion(id).at.z + Math.sin((k * Math.PI) / 4) };
+  return { ...p, y: spotAt(ground, p)!.y };
+})];
+// A star that has jumped once on a roof, and has just begun to bounce there.
+function bouncing(from: { x: number; y: number; z: number }, dt: number): Star {
+  const star = newStar(from);
+  for (let time = 0; time < 2; time += dt) {
+    if (stepStar(star, { ...still, jump: time === 0 }, ground, dt).includes('bounce')) return star;
+  }
+  assert.fail(`no bounce from ${JSON.stringify(from)}`);
+}
+
+for (const [rate, dt] of [['a sixtieth', 1 / 60], ['a twentieth', 1 / 20]] as const) {
+  test(`jumping again and again towards a roof gets the star bouncing on it within three seconds, in steps of ${rate}`, () => {
+    for (const { id, at } of roofs) {
+      const star = newStar(court.at);
+      let bounced = '';
+      for (let time = 0; time < 3 && !bounced; time += dt) {
+        if (stepStar(star, towards(star, at, time % 0.5 < 0.2), ground, dt).includes('bounce')) bounced = under(star);
+      }
+      assert.equal(bounced, id);
+    }
+  });
+
+  test(`walking at a roof never gets the star onto it or into its house, in steps of ${rate}`, () => {
+    const starts = [court.at, ...Array.from({ length: 12 }, (_, k) => ({ ...court.at, x: court.at.x + Math.cos(k / 2) * 1.8, z: court.at.z + Math.sin(k / 2) * 1.8 }))];
+    for (const start of starts) {
+      for (const { id, at } of roofs) {
+        const star = newStar({ ...start, y: spotAt(ground, start)!.y });
+        for (let time = 0; time < 3; time += dt) {
+          stepStar(star, towards(star, at), ground, dt);
+          assert.ok(!under(star).startsWith('roof-') || under(star) === 'roof-twig', `on ${under(star)}, walking at ${id}`);
+          for (const roof of roofs) assert.ok(flat(star.p, roof.at) > FRONT + BODY - 0.02, `inside the house of ${roof.id}`);
+        }
+      }
+    }
+  });
+
+  test(`a jump that misses a roof never ends inside its house, in steps of ${rate}`, () => {
+    for (let k = 0; k < 24; k++) {
+      for (const [press, again] of [[0.05, 1.3], [0.2, 0.5], [0.6, 0.9], [1.5, 1.6]] as const) {
+        const star = newStar(court.at), turn = (k / 24) * Math.PI * 2;
+        for (let time = 0; time < 4; time += dt) {
+          stepStar(star, { x: Math.cos(turn), z: Math.sin(turn), jump: time % again < press }, ground, dt);
+          if (star.air || under(star) !== court.id) continue;
+          for (const roof of roofs) assert.ok(flat(star.p, roof.at) > FRONT + BODY - 0.02, `${flat(star.p, roof.at).toFixed(2)} from ${roof.id}, going ${k}, pressed ${press}`);
+        }
+      }
+    }
+  });
+
+  test(`with nothing held the star goes on bouncing on a roof, well above it, in steps of ${rate}`, () => {
+    for (const { id, at } of roofs) {
+      const star = bouncing(at, dt);
+      let bounces = 0, top = star.p.y;
+      for (let time = 0; time < 6; time += dt) {
+        const events = stepStar(star, still, ground, dt);
+        assert.ok(!events.includes('land'), `stopped on ${id}`);
+        if (events.includes('bounce')) {
+          bounces++;
+          assert.equal(under(star), id);
+          assert.ok(top - at.y >= 2.5 && top - at.y <= 4.5, `${(top - at.y).toFixed(2)} above ${id}`);
+          top = star.p.y;
+        }
+        top = Math.max(top, star.p.y);
+      }
+      assert.ok(bounces >= 4, `${bounces} bounces`);
+    }
+  });
+
+  test(`holding the way to the next roof leads from bouncing on one to bouncing on the next, in steps of ${rate}`, () => {
+    for (const [from, to] of PAIRS) {
+      for (const start of onRoof(from)) {
+        const star = bouncing(start, dt);
+        let there = false;
+        for (let time = 0; time < 3 && !there; time += dt) {
+          const events = stepStar(star, towards(star, cushion(to).at), ground, dt);
+          assert.ok(!events.includes('land'), `stopped on ${under(star)}, ${from} to ${to}`);
+          there = events.includes('bounce') && under(star) === to;
+        }
+        assert.ok(there, `not from ${from} to ${to}`);
+      }
+    }
+  });
+
+  test(`from every roof, on foot or bouncing, holding the way to the middle of the square leads back to it, in steps of ${rate}`, () => {
+    for (const { id } of roofs) {
+      for (const start of onRoof(id)) {
+        for (const star of [newStar(start), bouncing(start, dt)]) {
+          for (let time = 0; time < 3; time += dt) stepStar(star, towards(star, court.at), ground, dt);
+          assert.ok(!star.air && under(star) === court.id, `from ${id}: ${under(star)}`);
+        }
+      }
+    }
+  });
+}
+
+test('nothing lower lies under the square or the roofs that the star could float down to', () => {
+  const allowed = new Set([court.id, 'roof-twig', ...roofs.map((roof) => roof.id)]);
+  const discs = [{ at: court.at, from: court.r / 2, to: court.r + 0.5 }, ...roofs.map(({ id }) => ({ at: cushion(id).at, from: 0, to: cushion(id).r + 0.5 }))];
+  for (const disc of discs) {
+    for (let far = disc.from; far <= disc.to; far += 0.25) {
+      for (let turn = 0; turn < 6.3; turn += 0.1) {
+        const p = { x: disc.at.x + Math.cos(turn) * far, y: court.at.y + 5, z: disc.at.z + Math.sin(turn) * far };
+        for (const { id, y } of spotsAt(ground, p)) assert.ok(allowed.has(id), `${id} at height ${y.toFixed(1)}`);
+      }
+    }
+  }
+});
+
+test('each roof lies where its name says for whoever comes from the twig, with its house behind it', () => {
+  const end = ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-1)!;
+  const x = court.at.x - end.x, z = court.at.z - end.z, long = Math.hypot(x, z);
+  // How far to the right of straight ahead.
+  const right = (p: { x: number; z: number }) => ((p.x - court.at.x) * -z + (p.z - court.at.z) * x) / long;
+  const [a, b, c] = ['roof-left', 'roof-middle', 'roof-right'].map((id) => right(cushion(id).at)) as [number, number, number];
+  assert.ok(a < -2 && Math.abs(b) < 1.5 && c > 2, `${a} ${b} ${c}`);
+  assert.deepEqual(roofs.map((roof) => roof.id), ['roof-left', 'roof-middle', 'roof-right']);
+  for (const { id, at, back } of roofs) {
+    assert.deepEqual(at, cushion(id).at);
+    assert.ok(flat(back, court.at) - flat(at, court.at) > 2, `the house of ${id} is not behind`);
+  }
+  assert.deepEqual(cookieBough.wishes.find((w) => w.id === 'chimneys'), { id: 'chimneys', from: 'neighbours', needs: roofs.map((roof) => roof.id), small: true });
+  const neighbours = residents.find((r) => r.id === 'neighbours')!.at, back = roofs[1]!.back;
+  assert.deepEqual(neighbours, { ...back, y: back.y + 1 });
+});
+
+test('nothing that hangs high is in the way of a bounce', () => {
+  assert.equal(roofs.length, 3);
+  for (const { id, at } of roofs) {
+    for (const [i, it] of high.entries()) {
+      const aside = Math.max(0, flat(it.at, at) - cushion(id).r), off = Math.max(0, at.y - it.at.y, it.at.y - at.y - 7);
+      assert.ok(Math.hypot(aside, off) > 1 + it.r, `${i}${it.string === undefined ? '' : ` on string ${it.string}`} is in the way above ${id}`);
+    }
+  }
 });

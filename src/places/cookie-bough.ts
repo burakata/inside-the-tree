@@ -3,7 +3,7 @@
 import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
 import type { Ride, RideBulb } from '../rules/ride.ts';
 import type { Thing } from '../rules/wishes.ts';
-import type { High, Place } from './place.ts';
+import type { High, Place, Roof } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
 // A place seen from the trunk: which way, how far, how high.
@@ -50,6 +50,21 @@ const main = mainPieces(), mainLength = main.reduce((sum, way) => sum + lengthOf
 const GATE = { main: 9.7, tower: 3.25 }, FIRST_POST = 13.4, BETWEEN = 7.4, EACH = 4; // the lights begin behind the gate, with four bulbs between two posts
 const posts = Array.from({ length: Math.floor((mainLength - FIRST_POST - 8) / BETWEEN) + 1 }, (_, i) => FIRST_POST + i * BETWEEN);
 
+// The small square at the end of the roof twig, with three roofs round it on the side away from the twig, named as they lie for
+// whoever comes along it. Each has a cushion of snow to bounce on, and behind that the part of the house with the chimney.
+const COURT = at(-20.6, 12.2, 20.6), COURT_R = 4.4;
+const CUSHION = { far: 4.7, up: 0.8, r: 2.3, bounce: 12 }, BEHIND = 2.8; // far: from the middle of the square. BEHIND: how much further the back is
+// The round front of a house holds whoever walks, from `below` the square to `above` it, but not one that jumps onto the roof.
+const FRONT = { r: 1.8, below: 1.2, above: 0.3 }, REAR = { r: 0.95, below: 1, high: 6 }; // REAR.below: below the height of the cushion
+function roofAt(id: string, degrees: number): Roof {
+  const out = (far: number): Vec => {
+    const p = round(degrees, far, COURT.y + CUSHION.up);
+    return at(COURT.x + p.x, p.y, COURT.z + p.z);
+  };
+  return { id, at: out(CUSHION.far), back: out(CUSHION.far + BEHIND) };
+}
+const roofs = [roofAt('roof-left', 184 - 52), roofAt('roof-middle', 184), roofAt('roof-right', 184 + 52)];
+
 const land: Ground = {
   ways: [
     ...main,
@@ -58,13 +73,15 @@ const land: Ground = {
       at(50, 0, 36), at(50, -1.4, 26.5), at(48.5, -4.2, 15.5), at(43, -6.2, 8), at(34, -6.6, 9.5),
       at(27, -5, 18), at(20, -2.6, 21.5), at(12.5, 0.2, 18), round(65, 14.7, 2.98),
     ]),
-    side('roof-twig', 1.5, [round(462, 10.8, 14.9), at(-5, 14.9, 18), at(-12, 14.2, 21.5), at(-20.5, 12.8, 20), at(-25.5, 11.6, 14)]),
+    side('roof-twig', 1.5, [round(462, 10.8, 14.9), at(-5, 14.7, 18), at(-10.5, 13.4, 21), at(-17, 12.3, 20.9)]),
     side('quiet-twig', 1.7, [at(-46, 22.1, 3), at(-50, 23.4, 14), at(-46, 24.8, 26), at(-36, 26, 34)]),
   ],
   pads: [
     { id: 'landing', at: at(71, 1.4, 1), r: 5, main: 0 },
     { id: 'bakery', at: round(148, 18, 3.6), r: 6 },
     { id: 'clearing', at: at(-85.5, 25, -37.5), r: 8, main: mainLength },
+    { id: 'roofs', at: COURT, r: COURT_R },
+    ...roofs.map((roof) => ({ id: roof.id, at: roof.at, r: CUSHION.r, bounce: CUSHION.bounce })),
   ],
 };
 
@@ -116,7 +133,7 @@ const ACROSS: Across[] = [
   ...[244, 257, 270, 283, 316, 328, 341].map((far): Across => [MAIN_WAY, far, -5.5, 5.5, 5.3]),
   ['snow-twig', 12, -4.5, 4.5, 5.3], ['snow-twig', 27, -4.5, 4.5, 5.3],
   ['hollow', 13, -4.5, 4.5, 5.2], ['hollow', 52, -4.5, 4.5, 5.2], ['hollow', 66, -4.5, 4.5, 5.2],
-  ['roof-twig', 14, -4.5, 4.5, 5.3], ['roof-twig', 28, -4.5, 4.5, 5.3],
+  ['roof-twig', 8, -4.5, 4.5, 5.3], ['roof-twig', 17, -4.5, 4.5, 5.3],
   ['quiet-twig', 12, -4.5, 4.5, 5.3], ['quiet-twig', 27, -4.5, 4.5, 5.3],
 ];
 const SAG = 1.3, ON_STRING = 5; // how much higher the ends hang than the middle, and how many bulbs there are on each
@@ -128,7 +145,7 @@ const strings: High[] = ACROSS.flatMap(([way, far, from, to, high], string) => A
 const BESIDE: [number, number, number, number][] = [
   [9, -8, 1.7, 2.1], [27, 8, 2.2, 1.5], [82, -6.6, 1.9, 1.9], [112, -6.2, 2.4, 1.6], [252, -6.6, 1.9, 2.1], [292, -6.8, 2.2, 1.8], [318, 7.4, 1.8, 1.7],
 ];
-const top = land.pads.at(-1)!, behind = 1 + (top.r + 6.5) / Math.hypot(top.at.x, top.at.z);
+const top = land.pads.find((pad) => pad.id === 'clearing')!, behind = 1 + (top.r + 6.5) / Math.hypot(top.at.x, top.at.z);
 const baubles: High[] = [
   ...BESIDE.map(([far, left, high, r]) => ({ at: over(MAIN_WAY, far, left, high + r / 2), r })),
   { at: at(top.at.x * behind, top.at.y + 4.6, top.at.z * behind), r: 4.4 },
@@ -164,6 +181,10 @@ const solids = [
   ...[-1, 1].map((m) => upright(beside(land, GATE.main, m * GATE.tower).p, 0.6, 4)),
   ...houses.map((house) => upright(house.at, 1.45 * house.size, 4)),
   upright(things.find((thing) => thing.id === 'button-dark')!.at, 0.45, 2), // the pine cone
+  ...roofs.flatMap(({ at: cushion, back }) => [
+    upright({ ...cushion, y: COURT.y - FRONT.below }, FRONT.r, FRONT.below + FRONT.above),
+    upright({ ...back, y: cushion.y - REAR.below }, REAR.r, REAR.high),
+  ]),
   { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
 ];
 
@@ -183,6 +204,9 @@ export const cookieBough: Place = {
   things,
   ride,
   oven,
-  residents: [{ id: 'ginger', at: ginger }, { id: 'mouse', at: GARLAND[0]! }],
-  wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }, { id: 'mouse', from: 'mouse', needs: [], small: true }],
+  residents: [{ id: 'ginger', at: ginger }, { id: 'mouse', at: GARLAND[0]! },
+    { id: 'neighbours', at: { ...roofs[1]!.back, y: roofs[1]!.back.y + 1 } }],
+  wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }, { id: 'mouse', from: 'mouse', needs: [], small: true },
+    { id: 'chimneys', from: 'neighbours', needs: roofs.map((roof) => roof.id), small: true }],
+  roofs,
 };
