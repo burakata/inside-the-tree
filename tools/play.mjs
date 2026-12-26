@@ -218,6 +218,10 @@ async function playTheRide(who, pads) {
     await page.waitForTimeout(1800);
     await picture('waits');
     await down('KeyW');
+    if (await page.evaluate(() => window.GAME.ride.dare !== null)) { // before the first ride the star stops, and sees what the mouse is afraid of
+      await page.waitForFunction(() => window.GAME.ride.dare.heard, null, { timeout: 15_000 });
+      await picture('asks');
+    }
     await page.waitForFunction(() => window.GAME.ride.riding, null, { timeout: 8000 });
     await up('KeyW');
   };

@@ -26,8 +26,8 @@ in a walnut shell.
 | **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
 | ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and a red Enter key is shown beside the robin](docs/mockups/cookie-bough/14-high-button.jpg) |
 | **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. The key that fetches it is shown beside the robin. |
-| ![A mouse sits in half a walnut shell at the start of a golden garland](docs/mockups/cookie-bough/19-mouse.jpg) | ![The star and the mouse slide down the garland, through a wreath of lights](docs/mockups/cookie-bough/20-ride.jpg) |
-| **A mouse at the top** would love to slide down the garland, but not alone. | **Hop in,** and it goes round the whole tree, half a minute long. Lean left and right to light the bulbs: each one is a note of the carol. |
+| ![A mouse in half a walnut shell at the start of a golden garland asks the star to come along](docs/mockups/cookie-bough/19-mouse.jpg) | ![The star and the mouse slide down the garland, through a wreath of lights](docs/mockups/cookie-bough/20-ride.jpg) |
+| **A mouse at the top** would love to slide down the garland. It leans out, takes fright and hides: it does not dare to go alone. | **Hop in,** and it goes round the whole tree, half a minute long. Lean left and right to light the bulbs: each one is a note of the carol. |
 
 **Still to come in Part 1:** chimneys to bounce on and little doors to open; the star's fall and the ending; title and pause screens in
 English and Turkish; saving; phones. Four more neighbourhoods follow in later

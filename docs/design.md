@@ -19,6 +19,10 @@ moments that take your breath away.
   hill.
 - **Faces are simple:** two dots and a small mouth. Residents show feelings with
   their whole body.
+- **The reason comes before the answer.** What a resident wants, and what keeps
+  it from it, can be read from as far away as the star comes, before anything
+  shows what to do about it. Nobody has to explain it: Burak had to ask what the
+  wish was, what the robin was for and why the mouse was there.
 - **The star wears a small red hat,** because it is mostly seen from behind.
 
 ## Light and colour of each neighbourhood

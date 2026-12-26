@@ -1,12 +1,14 @@
 // The ride down the garland: the star steps into the shell, both slide down, and the star jumps out at the bottom.
+import { calm } from './draw/calm.ts';
 import type { Ridden } from './draw/sledge.ts';
-import { arrive, onPicture, ride as rideAlong, type View } from './draw/view.ts';
+import { arrive, inTheWorld, onPicture, ride as rideAlong, type View } from './draw/view.ts';
 import type { World } from './draw/world.ts';
 import type { Hand } from './hands.ts';
 import type { Place } from './places/place.ts';
+import { NEAR, newDare, stepDare } from './rules/dare.ts';
 import { beside } from './rules/ground.ts';
 import { newRiding, onGarland, shellAt, starAt, stepRide, stepsIn } from './rules/ride.ts';
-import { shine, type Star, type StarEvent } from './rules/star.ts';
+import { shine, stepStar, type Star, type StarEvent } from './rules/star.ts';
 import { grant, HAND, within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
 
@@ -23,19 +25,34 @@ export type Sledge = {
 const GONE = 15; // metres the star has to be from the bottom before the mouse is back at the top: it is not seen to go
 const LEANT = 0.55, ASKS = [1.2, 16] as const; // how far to lean before the keys are not shown any more, and from when to when they are
 const AHEAD = 1.15; // seconds: how far down the garland the view looks
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 export function createSledge({ place, star, progress, view, world, sound }: Game): Sledge {
   const { ride } = place, wish = place.wishes.find(({ id }) => id === 'mouse')!, top = ride.points[0]!, bottom = ride.points.at(-1)!;
-  const now: Ridden = { riding: null, foot: false, done: progress.granted.includes(wish.id), asks: false, pad: false };
+  const now: Ridden = { riding: null, foot: false, dare: progress.granted.includes(wish.id) ? null : newDare(), asks: false, pad: false };
+  const looks = { x: top.x - 2.6, z: top.z + 1.6 }; // where the star stands while the mouse shows its fear: a little behind the shell, and to the side of it
   let leant = false;
   view.waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p };
 
   const climbs = (far?: number) => {
     if (now.riding || now.foot || !stepsIn(ride, star.p, far)) return false;
     now.riding = newRiding(ride, star.p);
-    sound.squeak(now.done ? 'glad' : 'afraid');
+    view.waits!.tells = false;
+    sound.squeak(now.dare ? 'afraid' : 'glad');
     return true;
+  };
+
+  // Before its first ride: whoever walks towards the mouse stops where they see it from the side, and goes on to the shell once it
+  // has asked. Every other way is free.
+  const nears = (hand: Hand, dt: number): StarEvent[] | null => {
+    const waits = view.waits!, x = top.x - star.p.x, z = top.z - star.p.z, far = Math.hypot(x, z);
+    const way = inTheWorld(view, place.ground, star, hand.walk), pace = Math.hypot(way.x, way.z), towards = way.x * x + way.z * z > 0.2 * pace * far;
+    if (far > NEAR || Math.abs(top.y - star.p.y) > NEAR || (pace > 0 && !towards)) waits.tells = false;
+    else if (towards) waits.tells = true;
+    if (!waits.tells || !towards) return null;
+    const to = now.dare!.heard ? top : looks, dx = to.x - star.p.x, dz = to.z - star.p.z, left = Math.hypot(dx, dz), part = Math.min(pace, left / 0.6) / (left || 1);
+    const events = stepStar(star, { x: dx * part, z: dz * part, jump: hand.jump || hand.floats }, place.ground, dt), off = Math.atan2(x, z) - star.face;
+    if (left < 1) star.face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-8 * dt)); // and looks at it
+    return events;
   };
 
   return {
@@ -44,7 +61,10 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
     step(hand, robin, dt) {
       if (now.foot && !within(star.p, bottom, GONE)) now.foot = false;
       const { riding } = now;
-      if (!riding) return climbs() ? [] : null;
+      if (!riding) {
+        if (now.dare && stepDare(now.dare, Math.hypot(star.p.x - top.x, star.p.y - top.y, star.p.z - top.z), dt)) sound.squeak('afraid');
+        return (!now.dare || now.dare.heard) && climbs() ? [] : now.dare && nears(hand, dt);
+      }
 
       const aside = robin ? (robin.x - onPicture(view.camera, shellAt(ride, riding)).x) * view.camera.aspect : undefined, before = riding.lit.length, was = riding.t;
       const over = stepRide(riding, ride, hand.walk.x, dt, aside), { along, speed } = onGarland(ride, riding.t), slides = riding.t > 0 && riding.t < ride.seconds;
@@ -74,9 +94,9 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
       Object.assign(star, { air: false, highest: star.p.y, jumped: true });
       arrive(view);
       sound.squeak('glad');
-      if (!now.done) sound.joy();
+      if (now.dare) sound.joy();
       grant(progress, wish);
-      now.done = true;
+      now.dare = null;
       return ['land'];
     },
     look(dt) {

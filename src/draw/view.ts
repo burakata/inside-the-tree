@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ahead, spotsAt, type Ground, type Spot, type Vec } from '../rules/ground.ts';
 import type { Star } from '../rules/star.ts';
-import { clamp, smoothstep, vec } from './shapes.ts';
+import { clamp, lerp, smoothstep, vec } from './shapes.ts';
 import { trunkRadius } from './tree.ts';
 
 export type View = {
@@ -12,7 +12,8 @@ export type View = {
   on: Spot | null; // the piece the view follows
   back: boolean; // the star goes along the piece from its end to its start
   sights: Vec[]; // what it turns towards while the star passes
-  waits: { at: Vec; out: Vec } | null; // somebody in a clearing, where there is no way to follow: forward leads to them, and back out again
+  waits: { at: Vec; out: Vec; tells?: boolean } | null; // somebody in a clearing, where there is no way to follow: forward leads to them, and back out again. tells: they show the star something just now
+  close: number; // 0 to 1: how far the view has come round and closer to see what they show
   against: number; // seconds the star has been walking towards the view
   wide: number; // degrees that it is wider than at rest, on a ride
   swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
@@ -21,11 +22,12 @@ export type View = {
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
 const CLEARING = 18; // metres across
 const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
+const SIDE = 0.95, CLOSER = 4.6; // while they show it: how far to the side of them the view points, so that they and the star are seen beside each other, and its distance then
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
 export function createView(sights: Vec[] = []): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: null, against: 0, wide: 0, swung: false };
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: null, close: 0, against: 0, wide: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -102,8 +104,9 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
   // In a clearing there is no way to follow: the view turns gently after a star that walks across it.
   const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
-  const way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = onWay ? way + glance(view.sights, star, way) : view.yaw + aside * 0.6 + lead(view, star, ahead);
-  view.yaw = turnTo(view.yaw, want, eased(speed > 0.5 ? 2.3 : 1, dt));
+  const told = view.waits?.tells ? view.waits.at : null, way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = told ? Math.atan2(told.x - star.p.x, told.z - star.p.z) - SIDE : onWay ? way + glance(view.sights, star, way) : view.yaw + aside * 0.6 + lead(view, star, ahead);
+  view.yaw = turnTo(view.yaw, want, eased(told || speed > 0.5 ? 2.3 : 1, dt));
+  view.close = lerp(view.close, told ? 1 : 0, eased(2.3, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
     view.look.y *= Math.exp(-0.9 * dt);
@@ -114,12 +117,14 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
 const eye = vec(), aim = vec(), aimed = vec();
 
 function place(view: View, star: Star, part: number): void {
-  const { camera } = view, yaw = view.yaw + view.look.x, pitch = PITCH + view.look.y;
+  // A tall picture is too narrow to come closer.
+  const { camera, waits, close } = view, near = close * smoothstep(camera.aspect, 0.8, 1.4), yaw = view.yaw + view.look.x, pitch = PITCH + view.look.y - 0.07 * near, distance = lerp(DISTANCE, CLOSER, near);
   const f = vec(Math.sin(yaw), 0, Math.cos(yaw)), p = vec(star.p.x, star.p.y, star.p.z);
-  eye.copy(p).addScaledVector(f, -DISTANCE * Math.cos(pitch));
-  eye.y += 1.15 + DISTANCE * Math.sin(pitch);
+  eye.copy(p).addScaledVector(f, -distance * Math.cos(pitch));
+  eye.y += 1.15 + distance * Math.sin(pitch);
   aim.copy(p).addScaledVector(f, 3.4);
   aim.y += 1.65;
+  if (waits) aim.lerp(p.set((p.x + waits.at.x) / 2, p.y + 1.45, (p.z + waits.at.z) / 2), close);
   // Never inside the trunk.
   const far = Math.hypot(eye.x, eye.z), least = trunkRadius(eye.y) + 1.3;
   if (far < least) {
@@ -153,6 +158,7 @@ export function lookAround(view: View, x: number, y: number): void {
 /** On a ride: close behind the shell and low, banking with it, and wider the faster it goes. It looks into the bend, towards `ahead`. `calm`: for whoever has told their computer that things should move less. */
 export function ride(view: View, { p, along, speed }: { p: Vec; along: Vec; speed: number }, ahead: Vec, roll: number, calm: boolean, dt: number): void {
   const { camera } = view, x = ahead.x - p.x, z = ahead.z - p.z;
+  view.close = 0; // it has a place of its own here
   view.yaw = turnTo(view.yaw, Math.hypot(x, z) > 3 ? Math.atan2(x, z) : Math.atan2(along.x, along.z), eased(calm ? 2.6 : 4, dt));
   view.look.x *= Math.exp(-0.9 * dt);
   view.look.y *= Math.exp(-0.9 * dt);
