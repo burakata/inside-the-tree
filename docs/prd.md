@@ -247,9 +247,11 @@ hollow under the main bough. The light is honey and candle.
 Not needed to finish.
 
 - **R28 The mouse is afraid to sledge alone.** It sits in a walnut shell at the
-  top of the garland. The star climbs in and they slide round the trunk for
-  about 30 seconds. Left and right lean towards bulbs, which light as the shell
-  passes. The ride can be taken again at any time.
+  top of the garland. It leans out over it, takes fright, hides until only its
+  ears are left, and asks; the first time, the star stops beside it until it
+  has. After the first ride it is glad. The star climbs in and they slide round
+  the trunk for about 30 seconds. Left and right lean towards bulbs, which
+  light as the shell passes. The ride can be taken again at any time.
 - **R29 Three chimneys are blocked with snow.** Bouncing on a roof clears one.
   Smoke rises, the window lights, and someone inside waves.
 
