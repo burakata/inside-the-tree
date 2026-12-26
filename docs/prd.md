@@ -156,6 +156,12 @@ Burak approves it.
 - **R35 A map for whoever wants to look.** A small button in the corner, or the
   M key, opens it large. The same again closes it. It has no words: a small star
   shows where you are and the place to go to glows. The game waits meanwhile.
+- **R37 A list of wishes, with pictures and words.** It opens and closes with a
+  button, as the map does, and the game waits meanwhile. Each resident the star
+  has met has a line: a picture and one short sentence that says what they wish
+  for. When the wish has come true, the line is ticked and stays. The picture
+  alone is enough, so nobody has to read. The list counts nothing and does not
+  give away who has not been met yet.
 
 ### Light
 - **R11** Bulbs on the main way come on as the star passes, each with the next
@@ -165,7 +171,7 @@ Burak approves it.
   in the ending.
 - **R13** One of the star's five points then glows, and its light reaches
   further. This is the only sign of progress. There is no other counter, and the
-  map (R35) counts nothing either.
+  map (R35) and the list (R37) count nothing either.
 
 ### The robin, for the second player
 - **R14** The title screen offers one player or two. The choice can be changed
@@ -201,9 +207,9 @@ Burak approves it.
 - **R20 Screens:** title, play, pause, ending.
 - **R21 Progress is saved by itself** at every wish and door. The title screen
   then offers to carry on. Starting again asks first.
-- **R22 English and Turkish.** Only the title, pause and ending screens have
-  words, and they show the language switch. The first visit follows the
-  browser's language, and English if it is neither.
+- **R22 English and Turkish.** Only the title, pause and ending screens and the
+  list of wishes (R37) have words. The three screens show the language switch.
+  The first visit follows the browser's language, and English if it is neither.
 - **R23 Sound and music** can each be turned off.
 - **R24 Reduced motion** is respected: no speed blur, no shaking, no leaning
   view on rides, and slower turns.
@@ -316,7 +322,7 @@ Each step is one pull request, or a few small ones, and can be tried when it is 
 | 3c | Game controllers | Can everything be done without the keyboard? |
 | 4 | The garland and the mouse, the chimneys, the doors, things to touch | Is there enough to do off the main way? |
 | 5 | The fall, the bauble, the ending seen from outside | |
-| 6 | Title, pause, saving, both languages, sound settings | |
+| 6 | Title, pause, saving, both languages, sound settings, the list of wishes | Does the list help without turning the walk into work? |
 | 7 | Phone controls and speed on a phone | Can a phone draw this? If not, Burak decides whether the phone moves to the register below |
 
 ## How we know Part 1 is done
@@ -353,6 +359,9 @@ it into scope.
   things, and the star walks along beside it. A child who played the game asked
   for this.
 - A better map. Not urgent. What is missing has to be asked first.
+- Hints in writing beside the list of wishes (R37), for whoever is looking for
+  something and does not find it. First it has to be seen whether the list and
+  the robin are enough.
 - Publishing the game on Steam. Much later, and only once it is a proper game
   that is fun. Nothing is built for it alone. But where two ways are equally
   good, the one that also suits Steam is taken: it works without the internet
