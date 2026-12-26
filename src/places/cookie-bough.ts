@@ -55,7 +55,7 @@ const posts = Array.from({ length: Math.floor((mainLength - FIRST_POST - 8) / BE
 const COURT = at(-20.6, 12.2, 20.6), COURT_R = 4.4;
 const CUSHION = { far: 4.7, up: 0.8, r: 2.3, bounce: 12 }, BEHIND = 2.8; // far: from the middle of the square. BEHIND: how much further the back is
 // The round front of a house holds whoever walks, from `below` the square to `above` it, but not one that jumps onto the roof.
-const FRONT = { r: 1.8, below: 1.2, above: 0.3 }, REAR = { r: 0.95, below: 1, high: 6 }; // REAR.below: below the height of the cushion
+const FRONT = { r: 1.8, below: 1.2, above: 0.3 }, REAR = { r: 0.95, asides: [-0.9, 0, 0.9], below: 1, high: 6 }; // REAR: the wall with the window, three round things side by side. below: below the height of the cushion
 function roofAt(id: string, degrees: number): Roof {
   const out = (far: number): Vec => {
     const p = round(degrees, far, COURT.y + CUSHION.up);
@@ -63,7 +63,7 @@ function roofAt(id: string, degrees: number): Roof {
   };
   return { id, at: out(CUSHION.far), back: out(CUSHION.far + BEHIND) };
 }
-const roofs = [roofAt('roof-left', 184 - 52), roofAt('roof-middle', 184), roofAt('roof-right', 184 + 52)];
+const TOWARDS = 184, roofs = [roofAt('roof-left', TOWARDS - 52), roofAt('roof-middle', TOWARDS), roofAt('roof-right', TOWARDS + 52)]; // TOWARDS: which way the twig leads into it
 
 const land: Ground = {
   ways: [
@@ -141,6 +141,11 @@ const strings: High[] = ACROSS.flatMap(([way, far, from, to, high], string) => A
   const part = (i + 0.5) / ON_STRING;
   return { at: over(way, far, from + (to - from) * part, high + SAG * (2 * part - 1) ** 2), r: i === 2 ? 0.85 : 0.6, string };
 }));
+// One more in a bow behind the three chimneys, so that the robin has something to light while the star bounces.
+const bow: High[] = Array.from({ length: ON_STRING }, (_, i) => {
+  const part = (i + 0.5) / ON_STRING, p = round(TOWARDS + 95 * (part - 0.5), 9.1, COURT.y + 6 + SAG * (2 * part - 1) ** 2);
+  return { at: at(COURT.x + p.x, p.y, COURT.z + p.z), r: i === 2 ? 0.85 : 0.6, string: ACROSS.length };
+});
 // Large glass baubles beside the main way, and the largest behind the clearing at its end: how far along, how far to the left, how high, how big.
 const BESIDE: [number, number, number, number][] = [
   [9, -8, 1.7, 2.1], [27, 8, 2.2, 1.5], [82, -6.6, 1.9, 1.9], [112, -6.2, 2.4, 1.6], [252, -6.6, 1.9, 2.1], [292, -6.8, 2.2, 1.8], [318, 7.4, 1.8, 1.7],
@@ -183,7 +188,8 @@ const solids = [
   upright(things.find((thing) => thing.id === 'button-dark')!.at, 0.45, 2), // the pine cone
   ...roofs.flatMap(({ at: cushion, back }) => [
     upright({ ...cushion, y: COURT.y - FRONT.below }, FRONT.r, FRONT.below + FRONT.above),
-    upright({ ...back, y: cushion.y - REAR.below }, REAR.r, REAR.high),
+    ...REAR.asides.map((aside) => upright(
+      at(back.x + ((back.z - cushion.z) / BEHIND) * aside, cushion.y - REAR.below, back.z - ((back.x - cushion.x) / BEHIND) * aside), REAR.r, REAR.high)),
   ]),
   { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
 ];
@@ -200,7 +206,7 @@ export const cookieBough: Place = {
   bulbs: posts.slice(1).flatMap((_, i) =>
     Array.from({ length: EACH }, (_, k) => FIRST_POST + (i + (k + 0.5) / EACH) * BETWEEN)),
   ground: { ...land, solids },
-  high: [...strings, ...baubles],
+  high: [...strings, ...bow, ...baubles],
   things,
   ride,
   oven,

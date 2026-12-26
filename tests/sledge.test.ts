@@ -42,7 +42,7 @@ test('the shell waits at the foot while the star is near, and can be ridden agai
   step();
   assert.ok(sledge.now.foot && !sledge.now.riding, 'it is still at the foot');
   for (let again = 0; again < 2; again++) {
-    Object.assign(star.p, ground.pads.at(-1)!.at); // up at the clearing, not yet at the shell
+    Object.assign(star.p, ground.pads.find(({ id }) => id === 'clearing')!.at); // up at the clearing, not yet at the shell
     step();
     assert.ok(!sledge.now.foot && !sledge.now.riding, 'the mouse is back at the top, and nobody has stepped in');
     Object.assign(star.p, top);

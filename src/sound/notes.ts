@@ -16,6 +16,7 @@ export type Sound = {
   note(bulb: number, after: number): void;
   shine(): void;
   moves(events: StarEvent[]): void;
+  bounces(roof: number, freed: boolean): void; // the star bounces on a roof, each with a note of its own. freed: the snow has just come off its chimney
   opens(cover: 'snow' | 'dark'): void; // snow slides off, or a cone lights up
   found(count: number): void; // the first, second or third thing for a wish
   chirp(): void; // the robin
@@ -56,6 +57,15 @@ export function createSound(): Sound {
       if (bulb % 4 === 0) box?.ping(step - 12, 0.07, after, 2.2);
     },
     shine: () => [19, 24].forEach((step, i) => box?.ping(step, 0.11, i * 0.07)),
+    bounces(roof, freed) {
+      const step = [0, 4, 7][roof] ?? 0;
+      box?.spring(step - 5, 0.2);
+      box?.ping(step + 12, 0.1, 0.03);
+      box?.crunch(1.2, 0.12);
+      if (!freed) return;
+      box?.crunch(3.4, 0.5);
+      [0, 4, 7].forEach((more, i) => box?.ping(step + 12 + more, 0.12, 0.22 + i * 0.1, 2));
+    },
     opens(cover) {
       if (cover === 'snow') box?.crunch(3, 0.35);
       else [7, 12, 16].forEach((step, i) => box?.ping(step, 0.07, i * 0.09, 2));
@@ -91,7 +101,7 @@ export function createSound(): Sound {
       for (const event of events) {
         if (event === 'step') box?.crunch(1);
         else if (event === 'land') box?.crunch(1.6);
-        else box?.ping(12, 0.05);
+        else if (event === 'jump') box?.ping(12, 0.05);
       }
     },
   };
@@ -190,6 +200,21 @@ function openBox() {
     // One struck metal tongue: the note and three quieter ones above it.
     ping(step: number, loud: number, after = 0, long = 1.5) {
       strike(step, loud, context.currentTime + after, long, [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]], 'sine');
+    },
+    // A soft spring: a round note that slides up.
+    spring(step: number, loud: number) {
+      const start = context.currentTime, tone = context.createOscillator(), volume = context.createGain(), low = F4 * 2 ** (step / 12);
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(low * 0.75, start);
+      tone.frequency.exponentialRampToValueAtTime(low * 1.5, start + 0.2);
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(loud, start + 0.012);
+      volume.gain.exponentialRampToValueAtTime(0.0002, start + 0.32);
+      tone.connect(volume);
+      volume.connect(out);
+      volume.connect(echo);
+      tone.start(start);
+      tone.stop(start + 0.33);
     },
     // A small bell of glass: its upper tones lie further apart than those of the music box, and it rings for longer.
     bell(step: number, loud: number, after: number, long: number) {

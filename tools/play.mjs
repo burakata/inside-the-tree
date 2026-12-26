@@ -207,7 +207,7 @@ async function playTheWish(who, pads) {
 }
 
 async function playTheRide(who, pads) {
-  const { ride, ground } = cookieBough, two = who === 'two', clearing = ground.pads.at(-1).at, name = `${pads ? 'pads-' : ''}${two ? 'two-' : ''}`, tell = (what, good) => say(`${name || 'one-'}ride: ${what}`, good);
+  const { ride, ground } = cookieBough, two = who === 'two', clearing = ground.pads.find(({ id }) => id === 'clearing').at, name = `${pads ? 'pads-' : ''}${two ? 'two-' : ''}`, tell = (what, good) => say(`${name || 'one-'}ride: ${what}`, good);
   const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720, pads }), { down, up, press } = pads ? controllers(page) : keys(page);
   const picture = (what) => page.screenshot({ path: `tmp/play-${name}ride-${what}.png` });
   const now = () => page.evaluate(() => ({ p: { ...window.GAME.star.p }, t: window.GAME.ride.riding?.t ?? null, lean: window.GAME.ride.riding?.lean ?? 0, foot: window.GAME.ride.foot, ...window.GAME.progress }));

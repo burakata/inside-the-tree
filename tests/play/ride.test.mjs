@@ -17,7 +17,7 @@ test('the star steps into the shell, and with two players both come down safely 
   const tap = async (key) => { await keyboard.down(key); await frames(2); await keyboard.up(key); };
   await page.waitForSelector('body[data-ready]', SLOW);
 
-  const [top] = ride.points, { at } = ground.pads.at(-1), part = 4 / Math.hypot(top.x - at.x, top.z - at.z);
+  const [top] = ride.points, { at } = ground.pads.find(({ id }) => id === 'clearing'), part = 4 / Math.hypot(top.x - at.x, top.z - at.z);
   await page.evaluate(([p, yaw, DRAWN]) => {
     const { star, view, world, ride } = window.GAME, first = world.draw, seen = window.SEEN = { edge: 0, times: 0, drawn: 0, tilt: 0, blur: 0 };
     let steps = 0;

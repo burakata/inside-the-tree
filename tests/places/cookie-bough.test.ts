@@ -274,6 +274,22 @@ for (const [rate, dt] of [['a sixtieth', 1 / 60], ['a twentieth', 1 / 20]] as co
   });
 }
 
+// Found by playing: off to one side of a roof the star stood half in the wall. The wall begins 1.05 metres in front of `back`, and is
+// 1.3 wide to each side.
+test('nobody who bounces on a roof gets into the wall of the house behind it, from any side', () => {
+  for (const { id, at, back } of roofs) {
+    const out = { x: (at.x - back.x) / flat(at, back), z: (at.z - back.z) / flat(at, back) };
+    for (let turn = 0; turn < 6.28; turn += 0.1) {
+      const star = bouncing(at, 1 / 60);
+      for (let time = 0; time < 2.5; time += 1 / 60) {
+        stepStar(star, { x: Math.sin(turn), z: Math.cos(turn), jump: false }, ground, 1 / 60);
+        const x = star.p.x - back.x, z = star.p.z - back.z, front = x * out.x + z * out.z, aside = Math.abs(x * out.z - z * out.x);
+        assert.ok(aside > 1.3 || front > 1.05 + 0.3, `${front.toFixed(2)} before the middle of ${id}'s house, ${aside.toFixed(2)} to the side`);
+      }
+    }
+  }
+});
+
 test('nothing lower lies under the square or the roofs that the star could float down to', () => {
   const allowed = new Set([court.id, 'roof-twig', ...roofs.map((roof) => roof.id)]);
   const discs = [{ at: court.at, from: court.r / 2, to: court.r + 0.5 }, ...roofs.map(({ id }) => ({ at: cushion(id).at, from: 0, to: cushion(id).r + 0.5 }))];

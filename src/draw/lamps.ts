@@ -1,7 +1,7 @@
 // Light from bulbs and windows. It is worked out once while loading and stored in the corners of every shape,
 // so hundreds of lamps cost nothing while playing.
 import * as THREE from 'three';
-import { air, BY_RIDE, LATER } from './shade.ts';
+import { air, BY_RIDE, BY_ROOFS, LATER } from './shade.ts';
 import { smoothstep } from './shapes.ts';
 
 export const ALWAYS = -1;
@@ -35,7 +35,7 @@ export function createLamps(): Lamps {
 
   const at: Lamps['at'] = (p, facing) => {
     const always: Glow['always'] = [0, 0, 0], later: Glow['later'] = [0, 0, 0], toward = new THREE.Vector3();
-    const sums = [0, 0, 0], whens = [0, 0, 0]; // of lamps that come on with the neighbourhood, much later, and with the ride
+    const sums = [0, 0, 0, 0, 0, 0], whens = [0, 0, 0, 0, 0, 0]; // of lamps that come on with the neighbourhood, much later, with the ride, and with each of the chimneys
     for (const lamp of cells.get(cellOf(p.x, p.y, p.z)) ?? []) {
       const x = lamp.x - p.x, y = lamp.y - p.y, z = lamp.z - p.z, square = x * x + y * y + z * z;
       if (square > REACH * REACH) continue;
@@ -47,7 +47,7 @@ export function createLamps(): Lamps {
       to[1] += lamp.g * k;
       to[2] += lamp.b * k;
       if (lamp.when === ALWAYS) continue;
-      const group = lamp.when < LATER ? 0 : lamp.when < BY_RIDE ? 1 : 2;
+      const group = lamp.when < LATER ? 0 : lamp.when < BY_RIDE ? 1 : lamp.when < BY_ROOFS ? 2 : 3 + Math.floor((lamp.when - BY_ROOFS) / 100);
       sums[group]! += k;
       whens[group]! += k * lamp.when;
       toward.x += (x / far) * k;
@@ -61,7 +61,7 @@ export function createLamps(): Lamps {
   };
 
   const now: Lamps['now'] = (p, into) => {
-    const { always, later, when } = at(p), on = smoothstep((when < BY_RIDE ? air.uFront : air.uRide).value - when, -2.5, 4.5);
+    const { always, later, when } = at(p), on = smoothstep((when < BY_RIDE ? air.uFront.value : when < BY_ROOFS ? air.uRide.value : air.uRoofs.value.getComponent(Math.min(Math.floor((when - BY_ROOFS) / 100), 2))) - when, -2.5, 4.5);
     into.set(always[0] + later[0] * on, always[1] + later[1] * on, always[2] + later[2] * on);
   };
 

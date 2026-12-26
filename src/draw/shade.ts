@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 export const LATER = 1000; // a `when` from here on is the rest of the tree, which lights up long after the neighbourhood
 export const BY_RIDE = 5000; // a `when` from here on waits for the ride, and says how many metres down the garland
+export const BY_ROOFS = 7000; // and from here on for a chimney: the first for 100, then the second, then the third
 const MARKS = 4; // posts that throw a shadow at one time
 
 // Values every material reads. main.ts and world.ts set them once in each frame.
@@ -10,6 +11,7 @@ export const air = {
   uTime: { value: 0 },
   uFront: { value: -10 }, // how far along the lights have come on
   uRide: { value: 0 }, // the same for the boughs beside the garland, whose lights come on when a ride passes them: from BY_RIDE on
+  uRoofs: { value: new THREE.Vector3() }, // and the same for the light of each house whose chimney comes free
   uPower: { value: 1 }, // how brightly the star shines
   uStar: { value: new THREE.Vector3() },
   uEye: { value: new THREE.Vector3() },
@@ -55,7 +57,7 @@ export const uNoise = { value: noise };
 
 export const AIR = /* glsl */ `
   uniform float uTime, uFront, uRide, uPower, uPixels;
-  uniform vec3 uStar, uEye, uHigh[2], uHighColour[2];
+  uniform vec3 uStar, uEye, uRoofs, uHigh[2], uHighColour[2];
   // What the air looks like in a direction: dark below, blue moonlight above.
   vec3 airColour(vec3 way) {
     return mix(vec3(0.0035, 0.009, 0.022), vec3(0.015, 0.038, 0.076), smoothstep(0.1, 0.95, way.y * 0.5 + 0.5));
@@ -89,24 +91,25 @@ export const AIR = /* glsl */ `
     float t = clamp(dot(p - uEye, line) / dot(line, line), 0.0, 1.0);
     return min(mix(smoothstep(0.5, 1.3, distance(p, uEye + line * t)), 1.0, smoothstep(0.7, 0.82, t)), smoothstep(0.5, 1.5, distance(p, uEye)));
   }
-  float since(float when) { return (when < ${BY_RIDE.toFixed(1)} ? uFront : uRide) - when; } // how many metres ago its light has come on
+  float frontOf(float when) {
+    return when < ${BY_RIDE.toFixed(1)} ? uFront : when < ${BY_ROOFS.toFixed(1)} ? uRide : when < ${(BY_ROOFS + 100).toFixed(1)} ? uRoofs.x : when < ${(BY_ROOFS + 200).toFixed(1)} ? uRoofs.y : uRoofs.z;
+  }
+  float since(float when) { return frontOf(when) - when; } // how many metres ago its light has come on
   float lit(float when) { return smoothstep(-1.2, 1.2, since(when)); } // a bulb
   float reached(float when) { return smoothstep(-2.5, 4.5, since(when)); } // what it shines on: slower, or its light has a hard edge
 `;
 
 const VERTEX = /* glsl */ `
+  ${AIR}
   attribute vec3 aAlways, aLater, color;
   attribute float aWhen;
-  varying vec3 vP, vN, vAlways, vLater, vColour;
+  varying vec3 vP, vN, vLamps, vColour;
   varying vec2 vUv;
-  varying float vWhen;
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
     vP = w.xyz;
     vN = mat3(modelMatrix) * normal;
-    vAlways = aAlways;
-    vLater = aLater;
-    vWhen = aWhen;
+    vLamps = aAlways + aLater * reached(aWhen); // here and not in the picture: between two corners that wait for different lights lies no time at all
     vUv = uv;
     vColour = color;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -114,9 +117,8 @@ const VERTEX = /* glsl */ `
 
 const COMMON = /* glsl */ `
   uniform sampler2D uNoise;
-  varying vec3 vP, vN, vAlways, vLater, vColour;
+  varying vec3 vP, vN, vLamps, vColour;
   varying vec2 vUv;
-  varying float vWhen;
   // Turns a surface by a height that is only painted on.
   vec3 bump(vec3 n, float h, float k) {
     vec3 dx = dFdx(vP), dy = dFdy(vP), a = cross(dy, n), b = cross(n, dx);
@@ -245,8 +247,7 @@ export function solid(material: Material, { fades, bothSides = false, shown = { 
           c *= mix(vec3(1.0), vec3(0.48, 0.55, 0.74), deep);
           shade = shadows() * underStar();
         }` : ''}
-        vec3 lamps = vAlways + vLater * reached(vWhen);
-        vec3 light = night(n) + lamps;
+        vec3 lamps = vLamps, light = night(n) + lamps;
         if (keep > 0.0) light = gentle(light, keep);
         light += starlight(vP, n, soft) ${snow ? '* 0.62 * shade' : ''};
         ${snow ? 'light *= mix(1.0, shade, 0.35);' : ''}
