@@ -5,13 +5,13 @@ import type { Place } from '../places/place.ts';
 import type { Pad, Spot } from '../rules/ground.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
 import type { Progress } from '../rules/wishes.ts';
-import { arch, archLine, box, DOUGH, extrude, ICING, pillow, piping, ring, scallops, standing, stepAside, type Free, type Parts } from './baking.ts';
+import { arch, archLine, box, DOUGH, extrude, flatUv, ICING, pillow, piping, ring, scallops, standing, stepAside, type Free, type Parts } from './baking.ts';
 import { blocked, createBubble } from './bubble.ts';
 import type { Halo } from './bulbs.ts';
 import { calm } from './calm.ts';
 import type { Lamps } from './lamps.ts';
 import { AIR, air, BY_ROOFS, solid } from './shade.ts';
-import { join, paint, UP, vec } from './shapes.ts';
+import { join, paint, vec } from './shapes.ts';
 import { burst, steam } from './spark.ts';
 
 export type Roofs = {
@@ -32,7 +32,7 @@ type House = {
 };
 
 const SHUTTERS = ['#7d2620', '#2f5d49', '#2c4a72'], GLOW = '#ffc074';
-const SEEN = 75, ASKS = 26, AHEAD = 7; // metres from which the houses are drawn, from which the bubble asks, and how far in front of the star it looks for the house
+const SEEN = 75, ASKS = 26; // metres from which the houses are drawn, and from which the bubble asks
 const CHIMNEY = { x: 0.78, y: 4.05, z: -2.75 }, WINDOW = { wide: 1.45, high: 1.5, sill: 0.35 };
 const FAR = 100; // between the lights of two houses, see BY_ROOFS
 
@@ -63,10 +63,10 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
       place.roofs.forEach((roof, i) => {
         const frame = frames[i]!, move = (g: THREE.BufferGeometry) => g.applyMatrix4(frame), parts = house(i);
         for (const list of Object.values(parts)) for (const g of list) move(g);
-        const free = standing(parts, roof.back, 1.7, lamps), on = { value: 0 };
+        const free = standing(parts, roof.back, 1.7, lamps), on = { value: 0 }, snow = solid('snow', { fades: 'whole', shown: free.shown, bothSides: true });
         // What moves by itself keeps its own place, and is lit where it stands.
         const loose = (g: THREE.BufferGeometry, x: number, y: number, z: number) => {
-          const p = vec(x, y, z).applyMatrix4(frame), mesh = new THREE.Mesh(lamps.bake(move(paint(g.translate(x, y, z), '#fff'))).translate(-p.x, -p.y, -p.z), solid('snow', { fades: 'whole', shown: free.shown, bothSides: true }));
+          const p = vec(x, y, z).applyMatrix4(frame), mesh = new THREE.Mesh(lamps.bake(move(paint(g.translate(x, y, z), '#fff'))).translate(-p.x, -p.y, -p.z), snow);
           mesh.position.copy(p);
           return mesh;
         };
@@ -89,8 +89,8 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
     show({ open }, star, spot, events, dt) {
       const at = vec(star.p.x, star.p.y, star.p.z), bounced = events.includes('bounce') ? spot?.id : undefined;
       if (asks && open.includes(asks.id)) asks = null;
-      // The house in front of the star, and not the nearest one: on a phone that may be outside the picture.
-      const { x, z } = air.uEye.value, ahead = at.clone().add(vec(at.x - x, 0, at.z - z).setLength(AHEAD));
+      // It asks for the house in front of the star, and not for the nearest one: on a phone that may be outside the picture.
+      const looks = vec(at.x - air.uEye.value.x, 0, at.z - air.uEye.value.z).normalize(), ahead = ({ cushion: { position: p } }: House) => vec(p.x - at.x, 0, p.z - at.z).normalize().dot(looks);
       houses.forEach((it, i) => {
         const free = open.includes(it.id);
         if (it.id === bounced) {
@@ -117,18 +117,17 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
         it.on.value = it.since < 0 ? 0 : Math.min(1, it.since / 0.7);
         air.uRoofs.value.setComponent(i, it.since < 0 ? 0 : BY_ROOFS + i * FAR - 4 + 10 * Math.min(1, it.since / 0.9));
         it.smoke.power.value = it.since < 0 ? 0 : 1 + 0.5 * it.dent;
-        if (!free && (!asks || ahead.distanceTo(it.cushion.position) < ahead.distanceTo(asks.cushion.position) - 1)) asks = it; // not to and fro between two that are equally near
+        if (!free && (!asks || ahead(it) > ahead(asks) + 0.05)) asks = it; // not to and fro between two that are equally far to the side
       });
-      showBubble(asks, at, dt);
+      showBubble(asks, at, houses.some(({ id }) => id === spot?.id), dt);
       for (const it of puffs) it.show(dt);
     },
   };
 
-  // Beside the heap of a house that is still cold.
-  function showBubble(house: House | null, star: THREE.Vector3, dt: number): void {
+  // Beside the heap of a house that is still cold. Whoever bounces has found out, and is not asked until they are back on the square.
+  function showBubble(house: House | null, star: THREE.Vector3, bounces: boolean, dt: number): void {
     if (!house) return bubble.show(vec(), air.uEye.value, [false], false, air.uTime.value, dt);
-    const { x, y, z } = house.cushion.position, away = Math.hypot(x - star.x, y - star.y, z - star.z);
-    bubble.show(house.over, air.uEye.value, [false], away < ASKS && away > 2.2, air.uTime.value, dt);
+    bubble.show(house.over, air.uEye.value, [false], !bounces && star.distanceTo(house.cushion.position) < ASKS, air.uTime.value, dt);
   }
 }
 
@@ -170,7 +169,7 @@ function house(which: number): Parts {
   biscuit.push(box(0.62, 1.7, 0.62, x, y - 0.9, z, '#8a4a22'), box(0.8, 0.16, 0.8, x, y - 0.1, z, '#a5602f'), box(0.46, 0.04, 0.46, x, y, z, '#1a0d07'));
 
   // Under the cushion: a round bay with icing that drips from its edge and sugar buttons on it.
-  biscuit.push(flat(new THREE.CylinderGeometry(1.72, 1.72, 2.1, 36), dough).translate(0, -1.4, 0));
+  biscuit.push(flatUv(paint(new THREE.CylinderGeometry(1.72, 1.72, 2.1, 36), dough)).translate(0, -1.4, 0));
   const rim = Array.from({ length: 25 }, (_, i) => vec(Math.sin((i / 24) * Math.PI * 2) * 1.76, -0.42, Math.cos((i / 24) * Math.PI * 2) * 1.76));
   icing.push(piping(rim, 0.09, 0));
   for (let i = 0; i < 18; i++) {
@@ -179,13 +178,6 @@ function house(which: number): Parts {
     if (i % 2) plain.push(paint(new THREE.SphereGeometry(0.1, 10, 8).scale(1, 1, 0.5).rotateY(turn).translate(Math.sin(turn) * 1.74, -1.02, Math.cos(turn) * 1.74), ['#d8342b', '#3f9b62', '#f1b53a'][((i - 1) / 2) % 3]!));
   }
   return { biscuit, icing, plain, snow, candy };
-}
-
-// Walls have no baked edge of their own, see baking.ts.
-function flat(g: THREE.BufferGeometry, colour: string): THREE.BufferGeometry {
-  const uv = g.attributes.uv!;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.5);
-  return paint(g, colour);
 }
 
 const lathe = (line: [number, number][], round = 36) => new THREE.LatheGeometry(line.map(([r, y]) => new THREE.Vector2(r, y)), round);

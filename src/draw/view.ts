@@ -23,7 +23,7 @@ export type View = {
 };
 
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
-const CLEARING = 18; // metres across
+const CLEARING = 18, LEVEL = 6; // metres across, and how much higher or lower still belongs to it
 const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
@@ -73,11 +73,12 @@ export function inTheWorld(view: View, g: Ground, star: Star, keys: { x: number;
 // In a clearing: how far to turn. Gently after a star that walks across it and towards whoever waits there, so that forward leads to them and
 // back leads out. `ahead`: how fast the star goes forward, `aside`: which part of its walk goes to the side.
 function across({ waits, yaw }: View, star: Star, ahead: number, aside: number): number {
-  const here = waits.find(({ at }) => Math.hypot(star.p.x - at.x, star.p.y - at.y, star.p.z - at.z) <= CLEARING);
-  if (!here) return aside * 0.6;
-  const to = here.faces === undefined ? aside * 0.6 + glance([here.at], star, yaw - PAST) : turnTo(0, here.faces - yaw, 1);
+  const here = waits.find(({ at }) => Math.abs(star.p.y - at.y) < LEVEL && Math.hypot(star.p.x - at.x, star.p.y - at.y, star.p.z - at.z) <= CLEARING);
+  const after = here?.faces === undefined ? aside * 0.6 : 0;
+  if (!here) return after;
+  const to = here.faces === undefined ? glance([here.at], star, yaw - PAST) : turnTo(0, here.faces - yaw, 1);
   const out = turnTo(0, Math.atan2(star.p.x - here.out.x, star.p.z - here.out.z) - yaw, 1);
-  return to + (out - to) * smoothstep(-ahead, 0.5, 3); // not from one to the other at once, or the view would tremble when the star walks across
+  return after + to + (out - to) * smoothstep(-ahead, 0.5, 3); // not from one to the other at once, or the view would tremble when the star walks across
 }
 
 // How far the view turns from the way towards something worth seeing: more the closer it is, and never so far that the way is lost.

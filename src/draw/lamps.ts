@@ -57,7 +57,7 @@ export function createLamps(): Lamps {
     const most = sums.indexOf(Math.max(...sums)), sum = sums[most]!; // between two of them a corner goes with the stronger one: a time in the middle would be nobody's
     if (sum) toward.normalize();
     else toward.set(0, 1, 0);
-    return { always, later, toward, when: sum ? whens[most]! / sum : 1e5 };
+    return { always, later, toward, when: sum ? Math.fround(whens[most]! / sum) : 1e5 }; // as exact as the shaders have it: a hair below BY_ROOFS would be another group
   };
 
   const now: Lamps['now'] = (p, into) => {

@@ -634,6 +634,8 @@ export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; //
 - [ ] When the wish `buttons` was granted before the game opens: `since` starts as a
       large finite number, the music plays, and the view no longer turns to where
       the child once stood.
+- [ ] When a chimney was clear before the game opens: `since` in `roofs.ts` starts as a
+      large finite number too, or the snow flies off once more.
 - [ ] A4: after each wish and door, `load` gives back exactly what `keep` was
       given.
 - [ ] Broken text, another version, a missing field and a store that throws all

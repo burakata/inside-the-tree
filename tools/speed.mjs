@@ -38,12 +38,17 @@ try {
     await page.evaluate((p) => Object.assign(window.GAME.star.p, p), cookieBough.ground.ways.find(({ id }) => id === 'roof-twig').points.at(-16));
     await page.waitForTimeout(1500);
     const bouncing = count(12, 'the roofs');
+    const until = (roof) => page.waitForFunction((roof) => window.GAME.progress.open.includes(roof), roof, { timeout: 10_000 });
     await keyboard.down('KeyW');
-    for (let i = 0; i < 4; i++) await keyboard.press('Space', { delay: 500 });
+    const jumps = setInterval(() => keyboard.press('Space', { delay: 250 }), 600);
+    await until('roof-middle').finally(() => clearInterval(jumps));
     await keyboard.up('KeyW');
-    for (const key of ['KeyD', 'KeyA', 'KeyD', 'KeyA']) await keyboard.press(key, { delay: 2000 });
+    for (const [key, roof] of [['KeyD', 'roof-right'], ['KeyA', 'roof-left']]) {
+      await keyboard.down(key);
+      await until(roof);
+      await keyboard.up(key);
+    }
     seconds.push(...await bouncing);
-    if (!await page.evaluate(() => window.GAME.progress.granted.includes('chimneys'))) throw new Error('the chimneys are not clear');
   }
   if (wants('wish')) {
     await page.evaluate(([p, ids]) => {

@@ -227,3 +227,19 @@ test('on the roofs left and right lead from one to the next, and back leads out 
   }
   hold(BACK, () => view.on?.id === 'roof-twig' && Math.hypot(star.p.x - twig.at(-1)!.x, star.p.z - twig.at(-1)!.z) > 5);
 });
+
+// Found in review: the square lies above the one before the bakery, and the view turned towards the chimneys down there too.
+test('before the bakery the view does not turn to the houses high above it', () => {
+  const bakery = ground.pads.find(({ id }) => id === 'bakery')!, twig = ground.ways.find(({ id }) => id === 'roof-twig')!.points;
+  const walk = (waits: ReturnType<typeof createView>['waits'], from: number, keys: { x: number; y: number }) => {
+    const star = newStar({ x: bakery.at.x + Math.sin(from) * 5, y: bakery.at.y + 0.3, z: bakery.at.z + Math.cos(from) * 5 }), view = createView();
+    view.waits = waits;
+    settle(view, ground, star);
+    for (let time = 0; time < 4; time += STEP) {
+      stepStar(star, { ...inTheWorld(view, ground, star, keys), jump: false }, ground, STEP);
+      follow(view, ground, star, STEP);
+    }
+    return { ...star.p, yaw: view.yaw };
+  };
+  for (let from = 0; from < 6; from++) for (const keys of [FORWARD, BACK, { x: -1, y: 0 }]) assert.deepEqual(walk([row(cookieBough.roofs[1]!, twig.at(-10)!)], from, keys), walk([], from, keys));
+});

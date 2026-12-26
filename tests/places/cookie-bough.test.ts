@@ -296,8 +296,9 @@ test('nothing lower lies under the square or the roofs that the star could float
   for (const disc of discs) {
     for (let far = disc.from; far <= disc.to; far += 0.25) {
       for (let turn = 0; turn < 6.3; turn += 0.1) {
-        const p = { x: disc.at.x + Math.cos(turn) * far, y: court.at.y + 5, z: disc.at.z + Math.sin(turn) * far };
-        for (const { id, y } of spotsAt(ground, p)) assert.ok(allowed.has(id), `${id} at height ${y.toFixed(1)}`);
+        const p = { x: disc.at.x + Math.cos(turn) * far, z: disc.at.z + Math.sin(turn) * far };
+        // From up there and from close by, because a star in the air reaches only so far down.
+        for (const y of [court.at.y + 5, court.at.y + 0.5]) for (const spot of spotsAt(ground, { ...p, y })) assert.ok(allowed.has(spot.id), `${spot.id} at height ${spot.y.toFixed(1)}`);
       }
     }
   }
