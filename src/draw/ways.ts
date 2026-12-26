@@ -14,7 +14,7 @@ export type Ways = { build(lamps: Lamps): THREE.Group; twigs(): Twig[][] };
 
 // `mounds` are clearings the star cannot walk on.
 export function createWays(ground: Ground, mounds: Pad[]): Ways {
-  const pads = [...ground.pads, ...mounds];
+  const pads = [...ground.pads.filter((pad) => !pad.bounce), ...mounds]; // what the star bounces on is drawn where it belongs
   const chance = dice(4), { roll, pick } = chance;
   const boughs = ground.ways.filter((way) => way.kind === 'bough'), ledges = ground.ways.filter((way) => way.kind === 'ledge');
   const stairs = ground.ways.filter((way) => way.kind === 'stair');

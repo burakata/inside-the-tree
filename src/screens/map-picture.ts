@@ -135,11 +135,11 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
 
   // Those on the main way lie over its two ends, the square before the bakery lies under the ledge.
   function clearings(onMain: boolean): string {
-    return ground.pads.filter((pad) => (pad.main !== undefined) === onMain).map(clearing).join('');
+    return ground.pads.filter((pad) => !pad.bounce && (pad.main !== undefined) === onMain).map(clearing).join('');
   }
 
-  function clearing({ at: p, r, main }: Pad): string {
-    const square = main === undefined, { under, dark, light } = GROUND[square ? 'biscuit' : 'snow'], [edge, inside] = front >= (main ?? oven.from) ? light : dark, c = on(p);
+  function clearing({ id, at: p, r, main }: Pad): string {
+    const { under, dark, light } = GROUND[id === 'bakery' ? 'biscuit' : 'snow'], [edge, inside] = front >= (main ?? oven.from) ? light : dark, c = on(p);
     const oval = (part: number, colour: string, down = 0) => filled(Array.from({ length: 60 }, (_, i) => {
       const turned = (i / 60) * Math.PI * 2, x = Math.cos(turned), y = Math.sin(turned), far = r * scale * part + wobble(x * r * 0.6, y * r * 0.6);
       return { x: c.x + x * far, y: c.y + down + y * far * look.deep };
@@ -176,6 +176,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
     return [
       { p: beside(ground, place.gate.main, 0).p, size: 1, picture: GATE },
       ...place.houses.map((house) => ({ p: house.at, size: 0.6 * house.size, picture: HOUSE })),
+      ...place.roofs.map((roof) => ({ p: roof.back, size: 0.5, picture: HOUSE })),
       { p: oven.at, size: 0.86, picture: bakery(front >= oven.from) },
     ].sort((a, b) => depth(a.p) - depth(b.p)).map(({ p, size: s, picture }) => put(p, s, picture)).join('');
   }

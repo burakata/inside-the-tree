@@ -17,6 +17,7 @@ import { createLife } from './life.ts';
 import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
+import { createRoofs } from './roofs.ts';
 import { createRoom } from './room.ts';
 import { air, BY_RIDE, LATER } from './shade.ts';
 import { clamp, lerp, vec } from './shapes.ts';
@@ -47,7 +48,7 @@ const HERE = 24; // a bough this near to a way belongs to the neighbourhood. No 
 
 export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: Errand, players: 1 | 2): World {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.ts does the colour
-  const scene = new THREE.Scene(), lamps = createLamps(), centre = place.ground.pads.at(-1)!.at;
+  const scene = new THREE.Scene(), lamps = createLamps(), centre = place.ground.pads.find(({ id }) => id === 'clearing')!.at;
 
   // First every light is put in its place, then the shapes are made and lit by them.
   const garland = createGarland(place, COLOURS);
@@ -59,13 +60,14 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     return least < BESIDE ? BY_RIDE + passes[near.indexOf(least)]!.far : null;
   };
   const tree = createTree(place.ground, ride.points, (p, near) => near < HERE ? Math.min(place.oven.from + p.distanceTo(oven), place.oven.to) : byRide(p) ?? LATER + p.distanceTo(vec(centre.x, centre.y, centre.z)));
-  const town = createTown(place, lamps), cookies = createCookies(place, lamps);
+  const town = createTown(place, lamps), roofs = createRoofs(place, lamps), cookies = createCookies(place, lamps);
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), ways = createWays(place.ground, [...town.mounds, ...life.mounds, ...sledge.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
+  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), tinsel = createTinsel(ride, COLOURS, lamps, needles), hat = vec();
-  scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), cookies.build(), baubles.build(lamps), star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
+  roofs.build();
+  scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), roofs.root, cookies.build(), baubles.build(lamps), star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
     if (group) scene.add(group);
@@ -78,10 +80,11 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     ...garland.bulbs.map((bulb) => ({ ...bulb, size: 2.5, power: 0.40 })),
     ...tree.bulbs.map((bulb) => ({ ...bulb, size: 4.2 * bulb.size, power: 0.34 })),
     ...town.halos,
+    ...roofs.halos,
     ...cookies.halos,
   ]));
   scene.updateMatrixWorld();
-  scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root, robin.root, sledge.root].some((root) => isInside(thing, root)); });
+  scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root, robin.root, sledge.root, roofs.root].some((root) => isInside(thing, root)); });
 
   const post = createPost(renderer);
   let wide = 1, high = 1, most = 1, first = true;
@@ -128,6 +131,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       air.uPosts.value.forEach((post1, i) => post1.copy(near[i]!));
       if (events.includes('step')) tracks.step(who);
       if (events.includes('land')) tracks.land(who);
+      roofs.show(progress, who, spot, events, dt);
       sledge.show(ridden, who, air.uEye.value, dt);
       tinsel.show(riding, progress.garland, done, dt);
       star.show(who, events, glows, sledge.seat, dt);
@@ -136,6 +140,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     draw(camera) {
       air.uEye.value.copy(camera.position);
       town.hide(camera.position, air.uStar.value);
+      roofs.hide(camera.position, air.uStar.value);
       cookies.hide(camera.position, air.uStar.value);
       baubles.reflect(renderer, scene, camera, [star.root, robin.root]);
       renderer.setRenderTarget(post.target);

@@ -5,6 +5,8 @@ import type { Resident, Thing, Wish } from '../rules/wishes.ts';
 
 export type High = { at: Vec; r: number; string?: number }; // r: half as tall as it is. string: the string of bulbs it is on, none for a large bauble
 
+export type Roof = { id: string; at: Vec; back: Vec }; // one with a blocked chimney. id: also that of its pad. at: the middle of the snow cushion on it. back: the foot of the part of the house behind it, with the window and the chimney
+
 export type Place = {
   id: string;
   ground: Ground;
@@ -20,6 +22,7 @@ export type Place = {
   ride: Ride; // from the end of its main way back down to the beginning
   things: Thing[];
   wishes: Wish[];
+  roofs: Roof[];
   residents: Resident[];
   // Where the child runs when it has its buttons back, and between which points the light then runs on from
   // there through the rest of the neighbourhood.

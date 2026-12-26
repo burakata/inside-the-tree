@@ -28,8 +28,10 @@ in a walnut shell.
 | **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. The key that fetches it is shown beside the robin. |
 | ![A mouse in half a walnut shell at the start of a golden garland asks the star to come along](docs/mockups/cookie-bough/19-mouse.jpg) | ![The star and the mouse slide down the garland, through a wreath of lights](docs/mockups/cookie-bough/20-ride.jpg) |
 | **A mouse at the top** would love to slide down the garland. It leans out, takes fright and hides: it does not dare to go alone. | **Hop in,** and it goes round the whole tree, half a minute long. Lean left and right to light the bulbs: each one is a note of the carol. |
+| ![Three small houses with dark windows and a heap of snow on each chimney, and the people inside are cold](docs/mockups/cookie-bough/24-chimneys.jpg) | ![The star bounces in front of a house, snow flies off its chimney and the window is lit](docs/mockups/cookie-bough/25-bounce.jpg) |
+| **Three chimneys** are full of snow, and the people below them sit in the cold and dark. The houses stand at the end of a twig that leaves the stair above the bakery. | **Bounce** in front of a window, and the snow flies off: smoke rises, the light goes on and somebody waves. Go on bouncing for as long as you like. |
 
-**Still to come in Part 1:** chimneys to bounce on and little doors to open; the star's fall and the ending; title and pause screens in
+**Still to come in Part 1:** little doors to open; the star's fall and the ending; title and pause screens in
 English and Turkish; saving; phones. Four more neighbourhoods follow in later
 parts: [what the game is](docs/prd.md).
 
@@ -49,7 +51,7 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 |---|---|---|
 | W A S D | Walk. Holding only forward follows the way, up to the shell at the top. On the ride, A and D lean | The star walks, and leans on the ride |
 | The arrows | Walk, and lean | The robin flies, and lights what it touches high above the way and beside the garland. They are shown beside it until it has been flown a little |
-| Space | Jump. Keep it held to float | The same |
+| Space | Jump. Keep it held to float. Onto the snow in front of the three small houses, and the star goes on bouncing until it walks away | The same |
 | E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back. Beside the walnut shell: hop in, as walking into it does | The same |
 | Enter, also the one beside the numbers | The same as E | The robin fetches the small thing near it, or knocks the snow off it. The key is shown beside it then. Where there is nothing near, it shows the way |
 | Drag with the mouse | Look round | The same |
@@ -102,7 +104,7 @@ stick and the buttons to whoever holds a controller.
 | `npm test` | The quick tests |
 | `npm run test:play` | Builds and plays the tests in Chrome |
 | `npm run play` | Plays the whole way with real keys and then with made-up controllers, and saves pictures in `tmp/` |
-| `npm run speed` | Measures the frames a second on the way, on the ride and when the wish comes true. `npm run speed two` does so for two players, with all the high lights on, and `npm run speed ride` only on the ride |
+| `npm run speed` | Measures the frames a second on the way, on the ride, in front of the chimneys and when the wish comes true. `npm run speed two` does so for two players, with all the high lights on, and `npm run speed ride` or `roofs` only on the ride or in front of the chimneys |
 
 ## Read more
 | | |

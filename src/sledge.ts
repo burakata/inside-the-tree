@@ -31,12 +31,13 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
   const now: Ridden = { riding: null, foot: false, dare: progress.granted.includes(wish.id) ? null : newDare(), asks: false, pad: false };
   const looks = { x: top.x + 1.9, z: top.z + 2.2 }; // where the star stands while the mouse shows its fear: behind the shell, and to the side where little lies in the view
   let leant = false, led: (Hand['walk'] & { look: number }) | null = null; // led: the keys that have led the star there, and how far the view was turned by hand
-  view.waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p };
+  const waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p, tells: 0 };
+  view.waits.push(waits);
 
   const climbs = (far?: number) => {
     if (now.riding || now.foot || !stepsIn(ride, star.p, far)) return false;
     now.riding = newRiding(ride, star.p);
-    view.waits!.tells = 0;
+    waits.tells = 0;
     sound.squeak(now.dare ? 'afraid' : 'glad');
     return true;
   };
@@ -45,7 +46,7 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
   // has asked. Every other way is free. The view comes round meanwhile, so keys that led here lead here until
   // they change or the player turns the view.
   const nears = ({ walk, jump, floats }: Hand, dt: number): StarEvent[] | null => {
-    const waits = view.waits!, x = top.x - star.p.x, z = top.z - star.p.z, far = Math.hypot(x, z), pace = Math.hypot(walk.x, walk.y);
+    const x = top.x - star.p.x, z = top.z - star.p.z, far = Math.hypot(x, z), pace = Math.hypot(walk.x, walk.y);
     const way = inTheWorld(view, place.ground, star, walk), same = led !== null && Math.abs(view.look.x - led.look) < 0.5 && walk.x * led.x + walk.y * led.y > 0.9 * pace * Math.hypot(led.x, led.y);
     const towards = pace > 0 && (same || way.x * x + way.z * z > 0.2 * Math.hypot(way.x, way.z) * far);
     if (far > NEAR || Math.abs(top.y - star.p.y) > NEAR || (pace > 0 && !towards)) waits.tells = 0;

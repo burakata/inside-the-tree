@@ -11,7 +11,7 @@ import type { Sound } from '../src/sound/notes.ts';
 Object.assign(globalThis, { window: { matchMedia: () => ({ matches: false }) } });
 const { createSledge } = await import('../src/sledge.ts');
 
-const { ground, ride } = cookieBough, [top] = ride.points, STEP = 1 / 30;
+const { ground, ride } = cookieBough, [top] = ride.points, STEP = 1 / 30, CLEARING = ground.pads.find(({ id }) => id === 'clearing')!.at;
 const STILL = { walk: { x: 0, y: 0 }, jump: false, floats: false, act: false, pad: false };
 
 const FORWARD = { ...STILL, walk: { x: 0, y: 1 } }, BACK = { ...STILL, walk: { x: 0, y: -1 } };
@@ -53,7 +53,7 @@ test('the shell waits at the foot while the star is near, and can be ridden agai
   step();
   assert.ok(sledge.now.foot && !sledge.now.riding, 'it is still at the foot');
   for (let again = 0; again < 2; again++) {
-    Object.assign(star.p, ground.pads.at(-1)!.at); // up at the clearing, not yet at the shell
+    Object.assign(star.p, CLEARING); // up at the clearing, not yet at the shell
     step();
     assert.ok(!sledge.now.foot && !sledge.now.riding, 'the mouse is back at the top, and nobody has stepped in');
     Object.assign(star.p, top);
@@ -66,7 +66,7 @@ test('the shell waits at the foot while the star is near, and can be ridden agai
 
 // Burak rode it and asked what the mouse was for: whoever only walks on was in the shell before they had looked at it.
 test('before the first ride the star stops at the shell until the mouse has shown its fear and asked', () => {
-  const { sledge, until, away, rides } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  const { sledge, until, away, rides } = begin(fresh(), cookieBough, CLEARING);
   until(() => away() < 4, FORWARD);
   assert.ok(!sledge.now.dare!.heard && !rides());
   const waited = until(rides, FORWARD);
@@ -77,7 +77,7 @@ test('before the first ride the star stops at the shell until the mouse has show
 // Found by the review: the view comes round, so a key held aslant led there and away again, over and over.
 for (const [keys, walk] of [['forward and right', { x: 0.7, y: 0.7 }], ['forward and left', { x: -0.7, y: 0.7 }], ['a stick tilted 30 degrees to the right', { x: 0.5, y: 0.87 }], ['a stick tilted 30 degrees to the left', { x: -0.5, y: 0.87 }]] as const) {
   test(`${keys}: once at the shell the star stays there until the mouse has asked`, () => {
-    const { until, away, rides, step } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at), hand = { ...STILL, walk };
+    const { until, away, rides, step } = begin(fresh(), cookieBough, CLEARING), hand = { ...STILL, walk };
     until(() => away() < 5.5, FORWARD);
     until(() => away() < 3.2, hand);
     for (let time = 0; time < 7 && !rides(); time += STEP) {
@@ -89,7 +89,7 @@ for (const [keys, walk] of [['forward and right', { x: 0.7, y: 0.7 }], ['forward
 }
 
 test('whoever turns the view away from the mouse walks where they look, though forward stays held', () => {
-  const { view, step, until, away, rides } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  const { view, step, until, away, rides } = begin(fresh(), cookieBough, CLEARING);
   until(() => away() < 3.2, FORWARD);
   for (let time = 0; time < 2; time += STEP) {
     if (time < 1.2) lookAround(view, -375 * STEP, 0); // the mouse is on the right by now, and this turns to the left
@@ -99,16 +99,16 @@ test('whoever turns the view away from the mouse walks where they look, though f
 });
 
 test('nobody has to wait for it: E climbs in at once, and back leads away', () => {
-  const one = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  const one = begin(fresh(), cookieBough, CLEARING);
   one.until(() => one.away() < 4, FORWARD);
   assert.ok(one.sledge.climbs() && !one.sledge.now.dare!.heard);
-  const other = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  const other = begin(fresh(), cookieBough, CLEARING);
   other.until(() => other.away() < 4, FORWARD);
   assert.ok(other.until(() => other.away() > 6, BACK) < 3);
 });
 
 test('the fear ends with the first ride and does not come back', () => {
-  const { star, view, sledge, step, until, away, rides, down } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  const { star, view, sledge, step, until, away, rides, down } = begin(fresh(), cookieBough, CLEARING);
   assert.ok(sledge.now.dare);
   down();
   assert.equal(sledge.now.dare, null);
@@ -116,7 +116,7 @@ test('the fear ends with the first ride and does not come back', () => {
     step();
     assert.ok(Math.abs(onPicture(view.camera, star.p).x) < 0.3, `the view is not with the star ${time.toFixed(1)} s after the landing, but on its way to where the mouse was`);
   }
-  Object.assign(star.p, ground.pads.at(-1)!.at);
+  Object.assign(star.p, CLEARING);
   until(() => away() < 4, FORWARD);
   assert.ok(until(rides, FORWARD) < 0.5, 'the next ride starts without waiting');
   assert.equal(sledge.now.dare, null);

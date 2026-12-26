@@ -550,12 +550,21 @@ export function stepRide(r: Riding, ride: Ride, x: number, dt: number, robin?: n
 **Done when** the ride can be taken again and again with keys and with a controller.
 **Burak tries it.**
 
-### Step 4b: the chimneys
-Rules and data (implementer): `src/rules/wishes.ts`, `src/places/cookie-bough.ts`.
+### Step 4b: the chimneys (`feature/chimneys`)
+At the end of the roof twig three houses stand round a small square. Snow has
+blocked their chimneys, and the people sit behind dark windows and shiver.
 
-- [ ] The wish `chimneys` (three pads with `bounce` on the roofs, reached from
-      `roof-twig`) comes true without going back to anyone.
-- [ ] Smoke, a lit window and someone waving for each chimney.
+**Files:** rules, data and tests (implementer) in `src/rules/wishes.ts`,
+`src/places/place.ts`, `src/places/cookie-bough.ts`; create `src/draw/roofs.ts`,
+`src/draw/calm.ts`, `tests/play/roofs.test.mjs`; modify `src/draw/life.ts`,
+`src/draw/bubble.ts`, `src/draw/view.ts`, `src/draw/shade.ts`,
+`src/sound/notes.ts`, `tools/speed.mjs`
+
+- [x] The wish `chimneys` (three pads with `bounce`, reached from `roof-twig`)
+      comes true without going back to anyone.
+- [x] Smoke, a lit window and someone waving for each chimney.
+- [x] The reason is seen before the answer: dark windows, people who shiver and
+      point, and a picture of the star going up and down.
 
 ### Step 4c: the little doors
 Create `src/draw/doors.ts` (lead).
@@ -626,6 +635,8 @@ export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; //
 - [ ] When the wish `buttons` was granted before the game opens: `since` starts as a
       large finite number, the music plays, and the view no longer turns to where
       the child once stood.
+- [ ] When a chimney was clear before the game opens: `since` in `roofs.ts` starts as a
+      large finite number too, or the snow flies off once more.
 - [ ] A4: after each wish and door, `load` gives back exactly what `keep` was
       given.
 - [ ] Broken text, another version, a missing field and a store that throws all
