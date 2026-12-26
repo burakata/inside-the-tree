@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canGive, fresh, GLOW, grant, HAND, lying, NEAR, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
+import { canGive, fresh, GLOW, grant, HAND, lying, NEAR, points, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0) => ({ x, y, z: 0 });
 const things: Thing[] = [{ id: 'plain', at: at(0) }, { id: 'snowy', at: at(20), cover: 'snow' }, { id: 'hidden', at: at(40), cover: 'dark' }];
@@ -82,4 +82,21 @@ test('what the robin has lit makes no difference to the things or the wishes', (
     assert.equal(canGive(p, place, at(60))?.id, 'buttons', `with ${rung.length} lit`);
     assert.deepEqual(p.rung, rung);
   }
+});
+
+test('a small wish is never given by the key', () => {
+  const small = { id: 'mouse', from: 'child', needs: [], small: true as const };
+  assert.equal(canGive(fresh(), { ...place, wishes: [small] }, at(60)), null);
+  assert.equal(canGive(having('plain', 'snowy', 'hidden'), { ...place, wishes: [small, ...place.wishes] }, at(60))?.id, 'buttons');
+});
+
+test('the star glows a point for each wish come true that is not small', () => {
+  const wishes = [...place.wishes, { id: 'mouse', from: 'mouse', needs: [], small: true as const }];
+  assert.equal(points(fresh(), wishes), 0);
+  assert.equal(points({ ...fresh(), granted: ['mouse'] }, wishes), 0);
+  assert.equal(points({ ...fresh(), granted: ['mouse', 'buttons'] }, wishes), 1);
+});
+
+test('nothing on the garland has been lit at the start', () => {
+  assert.deepEqual(fresh().garland, []);
 });

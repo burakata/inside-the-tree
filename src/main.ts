@@ -11,9 +11,10 @@ import { goalOf } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
-import { canGive, fresh, grant, lying, take, uncover } from './rules/wishes.ts';
+import { canGive, fresh, grant, lying, points, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
 import { createMap } from './screens/map.ts';
+import { createSledge } from './sledge.ts';
 import { createSound } from './sound/notes.ts';
 
 const language = languageOf(navigator.language);
@@ -41,9 +42,9 @@ function start(renderer: THREE.WebGLRenderer) {
   const place = { ...cookieBough, things: lying(cookieBough.things, players) };
   const { ground, start: from, bulbs, things, oven, residents, mainLength } = place;
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
-  const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, residents[0]!.at]), world = createWorld(renderer, place, trip, players), sound = createSound();
+  const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.map((one) => one.at)]), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
-  const companion = createCompanion({ place, star, progress, view, world, sound }, players), awake = createAwake();
+  const companion = createCompanion({ place, star, progress, view, world, sound }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
@@ -66,7 +67,7 @@ function start(renderer: THREE.WebGLRenderer) {
     if (event.buttons & 1) lookAround(view, event.movementX, event.movementY);
   });
 
-  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys: hands.keys, view, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
+  if (address.has('test')) Object.assign(window, { GAME: { star, robin: companion.robin, hint: companion.hint, keys: hands.keys, view, ride: sledge.now, renderer, world, progress, front: () => progress.front, watching: () => since < ends } });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
@@ -80,16 +81,18 @@ function start(renderer: THREE.WebGLRenderer) {
     const watching = since < ends;
     lookAround(view, does.look.x * LOOK.x * Math.min(dt, 0.05), -does.look.y * LOOK.y * Math.min(dt, 0.05));
     if (watching && (acts || jump) && since > JOY) ends = Math.min(ends, since + BLINK); // whoever has seen enough goes on at once. Not with the keys to walk, or a child would miss it by accident
-    else if (!watching && acts) act();
-    const events = watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
-      : stepStar(star, { ...inTheWorld(view, ground, star, walk), jump: jump || floats }, ground, dt);
-    find(events);
+    else if (!watching && acts && !sledge.now.riding) act();
+    const rides = watching ? null : sledge.step(does.star, companion.robin, dt), riding = sledge.now.riding !== null;
+    const events = rides ?? (watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
+      : stepStar(star, { ...inTheWorld(view, ground, star, walk), jump: jump || floats }, ground, dt));
+    if (!riding) find(events);
     lightUp(dt);
     let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
     else if (watching && since >= ends) rejoin(view, star);
-    else follow(view, ground, star, Math.min(dt, 0.05));
-    const spot = spotAt(ground, star.p), at = spot && mainAt(ground, spot);
+    else if (!riding) follow(view, ground, star, Math.min(dt, 0.05));
+    sledge.look(Math.min(dt, 0.05));
+    const spot = riding ? null : spotAt(ground, star.p), at = spot && mainAt(ground, spot); // what the ride passes over is not walked on
     if (at !== null) {
       const passed = passBulbs(progress.front, at, bulbs);
       progress.front = passed.front;
@@ -97,8 +100,8 @@ function start(renderer: THREE.WebGLRenderer) {
       passed.lit.forEach((bulb, i) => sound.note(bulb, i * 0.07)); // a short cut lights many at once: a quick run, not a crash
     }
     sound.moves(events);
-    const helper = companion.step({ ...does, lit, watching: since < ends, child: away ? world.child : null }, dt);
-    world.show(star, spot, progress, since, away, events, helper, dt);
+    const helper = companion.step({ ...does, lit, watching: since < ends, rides: riding, child: away ? world.child : null }, dt);
+    world.show(star, spot, progress, since, away, events, helper, sledge.now, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';
   });
@@ -108,18 +111,20 @@ function start(renderer: THREE.WebGLRenderer) {
     hands.letGo();
     sound.wake();
     sound.map(map.open());
+    if (map.open()) sound.rides(0); // the ride stands still, and so does its wind
   }
 
   // The one button for everything but moving: it gives what is wished for, and anywhere else the star shines.
   function act() {
     const wish = canGive(progress, place, star.p);
     if (!wish) {
+      if (sledge.climbs()) return;
       shine(star);
       return sound.shine();
     }
     grant(progress, wish);
     [since, ends] = [0, moment.lasts];
-    view.sights = place.sights; // the child will not be here any more
+    view.sights = view.sights.filter((at) => at !== residents[0]!.at); // the child will not be here any more
     sound.joy();
   }
 
@@ -133,7 +138,7 @@ function start(renderer: THREE.WebGLRenderer) {
   // While the child runs, the rest of the main way lights up, but not the oven yet. That burns when the child has reached it,
   // and the light runs on from there.
   function lightUp(dt: number) {
-    if (!progress.granted.length) return;
+    if (!points(progress, place.wishes)) return;
     const before = since;
     since += dt;
     if (before < trip.arrives && since >= trip.arrives) {

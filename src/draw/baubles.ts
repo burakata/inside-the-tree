@@ -14,8 +14,8 @@ const COLOURS = ['#ff1c22', '#ffb02e', '#2f8cff', '#19b88a', '#ff5a8a', '#e8e4ff
 export const LARGE = ['#ff1c22', '#19b88a', '#ffb02e', '#ff5a8a', '#2f8cff', '#ff1c22', '#ffb02e', '#ff1c22']; // the colours of the large ones, in the order of the place
 const MIRROR = 256, REST = 10; // one side of the mirror picture is renewed every REST frames, because that frame takes longer
 
-export function createBaubles({ ground, high }: Place, tree: Tree): Baubles {
-  const { roll, pick } = dice(55), way = ground.ways.flatMap((w) => w.points).concat(ground.pads.map((pad) => pad.at));
+export function createBaubles({ ground, high, ride }: Place, tree: Tree): Baubles {
+  const { roll, pick } = dice(55), way = ground.ways.flatMap((w) => w.points).concat(ground.pads.map((pad) => pad.at), ride.points);
   const own = high.flatMap(({ string }, i) => (string === undefined ? [i] : [])); // which of `high` they are
   const large: Bauble[] = own.map((i, k) => ({ p: vec(high[i]!.at.x, high[i]!.at.y, high[i]!.at.z), r: high[i]!.r, colour: LARGE[k]!, cord: high[i]!.r > 4 ? 24 : 18 }));
   const small: Bauble[] = [];

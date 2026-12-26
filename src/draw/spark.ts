@@ -132,3 +132,45 @@ export function steam(p: THREE.Vector3): { points: THREE.Points; power: { value:
       }`, 'void main() { float k = max(1.0 - length(gl_PointCoord - 0.5) * 2.0, 0.0); gl_FragColor = vec4(vC.rgb, vC.a * k * k * 2.0); }'),
   };
 }
+
+/** Golden dust that flies up behind something fast. `much`: from 0 to 1. */
+export function dust(): { points: THREE.Points; show(from: THREE.Vector3, v: THREE.Vector3, much: number, dt: number): void } {
+  const COUNT = 130, LASTS = 1.1, { roll } = dice(7), at = new Float32Array(COUNT * 3), age = new Float32Array(COUNT).fill(LASTS), way = Array.from({ length: COUNT }, () => vec());
+  const made = points(COUNT, {}, /* glsl */ `
+    attribute float aAge;
+    void main() {
+      vec4 e = viewMatrix * vec4(position, 1.0);
+      float left = 1.0 - aAge / ${LASTS};
+      vC = vec4(mix(vec3(1.0, 0.50, 0.10), vec3(1.0, 0.86, 0.55), aChance.x) * (1.6 + 2.6 * aChance.y), max(left, 0.0) * (0.55 + 0.45 * sin(uTime * 26.0 + aChance.z * 40.0)));
+      gl_Position = projectionMatrix * e;
+      gl_PointSize = left <= 0.0 ? 0.0 : min((0.04 + 0.07 * aChance.w) * uPixels / -e.z, uPixels * 0.012); // one close to the eye would be a disc
+    }`, 'void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.35, length(gl_PointCoord - 0.5) * 2.0)); }');
+  const { geometry } = made;
+  geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  geometry.setAttribute('aAge', new THREE.BufferAttribute(age, 1));
+  let next = 0, due = 0;
+  made.visible = false;
+  return {
+    points: made,
+    show(from, v, much, dt) {
+      due = Math.min(due + (much * COUNT * dt) / LASTS, COUNT);
+      for (; due >= 1; due--) {
+        const i = next++ % COUNT, back = roll(0, dt); // spread over what the shell has come since the last picture, or it would lie in heaps
+        age[i] = 0;
+        at.set([from.x - v.x * back + roll(-0.7, 0.7), from.y - v.y * back + roll(-0.2, 0.2), from.z - v.z * back + roll(-0.7, 0.7)], i * 3);
+        way[i]!.set(v.x * 0.25 + roll(-1.8, 1.8), roll(1, 4.4), v.z * 0.25 + roll(-1.8, 1.8));
+      }
+      made.visible = false;
+      for (let i = 0; i < COUNT; i++) {
+        if (age[i]! >= LASTS) continue;
+        made.visible = true;
+        age[i]! += dt;
+        way[i]!.y -= 5 * dt;
+        at[i * 3]! += way[i]!.x * dt;
+        at[i * 3 + 1]! += way[i]!.y * dt;
+        at[i * 3 + 2]! += way[i]!.z * dt;
+      }
+      if (made.visible) geometry.attributes.position!.needsUpdate = geometry.attributes.aAge!.needsUpdate = true;
+    },
+  };
+}

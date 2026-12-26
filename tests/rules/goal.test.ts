@@ -98,3 +98,15 @@ test('no key for what lies in the open, nor when the star has to go somewhere', 
   assert.equal(keyHelps(having(['left', 'high', 'snowy']), place, at(0)), false);
   assert.equal(keyHelps(having(['left', 'high', 'snowy', 'bell'], ['buttons', 'ring']), place, at(100)), false);
 });
+
+const mouse = { id: 'mouse', from: 'baker', needs: [], small: true as const };
+
+test('a small wish is passed over, first or last', () => {
+  const found = ['left', 'high', 'snowy', 'bell'];
+  for (const wishes of [[mouse, ...place.wishes], [...place.wishes, mouse]]) {
+    const some = { ...place, wishes };
+    assert.equal(goalOf(fresh(), some, at(0)).id, 'left');
+    assert.deepEqual(goalOf(having(found, ['buttons', 'ring']), some, at(0)), { id: null, at: at(100) });
+    assert.equal(keyHelps(having(found, ['buttons', 'ring']), some, at(80)), false);
+  }
+});

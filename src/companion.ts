@@ -12,13 +12,14 @@ import { beside, hidden } from './rules/ground.ts';
 import { paths } from './rules/path.ts';
 import { LIGHTS, newHint, newRobin, reach, ring, shows, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
 import type { Star } from './rules/star.ts';
-import { within, type Progress } from './rules/wishes.ts';
+import { points, within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
 
 type Now = {
   star: Hand; robin: Hand; // what the two players do
   lit: boolean; // a bulb has just come on
   watching: boolean; // the wish is coming true, and the star waits
+  rides: boolean; // down the garland
   child: THREE.Vector3 | null; // where the child is while the view is with it
 };
 export type Companion = { robin: Robin | null; hint: Hint; step(now: Now, dt: number): Helper };
@@ -40,13 +41,13 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
     step(now, dt) {
       bird.pad = now.star.pad;
       const helper = robin ? steer(robin, now, dt) : { reaches: null, carries: null, wakes: null };
-      been ||= progress.granted.length > 0 && within(star.p, top, THERE);
+      been ||= points(progress, place.wishes) > 0 && within(star.p, top, THERE);
       const before = { open, won };
       [open, won] = [progress.open.length, progress.found.length + progress.granted.length];
       const finished = won > before.won, forward = finished || open > before.open;
-      if (forward) bird.enough();
+      if (forward || now.rides) bird.enough(); // on a ride it does not go on showing the way from before
       if (!robin) {
-        if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching }, dt) && !been) call(true);
+        if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides }, dt) && !been) call(true);
         if (bird.beside(view.camera, star, world.hat, now.child, dt)) sound.chirp();
       }
       return { ...helper, beak: bird.beak, near: bird.near };
@@ -54,7 +55,7 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
   };
 
   // Its key sends it to the small thing near it. Where there is none, it chirps and shows the way.
-  function steer(it: Robin, { robin: hand, watching }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
+  function steer(it: Robin, { robin: hand, watching, rides }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
     const { camera } = view, seen = things.filter(({ id }) => !progress.found.includes(id) && id !== it.carries).map((thing) => {
       const at = landing(thing, progress);
       return { id: thing.id, ...onPicture(camera, at), far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
@@ -62,16 +63,16 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
     const { x, y } = hand.walk, busy = it.errand !== null || it.carries !== null;
     stepRobin(it, { x: x / camera.aspect, y }, dt); // as fast across as up
     if (hand.act && !busy) {
-      it.errand = reach(it, seen);
-      if (!it.errand) call(!watching);
+      it.errand = rides ? null : reach(it, seen); // what is near is past before it could be fetched
+      if (!it.errand) call(!watching && !rides);
     }
     const event = stepErrand(it, progress, things, seen, onPicture(camera, { ...star.p, y: star.p.y + 1.3 }), dt);
     if (event?.did === 'snow') sound.opens('snow');
-    if (event?.did === 'dark') call(!watching);
+    if (event?.did === 'dark') call(!watching && !rides);
     if (event?.did === 'took') sound.chirp();
     if (event?.did === 'brought') sound.found(progress.found.length);
     bird.steered(camera, it, seen.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
-    const near = busy ? null : reach(it, seen);
+    const near = busy || rides ? null : reach(it, seen);
     asks = shows(it, near, progress, things);
     told!.show(camera, it, star.p, seen.find(({ id }) => id === near) ?? null, asks, hand.pad, dt);
     return { reaches: near, carries: it.carries, wakes: wake(it) };

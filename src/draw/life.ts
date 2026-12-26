@@ -5,7 +5,7 @@ import { onErrand, type Errand } from '../rules/errand.ts';
 import { beside, type Pad } from '../rules/ground.ts';
 import type { Star } from '../rules/star.ts';
 import type { Progress } from '../rules/wishes.ts';
-import { createBubble } from './bubble.ts';
+import { buttons, createBubble } from './bubble.ts';
 import { BAKERS_HAT, BROOM, drawFolk, figure, type Figure } from './folk.ts';
 import type { Lamps } from './lamps.ts';
 import { air } from './shade.ts';
@@ -44,7 +44,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
 
   const child = figure(vec(trip.points[0]!.x, trip.points[0]!.y, trip.points[0]!.z), { size: CHILD, buttons: 0, scarf: '#2c8f86' });
   const folk = drawFolk(people.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
-  const bubble = createBubble(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open')));
+  const bubble = createBubble(buttons(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open'))));
   root.add(folk.mesh, bubble.mesh);
 
   return {

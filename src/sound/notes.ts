@@ -20,6 +20,9 @@ export type Sound = {
   found(count: number): void; // the first, second or third thing for a wish
   chirp(): void; // the robin
   rings(which: number, string: number | undefined, whole: boolean): void; // something high has been lit: a bulb of a string, or a large bauble. whole: now all of its string are lit
+  bulb(note: number, robin: boolean): void; // a bulb beside the garland, lit by the star or by the robin
+  rides(speed: number): void; // the wind of a ride, in metres a second. 0: there is none
+  squeak(how: 'afraid' | 'glad'): void; // the mouse
   joy(): void; // a wish has come true
   sweep(): void; // the lights run through the whole neighbourhood
   band(): void; // from now on there is music
@@ -67,6 +70,15 @@ export function createSound(): Sound {
       box?.bell(note(first + (which % 5)), 0.13, 0, 2.6);
       if (whole) [0, 1, 2, 3, 4, 5].forEach((n) => box?.bell(note(first + n) + (n === 5 ? 12 : 0), 0.07, 0.22 + n * 0.075, 2.8));
     },
+    // The tune, an octave higher when the robin plays it, so that both can be heard.
+    bulb(note, robin) {
+      const step = CAROL[note % CAROL.length]!;
+      if (robin) return box?.bell(step + 12, 0.12, 0, 2.4);
+      box?.ping(step + 12, 0.19, 0, 1.8);
+      box?.ping(step, 0.09, 0, 2.2);
+    },
+    rides: (speed) => box?.wind(speed / 26),
+    squeak: (how) => (how === 'glad' ? [[0, 40, 45], [0.12, 42, 47], [0.26, 43, 50]] : [[0, 44, 41], [0.17, 43, 39]]).forEach(([after, from, to]) => box?.tweet(from! + Math.random(), to!, 0.04, after!)),
     joy: () => [12, 16, 19, 24, 19, 24, 28].forEach((step, i) => box?.ping(step, 0.15, i * 0.11, 2)),
     sweep() {
       for (let i = 0; i < 16; i++) box?.ping([0, 4, 7, 9][i % 4]! + 12 * Math.floor(i / 4) - 12, 0.09, i * 0.16, 2.4);
@@ -156,8 +168,25 @@ function openBox() {
     }
   }
 
+  // Air that rushes past. It is always there, and mostly not to be heard.
+  const breeze = context.createBiquadFilter(), blows = context.createGain();
+  let calls = 1; // how loud the music plays. During a ride the bulbs play it
+  breeze.type = 'bandpass';
+  breeze.Q.value = 0.6;
+  blows.gain.value = 0;
+  const air = context.createBufferSource();
+  air.buffer = noise(3.1, 1, 0);
+  air.loop = true;
+  air.connect(breeze).connect(blows).connect(out);
+  air.start();
+
   return {
     context,
+    wind(much: number) {
+      calls = much > 0 ? 0.12 : 1;
+      blows.gain.setTargetAtTime(much * much * 0.2, context.currentTime, 0.12);
+      breeze.frequency.setTargetAtTime(260 + 1150 * much, context.currentTime, 0.12);
+    },
     // One struck metal tongue: the note and three quieter ones above it.
     ping(step: number, loud: number, after = 0, long = 1.5) {
       strike(step, loud, context.currentTime + after, long, [[1, 1], [2, 0.32], [4.01, 0.16], [6.2, 0.05]], 'sine');
@@ -188,9 +217,9 @@ function openBox() {
     voice: {
       now: () => context.currentTime,
       // A wooden bar: short and round.
-      wood: (step: number, loud: number, at: number) => strike(step, loud, at, 0.42, [[1, 1], [4, 0.16]], 'sine'),
-      pluck: (step: number, loud: number, at: number) => strike(step, loud, at, 0.7, [[1, 1], [2, 0.25]], 'triangle'),
-      shake: (loud: number, at: number) => grains(0.05, 5200, loud, at),
+      wood: (step: number, loud: number, at: number) => strike(step, loud * calls, at, 0.42, [[1, 1], [4, 0.16]], 'sine'),
+      pluck: (step: number, loud: number, at: number) => strike(step, loud * calls, at, 0.7, [[1, 1], [2, 0.25]], 'triangle'),
+      shake: (loud: number, at: number) => grains(0.05, 5200, loud * calls, at),
     },
     soften(on: boolean) {
       out.gain.setTargetAtTime(on ? LOUD * 0.4 : LOUD, context.currentTime, 0.15);

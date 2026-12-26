@@ -52,6 +52,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/hands.ts` | What the two players do, by keyboard or controller |
 | `src/awake.ts` | Keeps the screen on while a controller is in use |
 | `src/companion.ts` | What the robin does, for one player and for two |
+| `src/sledge.ts` | The ride: stepping in, sliding, arriving |
 | `src/rules/ground.ts` | Where the star may stand |
 | `src/rules/star.ts` | How it moves |
 | `src/rules/lights.ts` | Which bulbs are on |
@@ -60,11 +61,13 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/path.ts` | The way to it |
 | `src/rules/robin.ts` | The second player, what the robin lights, and the hints |
 | `src/rules/pads.ts` | Whose controller is which, and what its sticks and buttons mean |
-| `src/rules/ride.ts` | Garland and bauble |
+| `src/rules/ride.ts` | The ride down the garland, and later the one up in the bauble |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
 | `src/places/cookie-bough.ts` | This neighbourhood as data |
 | `src/draw/`, `src/sound/`, `src/screens/` | Picture, sound, the few screens |
+| `src/draw/garland.ts`, `src/draw/sledge.ts`, `src/draw/mouse.ts` | What is seen of the ride: tinsel, bulbs and wreaths; how shell and mouse move; how they are shaped |
+| `src/draw/felt.ts` | Soft shapes of felt, for the robin and the mouse |
 | `tests/rules/`, `tests/acceptance/`, `tests/play/` | Rules, points A1 to A9, real keys in a real browser |
 | `tools/` | Build, play through, measure the speed |
 
@@ -506,37 +509,68 @@ controller everything is as before. **Burak and the person he plays with try it.
 
 ---
 
-## Step 4: off the main way (`feature/side-ways`)
+## Step 4: off the main way
+Four pull requests instead of one, so that each can be tried by itself.
 
-### Task 4.1: rides, chimneys, doors (implementer)
-**Files:** create `src/rules/ride.ts`, `tests/rules/ride.test.ts`; modify
-`src/rules/wishes.ts`, `src/places/cookie-bough.ts`
+### Step 4a: the ride down the garland (`feature/garland-ride`)
+At the clearing a mouse sits in half a walnut shell and is afraid to slide down
+alone. The star steps in, and both go round the trunk, down to the landing.
+
+**Files:** `tests/acceptance/a2-ride.test.ts` first; create `src/rules/ride.ts`,
+`tests/rules/ride.test.ts` (implementer), `src/sledge.ts`, `src/draw/garland.ts`,
+`src/draw/mouse.ts`, `src/draw/sledge.ts`, `src/draw/felt.ts`,
+`tests/play/ride.test.mjs`; modify `src/rules/wishes.ts`,
+`src/places/cookie-bough.ts`, `src/draw/view.ts`, `tools/play.mjs`,
+`tools/speed.mjs`
 
 **Produces**
 ```ts
-export type Ride = { id: string; points: Vec[]; seconds: number; to: Vec; bulbs: { t: number; side: -1 | 1 }[] };
-export type Riding = { id: string; t: number; lean: number; lit: number[] };
-export function stepRide(r: Riding, ride: Ride, x: number, dt: number, robin?: boolean): boolean; // true at the end
+export type RideBulb = { t: number; side: -1 | 1; note: number };
+export type Ride = { id: string; points: Vec[]; seconds: number; to: Vec; bulbs: RideBulb[] };
+export type Riding = { id: string; t: number; lean: number; lit: number[]; from: Vec };
+export function stepRide(r: Riding, ride: Ride, x: number, dt: number, robin?: number): boolean; // true at the end
+```
+- [x] Rules (implementer): the ride takes 30 seconds, ends at the landing and cannot
+      fail with any keys. Leaning left lights the left bulbs, and the robin those
+      on its own side. It starts only when the player steps in, and can be ridden
+      again (R6).
+- [x] The wish `mouse` comes true with the first ride, without going back to anyone.
+      It is not needed to finish.
+- [x] Drawing (lead): the garland, its bulbs and wreaths, the shell and the mouse,
+      boughs that light up beside the ride, golden dust, the view.
+- [x] Sound (lead): a note for each bulb, wind that grows with the speed, the squeak
+      of the mouse.
+- [x] R24: with reduced motion nothing tilts, blurs or widens.
+- [x] A5 on the ride: the robin stays in the picture.
+- [x] Forward alone leads from the upper bough into the shell, and back alone leads
+      out of the clearing. Neither did when it was first played.
+- [x] The speed holds on the ride (A7): `npm run speed ride`, also with `two`.
+
+**Done when** the ride can be taken again and again with keys and with a controller.
+**Burak tries it.**
+
+### Step 4b: the chimneys
+Rules and data (implementer): `src/rules/wishes.ts`, `src/places/cookie-bough.ts`.
+
+- [ ] The wish `chimneys` (three pads with `bounce` on the roofs, reached from
+      `roof-twig`) comes true without going back to anyone.
+- [ ] Smoke, a lit window and someone waving for each chimney.
+
+### Step 4c: the little doors
+Create `src/draw/doors.ts` (lead).
+
+```ts
 export function openDoor(p: Progress, n: number): boolean; // true the first time
 ```
-- [ ] The garland takes 30 seconds, ends at the landing, and cannot fail with any
-      keys. Leaning left lights the left bulbs. With the robin both sides light. It
-      starts only when the player steps in, and can be ridden again (R6).
-- [ ] Wishes `mouse` (first ride) and `chimneys` (three pads with `bounce` on the
-      roofs, reached from `roof-twig`) come true without going back to anyone.
 - [ ] Doors 3 and 8 beside the main way, 12 on `quiet-twig`, 17 in the `hollow`,
       21 above the roofs, for a bounce or the robin.
-
-### Task 4.2: the picture (lead)
-**Files:** create `src/draw/garland.ts`, `src/draw/mouse.ts`,
-`src/draw/doors.ts`, `src/draw/touch.ts`
-
-- [ ] The walnut shell ride as in the trial, with the mouse, and faster turns.
-- [ ] Smoke, a lit window and someone waving for each chimney.
 - [ ] Five tiny scenes: beetles at cards, a snail wrapping a present, a ladybird
       knitting, ants singing carols, a caterpillar asleep in a matchbox.
+
+### Step 4d: things to touch
+Create `src/draw/touch.ts` (lead).
+
 - [ ] R18: baubles bounce and ring, boughs drop their snow, needles brush aside.
-- [ ] The speed holds on the ride.
 
 ---
 

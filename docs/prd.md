@@ -303,7 +303,7 @@ that every brand will do.
   written anew, with tests and review.
 
 ## Order of work for Part 1
-Each step is one pull request and can be tried when it is done.
+Each step is one pull request, or a few small ones, and can be tried when it is done.
 
 | Step | What | Question it answers |
 |---|---|---|

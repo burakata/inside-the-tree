@@ -5,7 +5,9 @@
 //   Looks at the map before, in between and after.
 // two: the same with two players. The keys of both are held at once all the way. The robin lights what hangs high, and fetches the
 //   third button from its high bough.
-// pads: `wish` and `two` with made-up controllers instead of keys.
+// ride: steps into the shell at the clearing and rides down, once with one player and once with two. Opens the map on the way, presses
+//   opposite keys, changes the size of the window, hides the page, and rides a second time.
+// pads: `wish`, `two` and `ride` with made-up controllers instead of keys.
 // `npm run play` plays all, `npm run play wish` only one, `npm run play two pads` only that one with controllers.
 import { mkdir } from 'node:fs/promises';
 import { cookieBough } from '../src/places/cookie-bough.ts';
@@ -22,6 +24,7 @@ if (!pads && wants('way')) await playTheWay();
 for (const withPads of pads ? [true] : named.length ? [false] : [false, true]) {
   if (wants('wish')) await playTheWish('one', withPads);
   if (wants('two')) await playTheWish('two', withPads);
+  if (wants('ride')) await Promise.all(['one', 'two'].map((who) => playTheRide(who, withPads)));
 }
 
 function say(what, good = true) {
@@ -198,6 +201,105 @@ async function playTheWish(who, pads) {
     say(`${length} of ${cookieBough.high.length} lights that hang high are lit`, two ? length > 10 : length === 0);
     if (pads) say('without one key', await page.evaluate(() => window.KEYS) === 0);
     say('no errors' + errors.map((error) => `\n     ${error}`).join(''), errors.length === 0);
+  } finally {
+    await close();
+  }
+}
+
+async function playTheRide(who, pads) {
+  const { ride, ground } = cookieBough, two = who === 'two', clearing = ground.pads.at(-1).at, name = `${pads ? 'pads-' : ''}${two ? 'two-' : ''}`, tell = (what, good) => say(`${name || 'one-'}ride: ${what}`, good);
+  const { page, errors, close } = await openGame({ address: two ? '?test&players=2' : '?test', width: 1280, height: 720, pads }), { down, up, press } = pads ? controllers(page) : keys(page);
+  const picture = (what) => page.screenshot({ path: `tmp/play-${name}ride-${what}.png` });
+  const now = () => page.evaluate(() => ({ p: { ...window.GAME.star.p }, t: window.GAME.ride.riding?.t ?? null, lean: window.GAME.ride.riding?.lean ?? 0, foot: window.GAME.ride.foot, ...window.GAME.progress }));
+  const until = (t) => page.waitForFunction((t) => (window.GAME.ride.riding?.t ?? 99) >= t, t, { timeout: 60_000 });
+  // From the middle of the clearing, looking at the shell: forward leads into it.
+  const walksIn = async () => {
+    await page.evaluate(([p, yaw]) => { Object.assign(window.GAME.star.p, p); window.GAME.view.yaw = yaw; }, [{ ...clearing, y: clearing.y + 0.3 }, Math.atan2(ride.points[0].x - clearing.x, ride.points[0].z - clearing.z)]);
+    await page.waitForTimeout(1800);
+    await picture('waits');
+    await down('KeyW');
+    await page.waitForFunction(() => window.GAME.ride.riding, null, { timeout: 8000 });
+    await up('KeyW');
+  };
+  try {
+    await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
+    await page.evaluate(() => { // with every picture: how near to the edge the robin has been drawn, 1 being the edge
+      const { world, view } = window.GAME, first = world.draw;
+      window.EDGE = 0;
+      world.draw = (camera) => {
+        first(camera);
+        const { x, y, z } = world.robin.root.children[0].position.clone().project(view.camera);
+        if (window.GAME.ride.riding) window.EDGE = Math.max(window.EDGE, z > 1 ? 9 : Math.max(Math.abs(x), Math.abs(y)));
+      };
+    });
+    await walksIn();
+    await page.waitForTimeout(350);
+    await picture('hop');
+    if (two) await down('ArrowRight');
+    await until(2);
+    await picture('leans');
+    if (two) await up('ArrowRight');
+    await down('KeyA');
+    const lefts = ride.bulbs.flatMap(({ side }, i) => (side < 0 ? [i] : []));
+    await page.waitForFunction((lefts) => window.GAME.ride.riding.lean < -0.9 && window.GAME.progress.garland.some((i) => lefts.includes(i)), lefts, { timeout: 5000 });
+    tell('the shell leans to the left, and bulbs come on');
+    await picture('left');
+    if (!pads) {
+      await down('KeyD');
+      await page.waitForTimeout(900);
+      tell('both keys together lean to neither side', Math.abs((await now()).lean) < 0.1);
+      await up('KeyD');
+    }
+    await up('KeyA');
+    await press('KeyM');
+    await page.waitForTimeout(400);
+    const { t } = await now();
+    await picture('map');
+    await page.waitForTimeout(700);
+    tell('the ride waits while the map is open', (await now()).t === t);
+    await press('KeyM');
+    await press('KeyE');
+    if (two) await press('Enter');
+    await until(8);
+    await picture('glides');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await down('KeyD');
+    await until(13.4);
+    await picture('phone');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    for (const at of [15, 18, 21, 24]) {
+      await until(at);
+      await picture(String(Math.floor(at)));
+      await up(at % 2 ? 'KeyD' : 'KeyA');
+      await down(at % 2 ? 'KeyA' : 'KeyD');
+    }
+    await until(27);
+    await up('KeyA'); // before the end, or the star walks on from the landing at once
+    await up('KeyD');
+    await picture('27');
+    await until(29.6);
+    await picture('29');
+    await page.waitForFunction(() => !window.GAME.ride.riding, null, { timeout: 60_000 });
+    await page.waitForTimeout(900);
+    await picture('foot');
+    const landed = await now();
+    tell('the wish of the mouse has come true, and nothing else', landed.granted.join() === 'mouse' && !landed.found.length);
+    tell(`${landed.garland.length} of ${ride.bulbs.length} bulbs are lit`, landed.garland.length > 20);
+    const beside = Math.hypot(landed.p.x - ride.to.x, landed.p.y - ride.to.y, landed.p.z - ride.to.z);
+    tell(`the star stands on the landing, ${beside.toFixed(2)} m from where it should`, beside < 0.1);
+    await down('KeyW');
+    await page.waitForTimeout(4200);
+    await up('KeyW');
+    const gone = await now();
+    tell(`it walks on from there, ${Math.round(landed.p.x - gone.p.x)} m`, landed.p.x - gone.p.x > 12 && !gone.foot);
+    await walksIn();
+    await until(5);
+    await picture('again');
+    tell('it can be ridden again, and the bulbs have stayed lit', (await now()).garland.length >= landed.garland.length);
+    const edge = await page.evaluate(() => window.EDGE);
+    tell(`the robin stays in the picture, at most ${edge.toFixed(2)} from its middle`, edge < 1);
+    if (pads) tell('without one key', await page.evaluate(() => window.KEYS) === 0);
+    tell('no errors' + errors.map((error) => `\n     ${error}`).join(''), errors.length === 0);
   } finally {
     await close();
   }
