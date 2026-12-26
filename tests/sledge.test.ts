@@ -1,7 +1,7 @@
 // The ride as the game puts it together, without a picture and without sound: stepping in, coming down, and doing it again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createView, follow, inTheWorld, onPicture, settle } from '../src/draw/view.ts';
+import { createView, follow, inTheWorld, lookAround, onPicture, settle } from '../src/draw/view.ts';
 import type { World } from '../src/draw/world.ts';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { newStar, stepStar } from '../src/rules/star.ts';
@@ -87,6 +87,16 @@ for (const [keys, walk] of [['forward and right', { x: 0.7, y: 0.7 }], ['forward
     assert.ok(rides(), 'it does not get in');
   });
 }
+
+test('whoever turns the view away from the mouse walks where they look, though forward stays held', () => {
+  const { view, step, until, away, rides } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
+  until(() => away() < 3.2, FORWARD);
+  for (let time = 0; time < 2; time += STEP) {
+    if (time < 1.2) lookAround(view, -375 * STEP, 0); // the mouse is on the right by now, and this turns to the left
+    step(FORWARD);
+  }
+  assert.ok(away() > 6 && !rides(), `it is ${away().toFixed(1)} m away`);
+});
 
 test('nobody has to wait for it: E climbs in at once, and back leads away', () => {
   const one = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);

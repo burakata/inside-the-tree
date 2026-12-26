@@ -30,7 +30,7 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
   const { ride } = place, wish = place.wishes.find(({ id }) => id === 'mouse')!, top = ride.points[0]!, bottom = ride.points.at(-1)!;
   const now: Ridden = { riding: null, foot: false, dare: progress.granted.includes(wish.id) ? null : newDare(), asks: false, pad: false };
   const looks = { x: top.x + 1.9, z: top.z + 2.2 }; // where the star stands while the mouse shows its fear: behind the shell, and to the side where little lies in the view
-  let leant = false, led: Hand['walk'] | null = null; // led: the keys that have led the star there
+  let leant = false, led: (Hand['walk'] & { look: number }) | null = null; // led: the keys that have led the star there, and how far the view was turned by hand
   view.waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p };
 
   const climbs = (far?: number) => {
@@ -42,10 +42,11 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
   };
 
   // Before its first ride: whoever walks towards the mouse stops where they see it from the side, and goes on to the shell once it
-  // has asked. Every other way is free. The view comes round meanwhile, so keys that led here lead here until they change.
+  // has asked. Every other way is free. The view comes round meanwhile, so keys that led here lead here until
+  // they change or the player turns the view.
   const nears = ({ walk, jump, floats }: Hand, dt: number): StarEvent[] | null => {
     const waits = view.waits!, x = top.x - star.p.x, z = top.z - star.p.z, far = Math.hypot(x, z), pace = Math.hypot(walk.x, walk.y);
-    const way = inTheWorld(view, place.ground, star, walk), same = led !== null && walk.x * led.x + walk.y * led.y > 0.9 * pace * Math.hypot(led.x, led.y);
+    const way = inTheWorld(view, place.ground, star, walk), same = led !== null && Math.abs(view.look.x - led.look) < 0.5 && walk.x * led.x + walk.y * led.y > 0.9 * pace * Math.hypot(led.x, led.y);
     const towards = pace > 0 && (same || way.x * x + way.z * z > 0.2 * Math.hypot(way.x, way.z) * far);
     if (far > NEAR || Math.abs(top.y - star.p.y) > NEAR || (pace > 0 && !towards)) waits.tells = 0;
     else if (towards) waits.tells = calm.matches ? 1.4 : 2.3;
@@ -53,7 +54,7 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
       led = null;
       return null;
     }
-    led ??= { ...walk };
+    if (!same) led = { ...walk, look: view.look.x };
     const to = now.dare!.heard ? top : looks, dx = to.x - star.p.x, dz = to.z - star.p.z, left = Math.hypot(dx, dz), part = Math.min(pace, left / 0.6) / (left || 1);
     const events = stepStar(star, { x: dx * part, z: dz * part, jump: jump || floats }, place.ground, dt), off = Math.atan2(x, z) - star.face;
     if (left < 1) star.face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-8 * dt)); // and looks at it

@@ -60,7 +60,7 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
       gold.show(over.copy(p).addScaledVector(along, -1.1), fast.copy(along).multiplyScalar(now.speed), slides ? smoothstep(now.speed, 9, 22) : 0, dt);
       lamps.now(over.copy(p).setY(p.y + 1), lamp);
       shell.show(p, along, sledge.roll, mood, lamp, time);
-      bubble.show(over.copy(p).add(vec(0, 2.05, 0)), eye, [false], !riding && dare !== null && dare.t > ASKS && away < 42 && away > 1.5, time, dt);
+      bubble.show(over.copy(p).add(vec(0, 2.05, 0)), eye, [false], !riding && dare !== null && dare.t > ASKS && away > 1.5, time, dt);
       press.show(over.set(star.p.x, star.p.y + 2.1, star.p.z), eye, asks, pad, time, dt);
     },
   };
