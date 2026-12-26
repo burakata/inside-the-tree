@@ -655,6 +655,23 @@ export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; //
 - [ ] Every button can be used with the keyboard alone.
 - [ ] The design-review skill, in both languages at 390px and 1280px (**A6**).
 
+### Task 6.3: the list of wishes (`feature/wish-list`, a pull request of its own)
+R37, after the screens, because it needs their words and what is saved.
+
+**Files:** create `src/rules/list.ts`, `tests/rules/list.test.ts` (implementer),
+`src/screens/list.ts` (lead); modify `src/rules/wishes.ts`, `src/rules/save.ts`,
+`src/screens/strings/en.ts`, `src/screens/strings/tr.ts`
+
+- [ ] First: pictures for Burak of where it opens. A button of its own, or together
+      with the map or the pause card. The fewer buttons during play the better.
+- [ ] A wish is on the list from the moment its resident has been met, which is
+      saved. Once it has come true it is ticked and stays, small wishes too.
+- [ ] A line has the picture from the resident's bubble and one short sentence, in
+      both languages. Covering the words, one still knows what is meant.
+- [ ] No numbers, and nothing about residents who have not been met.
+- [ ] It opens and closes with the keyboard, a controller and touch, and the game
+      waits.
+
 ---
 
 ## Step 7: phone and finish (`feature/phone`)
