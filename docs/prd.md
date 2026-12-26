@@ -252,8 +252,11 @@ Not needed to finish.
   has. After the first ride it is glad. The star climbs in and they slide round
   the trunk for about 30 seconds. Left and right lean towards bulbs, which
   light as the shell passes. The ride can be taken again at any time.
-- **R29 Three chimneys are blocked with snow.** Bouncing on a roof clears one.
-  Smoke rises, the window lights, and someone inside waves.
+- **R29 Three chimneys are blocked with snow.** They belong to three small houses
+  round a square of their own, at the end of a side way, where people sit cold in
+  the dark and point up at the snow. In front of each window lies a thick cushion
+  of snow. One bounce on it clears the chimney: smoke rises, the window lights,
+  and whoever is inside waves.
 
 ### Doors
 - **R30** Five of the twenty-four doors are here: two beside the main way, two

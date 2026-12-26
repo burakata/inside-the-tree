@@ -33,8 +33,9 @@ export function createNote(pictures = 1): Note {
 
 export const TAIL = HIGH - 238; // how much lower what is on the paper stands when the tail is on top
 
-/** Empty paper, with a tail that points at whoever is meant: down, or `up`. */
-export function paper(pen: CanvasRenderingContext2D, up = false): void {
+/** Empty paper, with a tail that points at whoever is meant: down, or `up`. `tail`: where along its width that is. */
+export function paper(pen: CanvasRenderingContext2D, up = false, tail = 0.5): void {
+  const x = WIDE * tail;
   pen.clearRect(0, 0, WIDE, HIGH);
   pen.save();
   if (up) {
@@ -46,9 +47,9 @@ export function paper(pen: CanvasRenderingContext2D, up = false): void {
   pen.roundRect(10, 10, WIDE - 20, 218, 96);
   pen.fill();
   pen.beginPath();
-  pen.moveTo(WIDE / 2 - 34, 222);
-  pen.quadraticCurveTo(WIDE / 2 - 4, 250, WIDE / 2, 298);
-  pen.quadraticCurveTo(WIDE / 2 + 12, 250, WIDE / 2 + 38, 222);
+  pen.moveTo(x - 34, 222);
+  pen.quadraticCurveTo(x - 4, 250, x, 298);
+  pen.quadraticCurveTo(x + 12, 250, x + 38, 222);
   pen.fill();
   pen.restore();
 }

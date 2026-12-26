@@ -166,7 +166,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     f.arms = [lerp(0.1, here ? wave : 0.5, it.warm), lerp(0.1 + 2.75 * points, wave, it.warm)];
     f.nod = lerp(lerp(0.32, -0.38 * points, near), -0.08, it.warm);
     f.lean = 0.07 * (1 - it.warm) * (1 - points);
-    f.sad = 1 - it.warm;
+    f.sad = 1 - 2 * it.warm; // and then a wider smile than anybody else's, because it is seen from far away
     const look = Math.atan2(star.x - f.p.x, star.z - f.p.z), aside = clamp(Math.atan2(Math.sin(look - out), Math.cos(look - out)), -0.7, 0.7);
     f.turn = turned(f.turn, out + aside * near, 1 - Math.exp(-5 * dt));
   }
