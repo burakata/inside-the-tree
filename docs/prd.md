@@ -353,6 +353,11 @@ it into scope.
   things, and the star walks along beside it. A child who played the game asked
   for this.
 - A better map. Not urgent. What is missing has to be asked first.
+- Written tasks and hints, as in Untitled Goose Game and Luma Island: for
+  example a list of what there is to do. Burak expects them later. Today there
+  are no words on screen during play, because one of the players may not read
+  yet. So it has to be settled first how the game stays playable without
+  reading, for example with a picture beside every line.
 - Publishing the game on Steam. Much later, and only once it is a proper game
   that is fun. Nothing is built for it alone. But where two ways are equally
   good, the one that also suits Steam is taken: it works without the internet
