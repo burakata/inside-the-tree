@@ -74,6 +74,20 @@ test('before the first ride the star stops at the shell until the mouse has show
   assert.ok(waited > 1.5 && waited < 5, `the star stood there for ${waited.toFixed(1)} s`);
 });
 
+// Found by the review: the view comes round, so a key held aslant led there and away again, over and over.
+for (const [keys, walk] of [['forward and right', { x: 0.7, y: 0.7 }], ['forward and left', { x: -0.7, y: 0.7 }], ['a stick tilted 30 degrees to the right', { x: 0.5, y: 0.87 }], ['a stick tilted 30 degrees to the left', { x: -0.5, y: 0.87 }]] as const) {
+  test(`${keys}: once at the shell the star stays there until the mouse has asked`, () => {
+    const { until, away, rides, step } = begin(fresh(), cookieBough, ground.pads.at(-1)!.at), hand = { ...STILL, walk };
+    until(() => away() < 5.5, FORWARD);
+    until(() => away() < 3.2, hand);
+    for (let time = 0; time < 7 && !rides(); time += STEP) {
+      step(hand);
+      assert.ok(away() < 3.6, `after ${time.toFixed(1)} s it has been led ${away().toFixed(1)} m away again`);
+    }
+    assert.ok(rides(), 'it does not get in');
+  });
+}
+
 test('nobody has to wait for it: E climbs in at once, and back leads away', () => {
   const one = begin(fresh(), cookieBough, ground.pads.at(-1)!.at);
   one.until(() => one.away() < 4, FORWARD);

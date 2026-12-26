@@ -12,7 +12,7 @@ export type View = {
   on: Spot | null; // the piece the view follows
   back: boolean; // the star goes along the piece from its end to its start
   sights: Vec[]; // what it turns towards while the star passes
-  waits: { at: Vec; out: Vec; tells?: boolean } | null; // somebody in a clearing, where there is no way to follow: forward leads to them, and back out again. tells: they show the star something just now
+  waits: { at: Vec; out: Vec; tells?: number } | null; // somebody in a clearing, where there is no way to follow: forward leads to them, and back out again. tells: how fast the view comes round while they show the star something, 0 otherwise
   close: number; // 0 to 1: how far the view has come round and closer to see what they show
   against: number; // seconds the star has been walking towards the view
   wide: number; // degrees that it is wider than at rest, on a ride
@@ -22,7 +22,7 @@ export type View = {
 const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIGHT: a stick tilted up to about 19 degrees from forward
 const CLEARING = 18; // metres across
 const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
-const SIDE = 0.95, CLOSER = 4.6; // while they show it: how far to the side of them the view points, so that they and the star are seen beside each other, and its distance then
+const SIDE = 0.9, CLOSER = 4.6; // while they show it: how far to the side of them the view points, so that they and the star are seen beside each other, and its distance then
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
@@ -104,9 +104,9 @@ export function follow(view: View, g: Ground, star: Star, dt: number): void {
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
   // In a clearing there is no way to follow: the view turns gently after a star that walks across it.
   const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
-  const told = view.waits?.tells ? view.waits.at : null, way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = told ? Math.atan2(told.x - star.p.x, told.z - star.p.z) - SIDE : onWay ? way + glance(view.sights, star, way) : view.yaw + aside * 0.6 + lead(view, star, ahead);
-  view.yaw = turnTo(view.yaw, want, eased(told || speed > 0.5 ? 2.3 : 1, dt));
-  view.close = lerp(view.close, told ? 1 : 0, eased(2.3, dt));
+  const quick = view.waits?.tells ?? 0, told = quick ? view.waits!.at : null, way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = told ? Math.atan2(told.x - star.p.x, told.z - star.p.z) + SIDE : onWay ? way + glance(view.sights, star, way) : view.yaw + aside * 0.6 + lead(view, star, ahead);
+  view.yaw = turnTo(view.yaw, want, eased(quick || (speed > 0.5 ? 2.3 : 1), dt));
+  view.close = lerp(view.close, told ? 1 : 0, eased(quick || 2.3, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
     view.look.y *= Math.exp(-0.9 * dt);

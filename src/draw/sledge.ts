@@ -60,7 +60,7 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
       gold.show(over.copy(p).addScaledVector(along, -1.1), fast.copy(along).multiplyScalar(now.speed), slides ? smoothstep(now.speed, 9, 22) : 0, dt);
       lamps.now(over.copy(p).setY(p.y + 1), lamp);
       shell.show(p, along, sledge.roll, mood, lamp, time);
-      bubble.show(over.copy(p).add(vec(0, 2.05, 0)), eye, [false], !riding && dare !== null && (!dare.near || dare.t > ASKS) && away < 42 && away > 1.5, time, dt);
+      bubble.show(over.copy(p).add(vec(0, 2.05, 0)), eye, [false], !riding && dare !== null && dare.t > ASKS && away < 42 && away > 1.5, time, dt);
       press.show(over.set(star.p.x, star.p.y + 2.1, star.p.z), eye, asks, pad, time, dt);
     },
   };
@@ -68,6 +68,7 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
 
   function feel(riding: Riding | null, foot: boolean, dare: Dare | null, speed: number, way: THREE.Vector3, star: Star, away: number, time: number, dt: number): void {
     const towards = turned(0, Math.atan2(star.p.x - p.x, star.p.z - p.z) - Math.atan2(way.x, way.z), 1), near = smoothstep(-away, -SEES, -SEES * 0.45);
+    const sway = calm.matches ? 0 : time;
     let want: Partial<Mood>, quick = 6;
     if (riding) {
       // Its first ride begins with its paws at its mouth. By the first drop they are in the air.
@@ -81,14 +82,14 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
       // It cannot wait to go again: out on the front end, and round to the star every other moment.
       const calls = near * smoothstep(Math.sin(time * 1.3), -0.2, 0.2);
       want = { smile: 1, out: 1 - calls, reach: 1 - calls, joy: calls, nod: -0.1, tip: 0.08 * (1 - calls), turn: calls * towards, hop: 0.13 * Math.abs(Math.sin(time * 6)) };
-    } else if (dare.t < TIPS) want = { out: 1, reach: 1, smile: 0, nod: -0.55, look: 0.12 * Math.sin(time * 4), tip: 0.07 + 0.05 * Math.sin(time * 6), hop: 0.1 * Math.abs(Math.sin(time * 6)) };
+    } else if (dare.t < TIPS) want = { out: 1, reach: 1, smile: 0, nod: -0.55, look: 0.12 * Math.sin(sway * 4), tip: 0.07 + 0.05 * Math.sin(sway * 6), hop: 0.1 * Math.abs(Math.sin(sway * 6)) };
     else if (dare.t < HIDES) [want, quick] = [{ out: 0.7, fear: 0.5, joy: 0.5, smile: -1, nod: 0.5, flap: 0.6, tip: 0.27 }, 13]; // it dips, and there is nothing below
     else if (dare.t < PEEPS) [want, quick] = [{ duck: 1, fear: 1, shake: 1, smile: -1, nod: 0.2, tip: -0.06, turn: towards }, 13];
     else if (dare.t < ASKS) want = { duck: 0.5, fear: 1, shake: 0.6, smile: -1, nod: -0.1, turn: towards };
     else {
       // Now and then it looks round at the long way down.
       const looks = Math.sin((dare.t - ASKS) * 1.5) < -0.6 ? 1 : 0;
-      want = { fear: 0.45 + 0.4 * looks, shake: 0.25 + 0.4 * looks, smile: -1, comes: 1 - 0.6 * looks, reach: 1 - looks, nod: -0.2 + 0.3 * looks, look: looks * (0.3 * Math.sin(time * 13) - clamp(towards, -1.2, 1.2)), turn: towards };
+      want = { fear: 0.45 + 0.4 * looks, shake: 0.25 + 0.4 * looks, smile: -1, comes: 1 - 0.6 * looks, reach: 1 - looks, nod: -0.2 + 0.3 * looks, look: looks * (0.3 * Math.sin(sway * 13) - clamp(towards, -1.2, 1.2)), turn: towards };
     }
     if (calm.matches) [want, quick] = [{ ...want, shake: 0, hop: 0 }, 3];
     const next = { ...REST, ...want }, from = mood.turn, part = 1 - Math.exp(-quick * dt);
