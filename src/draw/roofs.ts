@@ -26,13 +26,14 @@ export type Roofs = {
 type Roof = Place['roofs'][number];
 type House = {
   id: string; free: Free; cushion: THREE.Mesh; cap: THREE.Mesh; ice: THREE.Mesh; smoke: ReturnType<typeof steam>; on: { value: number };
-  top: THREE.Vector3; over: THREE.Vector3; // the mouth of its chimney, and where the picture bubble hangs: beside the heap, so that both are seen
+  top: THREE.Vector3; // the mouth of its chimney
   since: number; // seconds since its chimney came free, less than 0 before
   dent: number; // how far the cushion is pressed down
 };
 
 const SHUTTERS = ['#7d2620', '#2f5d49', '#2c4a72'], GLOW = '#ffc074';
 const SEEN = 75, ASKS = 26; // metres from which the houses are drawn, and from which the bubble asks
+const BESIDE = 2.4; // how far to the left of its chimney the picture bubble stands, so that neither hides the other
 const CHIMNEY = { x: 0.78, y: 4.05, z: -2.75 }, WINDOW = { wide: 1.45, high: 1.5, sill: 0.35 };
 const FAR = 100; // between the lights of two houses, see BY_ROOFS
 
@@ -44,7 +45,7 @@ export function atWindow({ at, back }: Roof): { p: THREE.Vector3; turn: number }
 const standsAt = (at: Roof['at'], turn: number) => new THREE.Matrix4().makeRotationY(turn).setPosition(at.x, at.y, at.z);
 
 export function createRoofs(place: Place, lamps: Lamps): Roofs {
-  const root = new THREE.Group(), houses: House[] = [], bubble = createBubble(blocked), puffs = Array.from({ length: 4 }, burst);
+  const root = new THREE.Group(), houses: House[] = [], bubble = createBubble(blocked, 0.72), puffs = Array.from({ length: 4 }, burst);
   const frames = place.roofs.map((roof) => standsAt(roof.at, atWindow(roof).turn));
   let next = 0, asks: House | null = null;
   // One light in the window, and one further out for the snow in front of it.
@@ -58,7 +59,8 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
       const p = vec(0, -2.3, -1.3).applyMatrix4(frames[i]!);
       return { id: `under ${id}`, at: vec(p.x, at.y - 2.3, p.z), r: 2.9 };
     }),
-    halos: place.roofs.map((_, i) => ({ p: vec(0, 1.1, -1.6).applyMatrix4(frames[i]!), colour: GLOW, size: 4.2, when: BY_ROOFS + i * FAR, power: 0.3 })),
+    // Round the small window under the roof. Before the large one it would lie like fog over whoever stands there.
+    halos: place.roofs.map((_, i) => ({ p: vec(0, 2.57, -1.6).applyMatrix4(frames[i]!), colour: GLOW, size: 2.4, when: BY_ROOFS + i * FAR, power: 0.3 })),
     build() {
       place.roofs.forEach((roof, i) => {
         const frame = frames[i]!, move = (g: THREE.BufferGeometry) => g.applyMatrix4(frame), parts = house(i);
@@ -75,7 +77,7 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
         const top = vec(CHIMNEY.x, CHIMNEY.y, CHIMNEY.z).applyMatrix4(frame), smoke = steam(top);
         smoke.points.visible = false;
         root.add(free.group, smoke.points);
-        houses.push({ id: roof.id, free, cushion, cap, ice, smoke, on, top, over: vec(-1.15, 3.4, -2.5).applyMatrix4(frame), since: -1, dent: 0 });
+        houses.push({ id: roof.id, free, cushion, cap, ice, smoke, on, top, since: -1, dent: 0 });
       });
     },
     hide(eye, star) {
@@ -127,7 +129,8 @@ export function createRoofs(place: Place, lamps: Lamps): Roofs {
   // Beside the heap of a house that is still cold. Whoever bounces has found out, and is not asked until they are back on the square.
   function showBubble(house: House | null, star: THREE.Vector3, bounces: boolean, dt: number): void {
     if (!house) return bubble.show(vec(), air.uEye.value, [false], false, air.uTime.value, dt);
-    bubble.show(house.over, air.uEye.value, [false], !bounces && star.distanceTo(house.cushion.position) < ASKS, air.uTime.value, dt);
+    const eye = air.uEye.value, { x, y, z } = house.top, left = vec(z - eye.z, 0, eye.x - x).setLength(BESIDE); // as seen from the eye, wherever that is
+    bubble.show(vec(x + left.x, y - 0.75, z + left.z), eye, [false], !bounces && star.distanceTo(house.cushion.position) < ASKS, air.uTime.value, dt);
   }
 }
 
@@ -197,11 +200,14 @@ function icicles(): THREE.BufferGeometry {
   return join([-1.25, -1.0, -0.78, 0.8, 1.02, 1.27].map((x, i) => paint(new THREE.ConeGeometry(0.06, 1, 7).rotateX(Math.PI).translate(0, -0.5, 0).scale(1, 0.4 + 0.3 * ((i * 7) % 3) / 2, 1).translate(x, 0.12, 0.12), '#fff')));
 }
 
-// What shines when somebody is at home and warm: the wall behind them, and the small round window under the roof.
+// What shines when somebody is at home and warm: the wall behind them, darker than their icing so that their smile is seen, and the small
+// round window under the roof.
 function panes(): THREE.BufferGeometry[] {
+  const small = new THREE.CircleGeometry(0.25, 18), { uv } = small.attributes;
+  for (let i = 0; i < uv!.count; i++) uv!.setXY(i, 0.5, uv!.getY(i) * 0.2); // all of it as bright as the foot of the wall
   return [
-    paint(new THREE.PlaneGeometry(2.3, 2.1).translate(0, 1.15, -2.68), GLOW),
-    paint(new THREE.CircleGeometry(0.25, 18).translate(0, 2.57, -1.84), '#ffb85a'),
+    paint(new THREE.PlaneGeometry(2.3, 2.1).translate(0, 1.15, -2.68), '#e0701c'),
+    paint(small.translate(0, 2.57, -1.84), '#ffb85a'),
   ];
 }
 
@@ -216,7 +222,8 @@ const glass = (on: { value: number }, shown: { value: number }) => new THREE.Sha
     varying vec2 vUv;
     void main() {
       float flicker = 0.88 + 0.07 * sin(uTime * 2.3 + vP.x) + 0.05 * sin(uTime * 7.9 + vP.z);
-      vec3 warm = vColour * flicker * mix(1.8, 0.85, smoothstep(0.0, 0.95, vUv.y)), cold = vec3(0.020, 0.036, 0.075) * (0.6 + 0.8 * vUv.y);
+      float dark = smoothstep(0.0, 0.6, vUv.y - 1.1 * max(0.0, abs(vUv.x - 0.5) - 0.08)); // behind a head, and not in the corners
+      vec3 warm = vColour * flicker * mix(1.7, 0.34, dark), cold = vec3(0.020, 0.036, 0.075) * (0.6 + 0.8 * vUv.y);
       vec3 c = mix(cold, warm, uOn);
       gl_FragColor = vec4(mix(throughAir(c, vP), c, 0.45 * uOn), uShown);
     }`,

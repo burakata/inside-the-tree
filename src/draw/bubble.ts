@@ -9,10 +9,11 @@ export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vecto
 type Pen = CanvasRenderingContext2D;
 type Hint = 'open' | 'snow' | 'dark' | 'high';
 
-/** `draw`: what is asked for, on empty paper, when so much of it is there. */
-export function createBubble(draw: (pen: Pen, found: boolean[]) => void): Bubble {
+/** `draw`: what is asked for, on empty paper, when so much of it is there. `tail`: where along the paper its tail is, which stands on the place it is shown at. */
+export function createBubble(draw: (pen: Pen, found: boolean[]) => void, tail = 0.5): Bubble {
   const { mesh, pen, drawn: changed } = createNote();
   let drawn = '', size = 0, hop = 0;
+  mesh.geometry.translate(0.5 - tail, 0, 0);
 
   return {
     mesh,
@@ -21,7 +22,7 @@ export function createBubble(draw: (pen: Pen, found: boolean[]) => void): Bubble
       if (now !== drawn) {
         if (drawn) hop = 1;
         drawn = now;
-        paper(pen);
+        paper(pen, false, tail);
         draw(pen, found);
         changed();
       }
