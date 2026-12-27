@@ -155,7 +155,9 @@ Burak approves it.
   about a minute from end to end.
 - **R35 A map for whoever wants to look.** A small button in the corner, or the
   M key, opens it large. The same again closes it. It has no words: a small star
-  shows where you are and the place to go to glows. The game waits meanwhile.
+  shows where you are and the place to go to glows. That place stays the same
+  until it is done with, and the robin leads to the same one. On the ride the
+  garland is on the map too. The game waits meanwhile.
 - **R37 A list of wishes, with pictures and words.** It opens and closes with a
   button, as the map does, and the game waits meanwhile. Each resident the star
   has met has a line: a picture and one short sentence that says what they wish
@@ -177,9 +179,9 @@ Burak approves it.
 - **R14** The title screen offers one player or two. The choice can be changed
   while paused.
 - **R15 With two players** the second flies the robin. It goes anywhere in
-  view, carries one small thing, knocks down snow, rings bells and chirps. A
-  chirp makes something useful nearby twinkle, so the second player gives the
-  hints. The view follows the star, and the robin cannot leave it. On rides the
+  view, carries one small thing, knocks down snow, rings bells and chirps. Once
+  sent it brings its thing, wherever the view turns. A chirp makes something
+  useful nearby twinkle, so the second player gives the hints. The view follows the star, and the robin cannot leave it. On rides the
   robin flies alongside and lights the bulbs the star cannot reach. Its keys are
   shown as pictures beside it: the arrows until it has been flown a little, and
   Enter wherever Enter fetches something or knocks the snow off it. For a controller
@@ -255,9 +257,10 @@ Not needed to finish.
 - **R28 The mouse is afraid to sledge alone.** It sits in a walnut shell at the
   top of the garland. It leans out over it, takes fright, hides until only its
   ears are left, and asks; the first time, the star stops beside it until it
-  has. After the first ride it is glad. The star climbs in and they slide round
-  the trunk for about 30 seconds. Left and right lean towards bulbs, which
-  light as the shell passes. The ride can be taken again at any time.
+  has, also when its key has been pressed before that. After the first ride it is
+  glad. The star climbs in and they slide round the trunk for about 30 seconds.
+  Left and right lean towards bulbs, which light as the shell passes. The ride
+  can be taken again at any time.
 - **R29 Three chimneys are blocked with snow.** They belong to three small houses
   round a square of their own, at the end of a side way, where people sit cold in
   the dark and point up at the snow. In front of each window lies a thick cushion

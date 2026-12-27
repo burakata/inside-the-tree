@@ -649,6 +649,9 @@ export function keep(store: Pick<Storage, 'setItem'>, saved: Saved): boolean; //
 - [ ] When the wish `buttons` was granted before the game opens: `since` starts as a
       large finite number, the music plays, and the view no longer turns to where
       the child once stood.
+- [ ] When two players become one, or the game is closed, while the robin carries a
+      button: the button has to be kept. It is only in `Robin.carries` then, and in
+      no list of `Progress`.
 - [ ] When a chimney was clear before the game opens: `since` in `roofs.ts` starts as a
       large finite number too, or the snow flies off once more.
 - [ ] A4: after each wish and door, `load` gives back exactly what `keep` was
