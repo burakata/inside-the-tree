@@ -21,9 +21,9 @@ in a walnut shell.
 | | |
 |---|---|
 | ![The gingerbread child asks for its three buttons](docs/mockups/cookie-bough/4-child.jpg) | ![The bakery lights up and the gingerbread people come out](docs/mockups/cookie-bough/5-lights.jpg) |
-| **Somebody needs help.** A gingerbread child has lost its three sugar buttons. One lies on the way, one under snow, one in the dark. | **Light is the reward.** With its buttons back, the child runs to light the oven, and the whole neighbourhood lights up. |
-| ![The robin leads along the ledge with a trail of sparks](docs/mockups/cookie-bough/9-robin-leads.jpg) | ![The map, drawn on a biscuit with icing](docs/mockups/cookie-bough/7-map.jpg) |
-| **The robin** shows what comes next, and the key that helps. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
+| **Somebody needs help,** right behind the gate: a gingerbread child has lost its three sugar buttons. One lies on the way, one under snow, one in the dark. | **Light is the reward.** With its buttons back, the child runs to light the oven, and the whole neighbourhood lights up. |
+| ![The robin leads on towards the town with a trail of sparks](docs/mockups/cookie-bough/9-robin-leads.jpg) | ![The map, drawn on a biscuit with icing](docs/mockups/cookie-bough/7-map.jpg) |
+| **The robin** shows what comes next. The key that helps is shown to whoever stands there and waits. With two players the second one flies it. | **The map** shows where you are and where to go. The game waits while it is open. |
 | ![With two players: strings of lights hang across the way, and the robin has woken some of them](docs/mockups/cookie-bough/13-robin-lights.jpg) | ![The third button lies on a high bough, and a red Enter key is shown beside the robin](docs/mockups/cookie-bough/14-high-button.jpg) |
 | **Two players:** lights hang high above the whole way. They ring and light up when the robin flies into them. | **Only the robin** gets to the third button then: it lies on a high bough, out of the star's reach. The key that fetches it is shown beside the robin. |
 | ![A mouse in half a walnut shell at the start of a golden garland asks the star to come along](docs/mockups/cookie-bough/19-mouse.jpg) | ![The star and the mouse slide down the garland, through a wreath of lights](docs/mockups/cookie-bough/20-ride.jpg) |
