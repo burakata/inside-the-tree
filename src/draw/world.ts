@@ -67,6 +67,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), tinsel = createTinsel(ride, COLOURS, lamps, needles), hat = vec();
   roofs.build();
+  life.build();
   scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), roofs.root, cookies.build(), baubles.build(lamps), star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
@@ -82,6 +83,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     ...town.halos,
     ...roofs.halos,
     ...cookies.halos,
+    ...life.halos,
   ]));
   scene.updateMatrixWorld();
   scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root, robin.root, sledge.root, roofs.root].some((root) => isInside(thing, root)); });

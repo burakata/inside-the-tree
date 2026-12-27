@@ -30,8 +30,13 @@ export function createWays(ground: Ground, mounds: Pad[]): Ways {
       add([...ledges.map(mortar), ...ledges.flatMap(drips), ...stairs.flatMap(sugar)], solid('icing', { bothSides: true }));
       return root;
     },
-    twigs: () => [...boughs.flatMap((way) => twigsAlong(way)), ...pads.map(twigsRound)],
+    twigs: () => [...boughs.flatMap((way) => twigsAlong(way)), ...pads.map(twigsRound)].map((group) => group.filter((twig) => !mounds.some((mound) => grows(twig, mound)))),
   };
+
+  // Whether a twig grows through whatever stands in the middle of a mound.
+  function grows({ p, way }: Twig, { at }: Pad): boolean {
+    return [1, 2, 3].some((far) => Math.hypot(p.x + way.x * far - at.x, p.z + way.z * far - at.z) < 0.9 && Math.abs(p.y + way.y * far - at.y) < 1.5);
+  }
 
   // The points of a bough, carried on past both ends, because the star may stand in the round end too.
   function longer(way: Way): { steps: Step[]; past: number[]; half: number[] } {

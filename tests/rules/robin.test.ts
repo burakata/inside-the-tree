@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newHint, newRobin, reach, ring, shows, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
-import { fresh, type Thing } from '../../src/rules/wishes.ts';
+import { newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Hint, type Linger, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
+import { fresh, lying, type Thing } from '../../src/rules/wishes.ts';
+import { cookieBough } from '../../src/places/cookie-bough.ts';
+import { ahead, lengthOf, spotAt, type Spot, type Vec } from '../../src/rules/ground.ts';
+import { keyHelps } from '../../src/rules/goal.ts';
 
 const FRAME = 1 / 50, STILL = { x: 0, y: 0 };
 const at = { x: 0, y: 0, z: 0 };
@@ -223,6 +226,60 @@ test('the 20 seconds do not run while the view is with the child, and start agai
   hints(h, 15);
   assert.deepEqual(hints(h, 30, 0.05, { busy: true }), []);
   assert.deepEqual(hints(h, 25), [20]);
+});
+
+// The times of the frames that show the key.
+function lingers(l: Linger, seconds: number, frame = 0.05, helps = true): number[] {
+  const shown: number[] = [];
+  for (let i = 1; i <= Math.round(seconds / frame); i++) if (stepLinger(l, helps, frame)) shown.push(Math.round(i * frame * 100) / 100);
+  return shown;
+}
+
+test('the key shows after 3 seconds where it helps, and stays, however long the frames are', () => {
+  for (const frame of [1 / 60, 0.05, 0.2]) {
+    assert.deepEqual(lingers(newLinger(), 2.8, frame), []);
+    const shown = lingers(newLinger(), 30, frame);
+    assert.equal(shown[0], 3);
+    assert.equal(shown.at(-1), 30);
+    assert.equal(shown.length, Math.round(27 / frame) + 1);
+  }
+});
+
+test('one moment where it does not help starts the 3 seconds again', () => {
+  const l = newLinger();
+  lingers(l, 5);
+  assert.equal(stepLinger(l, false, 0.05), false);
+  assert.equal(lingers(l, 4)[0], 3);
+});
+
+test('one frame of a minute does not show the key', () => {
+  const l = newLinger();
+  assert.equal(stepLinger(l, true, 60), false);
+  assert.ok(l.stood <= 0.25);
+});
+
+const { ground, mainLength } = cookieBough;
+const onSnow = (p: Vec): Vec => ({ ...p, y: spotAt(ground, p)!.y });
+
+test('walking past the pine cone does not show the key, standing by it does', () => {
+  const way = ground.ways.find(({ id }) => id === 'hollow')!, along = (s: number) => onSnow(ahead(ground, { id: way.id, s } as Spot, 0));
+  for (const players of [1, 2] as const) {
+    const place = { ...cookieBough, mainLength, things: lying(cookieBough.things, players) };
+    const cone = place.things.find(({ id }) => id === 'button-dark')!.at;
+    const l = newLinger();
+    let helped = 0;
+    for (let s = 0; s <= lengthOf(way); s += 6.4 * FRAME) { // the star's speed
+      const helps = keyHelps(fresh(), place, along(s));
+      if (helps) helped += FRAME;
+      assert.equal(stepLinger(l, helps, FRAME), false, `shown in passing, ${s} along`);
+    }
+    assert.ok(helped > 0.5, `it helped for only ${helped}`);
+    const beside = onSnow({ x: cone.x, y: cone.y, z: cone.z + 3 });
+    assert.equal(keyHelps(fresh(), place, beside), true);
+    let shown = false;
+    for (let i = 0; i < 4 / FRAME; i++) shown = stepLinger(l, keyHelps(fresh(), place, beside), FRAME);
+    assert.equal(shown, true);
+  }
 });
 
 // One of what hangs high, beside the robin at 0.3, 0.25.

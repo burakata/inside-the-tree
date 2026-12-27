@@ -35,6 +35,18 @@ test('nobody can walk into the gingerbread child, and no cookie crowds it', () =
   assert.ok(cookies.every((p) => Math.hypot(p.x - at.x, p.z - at.z) >= 4));
 });
 
+// Where along the main way it is nearest to a place.
+const mainNear = (p: { x: number; y: number; z: number }) => {
+  const far = Array.from({ length: Math.floor(mainLength) }, (_, main) => beside(ground, main, 0).p).map((q) => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z));
+  return far.indexOf(Math.min(...far));
+};
+
+test('the gingerbread child waits behind the gate and before any side way leaves, so that nobody can miss it', () => {
+  const child = mainNear(residents[0]!.at), forks = ground.ways.filter((way) => way.main === undefined).map((way) => mainNear(way.points[0]!));
+  assert.ok(child > gate.main + 8, `${child} m along the way, in the gate`);
+  assert.ok(Math.min(...forks) - child >= 5, `${child} m along the way, and a side way leaves at ${Math.min(...forks)}`);
+});
+
 test('the buttons lie on the ground, and there is room past the pine cone', () => {
   for (const { id, at } of things) assert.ok(Math.abs(spotAt(ground, at)!.y - at.y) < 0.01, `${id} floats or is buried`);
   const snowy = things.find((t) => t.cover === 'snow')!.at, end = ground.ways.find((w) => w.id === 'snow-twig')!.points.at(-1)!;
@@ -54,9 +66,9 @@ test('the oven can be stood at, and its light starts beyond the last bulb', () =
 
 test('the buttons can be given from the middle of the way beside the child', () => {
   const { at } = residents[0]!, all = { ...fresh(), found: things.map((thing) => thing.id) };
-  const nearest = Math.min(...Array.from({ length: 40 }, (_, i) => beside(ground, 110 + i * 0.5, 0).p).map((p) => Math.hypot(p.x - at.x, p.z - at.z)));
+  const nearest = Math.min(...Array.from({ length: 40 }, (_, i) => beside(ground, 17 + i * 0.5, 0).p).map((p) => Math.hypot(p.x - at.x, p.z - at.z)));
   assert.ok(nearest < HAND - 1, `${nearest} away`);
-  assert.equal(canGive(all, cookieBough, beside(ground, 119, 0).p)?.id, 'buttons');
+  assert.equal(canGive(all, cookieBough, beside(ground, 25, 0).p)?.id, 'buttons');
 });
 
 test('a jump anywhere round the snowy button shakes the snow off, at the very end of the twig too', () => {

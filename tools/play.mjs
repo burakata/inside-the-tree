@@ -152,7 +152,12 @@ async function playTheWish(who, pads) {
     await picture('start');
     say(`the arrows are ${two ? '' : 'not '}shown at the start`, await shown('arrows') === two);
     await map('start');
-    await walk([...main(5, nearest(twig[0])), ...twig, thing('button-snow')]);
+    await walk(main(5, child - 1));
+    await hold([]);
+    await page.waitForTimeout(1500);
+    await picture('child');
+    say('the child is met before any side way', child < Math.min(nearest(twig[0]), nearest(hollow[0])));
+    await walk([...main(child, nearest(twig[0])), ...twig, thing('button-snow')]);
     await hold([]);
     await picture('snow');
     if (two) say('and no more once the robin has been flown', !await shown(pads ? 'stick' : 'arrows'));

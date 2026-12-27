@@ -15,17 +15,17 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 
 | Picture | Shows |
 |---|---|
-| [1-start.jpg](cookie-bough/1-start.jpg) | The gate at the start of the way, with the robin on the star's hat |
+| [1-start.jpg](cookie-bough/1-start.jpg) | The gate at the start of the way, with the robin on the star's hat. Behind it the gingerbread child waits with its wish |
 | [2-town.jpg](cookie-bough/2-town.jpg) | Coming to the town in the trunk |
 | [3-stair.jpg](cookie-bough/3-stair.jpg) | On the biscuit stair |
-| [4-child.jpg](cookie-bough/4-child.jpg) | The gingerbread child asks for its buttons |
+| [4-child.jpg](cookie-bough/4-child.jpg) | The gingerbread child on its cake asks for its three buttons, before any side way leaves |
 | [5-lights.jpg](cookie-bough/5-lights.jpg) | The wish has come true: the oven burns and people come out |
 | [6-after.jpg](cookie-bough/6-after.jpg) | The same bough afterwards |
 | [7-map.jpg](cookie-bough/7-map.jpg) | The map at 1280 px wide: all three buttons are found, and the child comes next |
 | [8-map-phone.jpg](cookie-bough/8-map-phone.jpg) | The map at 390 px wide, at the start |
-| [9-robin-leads.jpg](cookie-bough/9-robin-leads.jpg) | One player: the robin leads along the ledge to the third button |
+| [9-robin-leads.jpg](cookie-bough/9-robin-leads.jpg) | One player: the robin leads on towards the third button |
 | [10-robin-key.jpg](cookie-bough/10-robin-key.jpg) | One player: all three are found, and the key that gives them back is shown |
-| [11-robin-two.jpg](cookie-bough/11-robin-two.jpg) | Two players: the second flies the robin, and it shows the way when asked |
+| [11-robin-two.jpg](cookie-bough/11-robin-two.jpg) | Two players: the second flies the robin, and it shows the way when asked. One button is found, and the bubble says so |
 | [12-robin-phone.jpg](cookie-bough/12-robin-phone.jpg) | The key at 390 px wide |
 | [13-robin-lights.jpg](cookie-bough/13-robin-lights.jpg) | Two players: strings of lights above the way, some of them lit by the robin |
 | [14-high-button.jpg](cookie-bough/14-high-button.jpg) | Two players: the third button on its high bough, which only the robin gets to, and the key that sends it there |

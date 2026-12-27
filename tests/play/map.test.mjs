@@ -142,7 +142,7 @@ test('while the view is with the child, the wish waits for the map and then goes
   await page.evaluate(([p, ids]) => {
     Object.assign(window.GAME.star.p, p);
     window.GAME.progress.found.push(...ids);
-  }, [beside(cookieBough.ground, 120, 0).p, cookieBough.things.map((thing) => thing.id)]);
+  }, [beside(cookieBough.ground, 26, 0).p, cookieBough.things.map((thing) => thing.id)]);
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
   await page.keyboard.press('KeyM');

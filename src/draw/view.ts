@@ -18,6 +18,7 @@ export type View = {
   back: boolean; // the star goes along the piece from its end to its start
   sights: Vec[]; // what it turns towards while the star passes
   waits: Waits[];
+  meets: Vec | null; // somebody beside the way whom the star should see beside itself, and not hide with its own back
   told: Vec | null; // who shows the star something, or did last
   close: number; // 0 to 1: how far the view has come round and closer to see what they show
   against: number; // seconds the star has been walking towards the view
@@ -29,11 +30,13 @@ const DISTANCE = 7.4, PITCH = 0.33, TURN_ROUND = 0.9, STRAIGHT = 0.35; // STRAIG
 const CLEARING = 18, LEVEL = 6; // metres across, and how much higher or lower still belongs to it
 const PAST = 0.32; // how far beside whoever waits there the view points, or the star would stand before their face. Forward still ends at them, in a curve
 const SIDE = 0.9, CLOSER = 4.6; // while they show it: how far to the side of them the view points, so that they and the star are seen beside each other, and its distance then
+const MOST = 0.38, AWAY = 1.1, MEETS = 6.5; // whom it meets beside a way: how far the view turns towards them, or it would look through the canes on the other side, how far away from them, and from how near a star that stands still looks closer
+const ROOM = 1.12, STEPS_BACK = 4.5; // metres between the star and them, as seen from the eye, and how much further away it is for both to fit into a tall picture
 const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
-export function createView(sights: Vec[] = []): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: [], told: null, close: 0, against: 0, wide: 0, swung: false };
+export function createView(sights: Vec[] = [], meets: Vec | null = null): View {
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: [], meets, told: null, close: 0, against: 0, wide: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -95,6 +98,16 @@ function glance(sights: Vec[], star: Star, way: number): number {
   return turn;
 }
 
+// The same for somebody the star meets beside the way. They are to be seen beside the star, always on their own side of the way, so the view
+// points past them: the further, the nearer they are.
+function meeting({ meets, on }: View, star: Star, way: number): number {
+  if (!meets || !on || Math.abs(star.p.y - meets.y) > 4) return 0;
+  const x = meets.x - star.p.x, z = meets.z - star.p.z, far = Math.hypot(x, z), { along, d } = on;
+  const side = Math.sign(along.x * z - along.z * x + d) * (along.x * Math.sin(way) + along.z * Math.cos(way) < 0 ? 1 : -1); // 1: to the left of whoever looks along the way
+  const past = 0.25 + Math.asin(Math.min(ROOM / far, 1)), off = side * turnTo(0, Math.atan2(x, z) - way, 1); // off: how far round to them it is on their own side
+  return side * clamp((off < -Math.PI / 2 ? off + 2 * Math.PI : off) - past, -AWAY, MOST) * smoothstep(-far, -13, -4);
+}
+
 /** `calm`: for whoever has told their computer that things should move less. The view does not go up and down with a star that bounces. */
 export function follow(view: View, g: Ground, star: Star, dt: number, calm = false): void {
   widen(view, 0, dt);
@@ -114,12 +127,15 @@ export function follow(view: View, g: Ground, star: Star, dt: number, calm = fal
 
   const stair = view.on?.stair ? 0.3 : 0; // on the stair a little outwards, past the trunk
   const aside = speed > 0.5 ? (star.v.x * f.z - star.v.z * f.x) / speed : 0;
-  const teller = view.waits.find(({ tells }) => tells), quick = teller?.tells ?? 0;
-  if (teller) view.told = teller.at;
+  const teller = view.waits.find(({ tells }) => tells), quick = teller?.tells ?? 0, { meets } = view;
+  // Not once they are behind it: then the picture would have to be of both sides at once.
+  const stands = meets && speed < 0.5 && Math.hypot(star.p.x - meets.x, star.p.y - meets.y, star.p.z - meets.z) < MEETS && (meets.x - star.p.x) * f.x + (meets.z - star.p.z) * f.z > lerp(-0.5, -1.5, wide(view));
+  const told = teller?.at ?? (stands ? meets : null);
+  if (told) view.told = told;
   const way = wayForward(view, g, star, 5) - (view.back ? -stair : stair), want = teller ? Math.atan2(teller.at.x - star.p.x, teller.at.z - star.p.z) + SIDE
-    : onWay ? way + glance(view.sights, star, way) : view.yaw + across(view, star, ahead, aside);
+    : onWay ? way + glance(view.sights, star, way) + meeting(view, star, way) : view.yaw + across(view, star, ahead, aside);
   view.yaw = turnTo(view.yaw, want, eased(quick || (speed > 0.5 ? 2.3 : 1), dt));
-  view.close = lerp(view.close, teller ? 1 : 0, eased(quick || 2.3, dt));
+  view.close = lerp(view.close, told ? 1 : 0, eased(quick || (calm ? 1.4 : 2.3), dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
     view.look.y *= Math.exp(-0.9 * dt);
@@ -129,9 +145,13 @@ export function follow(view: View, g: Ground, star: Star, dt: number, calm = fal
 
 const eye = vec(), aim = vec(), aimed = vec();
 
+/** How much room the picture has at its sides: 0 on a phone held upright, 1 on a computer. */
+const wide = (view: View): number => smoothstep(view.camera.aspect, 0.8, 1.4);
+
 function place(view: View, star: Star, part: number, high = star.p.y): void {
-  // A tall picture is too narrow to come closer.
-  const { camera, told, close } = view, near = close * smoothstep(camera.aspect, 0.8, 1.4), yaw = view.yaw + view.look.x, pitch = PITCH + view.look.y - 0.07 * near, distance = lerp(DISTANCE, CLOSER, near);
+  // A tall picture is too narrow to come closer. Whoever is met beside the way does not even fit into it beside the star, unless it steps back.
+  const { camera, told, meets, close } = view, near = close * wide(view), yaw = view.yaw + view.look.x, pitch = PITCH + view.look.y - 0.07 * near;
+  const distance = lerp(DISTANCE, CLOSER, near) + (told === meets ? STEPS_BACK * (close - near) : 0);
   const f = vec(Math.sin(yaw), 0, Math.cos(yaw)), p = vec(star.p.x, high, star.p.z);
   eye.copy(p).addScaledVector(f, -distance * Math.cos(pitch));
   eye.y += 1.15 + distance * Math.sin(pitch);
@@ -206,6 +226,7 @@ function zoom({ camera, wide }: View): void {
 
 // Back behind the star at once, after the view has been somewhere else.
 export function rejoin(view: View, star: Star): void {
+  view.close = 0; // whom it had come closer to may be gone
   place(view, star, 1);
 }
 

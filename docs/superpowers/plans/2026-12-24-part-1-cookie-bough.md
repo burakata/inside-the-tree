@@ -566,6 +566,20 @@ blocked their chimneys, and the people sit behind dark windows and shiver.
 - [x] The reason is seen before the answer: dark windows, people who shiver and
       point, and a picture of the star going up and down.
 
+### Between 4b and 4c: the wish is understood (`feature/child-wish`)
+After an outside review: players walked and found things without knowing whom they
+helped. Three small packages come out of it, and this is the first.
+
+- [x] The child stands behind the gate and before any side way. Test: nobody can
+      miss it, and its chest is seen from the way and from wherever the star stands
+      beside it, in both directions.
+- [x] Its bubble, its body and its cake say what it has lost. No biscuit beside the
+      way and nobody at the gate looks like it.
+- [x] The key's picture comes at the first hesitation (`stepLinger`), with one player,
+      with two and with a controller.
+- [x] The run to the bakery leaves out its middle (`Errand.cut`), and the scene stays
+      as long as it was.
+
 ### Step 4c: the little doors
 Create `src/draw/doors.ts` (lead).
 

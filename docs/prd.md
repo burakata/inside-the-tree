@@ -183,7 +183,8 @@ Burak approves it.
   robin flies alongside and lights the bulbs the star cannot reach. Its keys are
   shown as pictures beside it: the arrows until it has been flown a little, and
   Enter wherever Enter fetches something or knocks the snow off it. For a controller
-  they are its stick and its round buttons.
+  they are its stick and its round buttons. The star's own key is shown to whoever
+  hesitates, as with one player (R16).
 - **R36 The robin has work of its own** with two players, all the time and not
   only now and then. Bulbs and baubles high above the way stay dark until it
   touches them. Then they ring, light up and stay lit. None of them is needed to
@@ -192,7 +193,9 @@ Burak approves it.
   a button found or a wish come true, it flies a little way towards the next
   place at once, and comes back. After a wish it waits until the view is back
   with the star. If nothing has moved forward for about 20 seconds, it shows the
-  way again. Where a key helps, it shows that key. There are no other hints.
+  way again. Where a key helps, it shows that key, and whoever stands there for
+  about three seconds without pressing it is shown it then already. There are no
+  other hints.
 
 ### Life and music
 - **R17** Residents have small lives of their own. They sweep, bake, wave and
@@ -228,8 +231,11 @@ hollow under the main bough. The light is honey and candle.
   begins. It lands softly in the snow. After the first time a key skips it.
 
 ### The big wish
-- **R26 The gingerbread child has lost three sugar buttons.** The bubble shows
-  three empty circles that fill in. The buttons can be found in any order.
+- **R26 The gingerbread child has lost three sugar buttons.** It stands beside the
+  main way just behind the gate, before any side way leaves it, so that nobody can
+  miss it. The three empty places on its chest can be seen from where the star
+  stands. The bubble shows the child with them, and three empty circles that fill
+  in. The buttons can be found in any order.
   - One lies in plain sight on the main way. With two players it lies on a high
     bough instead, where only the robin can fetch it, so that the wish comes true
     through both of them. When one player goes on alone, it lies where the star
@@ -240,7 +246,7 @@ hollow under the main bough. The light is honey and candle.
   - One is in a dark pine cone in the hollow and shows only when the star
     shines.
 - **R27** With its buttons back the child runs to the bakery and lights the
-  oven. Cookie Bough lights up (R12) and gingerbread people come out onto the
+  oven. The view leaves out the middle of the long way there. Cookie Bough lights up (R12) and gingerbread people come out onto the
   ledge.
 
 ### Two small wishes

@@ -156,7 +156,8 @@ test('at the button in the dark E is shown and not Enter, and Enter once the sta
     hold();
   }, cone.at);
   await keyboard.press('Enter');
-  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  // It has been there and shows the way with its sparks. E may come before that, for whoever waits, and pressed too early it opens the cone while the robin is still flying there.
+  await page.waitForFunction(() => window.GAME.world.robin.asks && !window.GAME.robin.errand && window.GAME.world.robin.root.children[1].visible, null, { timeout: 30_000 });
   await page.waitForFunction(() => window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
   assert.deepEqual(await keysShown(page), ['e']);
   await keyboard.press('KeyE');
@@ -164,6 +165,27 @@ test('at the button in the dark E is shown and not Enter, and Enter once the sta
   await page.waitForFunction(() => !window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
   assert.deepEqual(errors, []);
 });
+
+for (const [who, address] of [['alone', '?test'], ['with two players', '?test&players=2']]) {
+  test(`whoever waits at the pine cone is soon shown E, ${who}`, async (t) => {
+    const g = await openGame({ address, every: 0.2 }); t.after(g.close); // seconds of the game from one picture to the next
+    const { page, errors } = g, cone = things.find((thing) => thing.cover === 'dark');
+    const goesBy = (seconds) => page.evaluate((n) => new Promise((then) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : then()); next(); }), seconds / 0.2);
+    await page.waitForSelector('body[data-ready]', { timeout: 60_000 });
+    await put(page, ground.ways.find((way) => way.id === 'hollow').points.find((p) => Math.hypot(p.x - cone.at.x, p.z - cone.at.z) < 4));
+    await page.evaluate(() => { window.GAME.hint.quiet = 0; window.GAME.robin && (window.GAME.robin.flown = 9); }); // so that it is not the hint that comes after 20 seconds
+    await goesBy(1.4);
+    assert.deepEqual(await keysShown(page), [], 'shown to somebody who has only just come');
+    await goesBy(3.6);
+    assert.deepEqual(await keysShown(page), ['e']);
+    await page.keyboard.down('KeyE');
+    await goesBy(1);
+    await page.keyboard.up('KeyE');
+    assert.ok(await page.evaluate((id) => window.GAME.progress.open.includes(id), cone.id));
+    assert.ok(!(await keysShown(page)).includes('e'), 'shown when it does nothing any more');
+    assert.deepEqual(errors, []);
+  });
+}
 
 test('the robin fetches the button from the high bough', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
@@ -190,7 +212,7 @@ test('the robin fetches the button from the high bough', async (t) => {
 
 test('the robin\'s key does not end the scene of the wish', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
-  await put(page, beside(ground, 120, 0).p, ids);
+  await put(page, beside(ground, 26, 0).p, ids);
   await keyboard.press('KeyE');
   await page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
   // Until the child has reached its oven and the lights run on from there, long after it could have been ended.
@@ -204,10 +226,10 @@ test('the robin\'s key does not end the scene of the wish', async (t) => {
 
 test('what comes next is shown at once, but not while the view is with the child', async (t) => {
   const { page, errors } = await open(t, '?test'), { keyboard } = page;
-  await put(page, beside(ground, 120, 0).p);
+  await put(page, beside(ground, 26, 0).p);
   await page.waitForTimeout(500);
   assert.equal(await sparks(page), false);
-  await put(page, beside(ground, 120, 0).p, ids);
+  await put(page, beside(ground, 26, 0).p, ids);
   await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
   assert.equal(await sparks(page), true);
 
@@ -241,10 +263,10 @@ test('the robin waits while the map is open', async (t) => {
 test('nothing stands before the key that helps, not even a cane', async (t) => {
   const { page } = await open(t, '?test');
   // As somebody who comes back down from the bakery: the view is on the other side of the star.
-  await put(page, beside(ground, 122, 0).p, ids);
+  await put(page, beside(ground, 24, 1).p, ids);
   await page.evaluate(() => { const { view } = window.GAME; [view.yaw, view.back] = [view.yaw + Math.PI, true]; });
   await page.waitForTimeout(1500);
-  await put(page, beside(ground, 122.75, 0).p);
+  await put(page, beside(ground, 24.5, 1).p); // there a cane stands between the eye and the key
   await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   const middle = await page.evaluate(() => {

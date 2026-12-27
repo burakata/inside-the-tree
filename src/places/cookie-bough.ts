@@ -92,8 +92,9 @@ const over = (id: string, far: number, left: number, high: number): Vec => {
   return at(p.x + ((b.z - a.z) / long) * left, p.y + high, p.z + ((a.x - b.x) / long) * left);
 };
 
-// The gingerbread child stands off the rim, on the cookies' side, far enough out that nobody walks into it.
-const ginger = beside(land, 121, -3.2).p;
+// The gingerbread child stands off the rim, far enough out that nobody walks into it. It is met before the first side way leaves, so that
+// nobody misses it, on the side without lights and canes, and on a mound, so that its chest is seen past the star.
+const MOUND = 0.55, ginger = over(MAIN_WAY, 27, -3.45, MOUND);
 
 // Its three sugar buttons, each lying on the snow. With two players the first lies on the end of a bough that hangs in from the
 // side, with nothing near it that the star could stand on.
@@ -109,10 +110,11 @@ const things: Thing[] = [
 // The oven at the bakery. The main way is all lit before its light starts on the rest, further along than any of it.
 const oven = { at: lying(round(145, 10.9, 3.6)), from: mainLength + 14, to: mainLength + 14 + 105 };
 
-// Iced cookies on the side without lights. Not at the gingerbread child, not at the trunk, and not over or beside a side way, where the star would walk into their feet.
+// Iced cookies on the side without lights, the first of them right behind the gate. Not at the gingerbread child, not at the trunk, and not over or beside a side way, where the star would walk into their feet.
+const FIRST_COOKIE = GATE.main + 7;
 const bySideWay = (p: Vec) => land.ways.some(({ main: on, points, half }) => on === undefined
   && points.some((q, i) => Math.abs(q.y - p.y) < 3 && Math.hypot(q.x - p.x, q.z - p.z) < half[i]! + 1.2));
-const cookies = Array.from({ length: Math.floor((mainLength - GATE.main) / 14.8) }, (_, i) => beside(land, GATE.main + (i + 1) * 14.8, -2.75).p)
+const cookies = Array.from({ length: Math.floor((mainLength - FIRST_COOKIE) / 14.8) + 1 }, (_, i) => beside(land, FIRST_COOKIE + i * 14.8, -2.75).p)
   .filter((p) => Math.hypot(p.x, p.z) > 14 && Math.hypot(p.x - ginger.x, p.z - ginger.z) >= 4 && !bySideWay(p));
 
 // Three houses round the square, with their doors at its edge.
