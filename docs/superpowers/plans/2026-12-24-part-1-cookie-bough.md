@@ -62,6 +62,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/robin.ts` | The second player, what the robin lights, and the hints |
 | `src/rules/pads.ts` | Whose controller is which, and what its sticks and buttons mean |
 | `src/rules/ride.ts` | The ride down the garland, and later the one up in the bauble |
+| `src/rules/dare.ts` | What the mouse goes through before its first ride |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
 | `src/places/cookie-bough.ts` | This neighbourhood as data |

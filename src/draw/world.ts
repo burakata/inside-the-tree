@@ -108,7 +108,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     roll: () => sledge.roll,
     rush: post.rush,
     show(who, spot, progress, since, away, events, helper, ridden, dt) {
-      const { front } = progress, glows = points(progress, place.wishes), { riding, done } = ridden;
+      const { front } = progress, glows = points(progress, place.wishes), { riding } = ridden, done = !ridden.dare;
       // A ride goes past empty stretches and comes to full ones. Whatever got sharper on the first would jerk on the second.
       if (!riding) most = 1;
       else if (most === 1) most = quality.scale;

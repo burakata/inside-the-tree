@@ -5,8 +5,15 @@ import { air, uNoise } from './shade.ts';
 import { gridIndex, join, lerp, noise3, shape, smoothstep, vec } from './shapes.ts';
 
 export type Mood = {
-  fear: number; // 1: it trembles, with its ears down and its paws at its mouth
+  fear: number; // 1: its ears hang and its paws are at its mouth
   joy: number; // 1: paws up
+  smile: number; // 1: it smiles, -1: the corners of its mouth hang
+  shake: number; // 1: it trembles, and the shell with it
+  out: number; // 1: it has climbed onto the front end of the shell and leans out over the garland
+  comes: number; // 1: it stands at the rim, on the side it has turned to
+  reach: number; // 1: it stretches its paws out in front of it
+  duck: number; // 1: down in the shell, and only its ears can be seen
+  tip: number; // how far the front end of the shell dips
   nod: number; look: number; // how far its head is bent down, and turned to its left
   flap: number; // how far its ears are blown back
   turn: number; // how far it has turned round in the shell, to its left
@@ -17,37 +24,45 @@ export type Shell = { root: THREE.Group; show(p: THREE.Vector3, along: THREE.Vec
 const GREY = '#a3938a', PALE = '#efe3d3', PINK = '#e59a92', INK = '#120a06', WOOL = '#3f7a55', NUT = '#9a6a3e', EDGE = '#c9995f', INNER = '#7a4c2c', CUSHION = '#b9382f';
 const HEAD = 0.72; // how high its neck is
 const SITS = vec(0, 0.36, -0.66), SMALL = 0.8; // the mouse in the shell: behind the star, and holds on to it
+const FRONT = vec(0, 0.86, 0.78), DOWN = vec(0, -0.22, 0.32); // where it climbs to, and how far down it ducks
 
 export function createShell(): Shell {
   const root = new THREE.Group(), lamp1 = { value: vec() }, uniforms = { ...air, uNoise, uLook: { value: 0 }, uSing: { value: 0 }, uLamp: lamp1, uNear: { value: 1 } }, cloth = felt(uniforms);
   const mouse = new THREE.Group(), head = new THREE.Group(), body = new THREE.Mesh(bodyShape(), cloth), nut = new THREE.Mesh(nutShape(), cloth);
   const ears = [1, -1].map((side) => at(new THREE.Mesh(earShape(side), cloth), side * 0.2, 0.36, 0.03)), arms = [1, -1].map((side) => at(new THREE.Mesh(armShape(), cloth), side * 0.25, 0.5, 0.12));
-  head.add(new THREE.Mesh(headShape(), cloth), ...ears);
+  const mouth = at(new THREE.Mesh(part(new THREE.TorusGeometry(0.045, 0.011, 6, 14, Math.PI * 0.8).rotateZ(Math.PI * 1.1), INK), cloth), 0, 0, 0.415);
+  mouth.rotation.x = 0.55;
+  head.add(new THREE.Mesh(headShape(), cloth), mouth, ...ears);
   head.position.y = HEAD;
   mouse.add(body, head, ...arms);
   mouse.scale.setScalar(SMALL);
+  mouse.rotation.order = 'YXZ';
   root.add(nut, mouse);
   root.rotation.order = 'YXZ';
 
   return {
     root,
-    show(p, along, roll, { fear, joy, nod, look, flap, turn, hop }, lamp, time) {
+    show(p, along, roll, { fear, joy, smile, shake, out, comes, reach, duck, tip, nod, look, flap, turn, hop }, lamp, time) {
       root.position.copy(p);
-      root.rotation.set(-Math.asin(along.y), Math.atan2(along.x, along.z), roll);
-      const shiver = fear * 0.018 * Math.sin(time * 38);
-      mouse.position.copy(SITS).add(vec(shiver, hop, 0));
-      mouse.rotation.y = turn;
-      body.scale.set(1 + 0.05 * fear, 1 - 0.08 * fear + 0.05 * joy + 0.012 * Math.sin(time * 2.4), 1);
+      const shiver = shake * Math.sin(time * 38);
+      root.rotation.set(tip - Math.asin(along.y), Math.atan2(along.x, along.z), roll + 0.025 * duck * shiver);
+      mouse.position.lerpVectors(SITS, FRONT, out).addScaledVector(DOWN, duck).add(vec(0.03 * shiver + 0.3 * comes * Math.sin(turn), 0.24 * comes + hop, 0.3 * comes * Math.cos(turn)));
+      mouse.rotation.set(0.72 * out + 0.12 * comes, turn, 0);
+      body.scale.set(1 + 0.05 * fear + 0.12 * duck, 1 - 0.08 * fear + 0.05 * joy + 0.08 * out - 0.34 * duck + 0.012 * Math.sin(time * 2.4), 1);
       head.position.y = HEAD * body.scale.y;
+      mouth.scale.y = smile < 0 ? Math.min(smile, -0.2) : Math.max(smile, 0.2);
+      mouth.position.y = 0.06 + 0.025 * smile;
       head.rotation.set(nod + 0.1 * fear, look, 0.06 * Math.sin(time * 1.3) * (1 - fear) - roll * 0.6);
       ears.forEach((ear, i) => {
+        ear.scale.y = 1 + 0.35 * duck;
         const side = i ? -1 : 1, twitch = Math.max(0, Math.sin(time * 1.7 + i * 2)) ** 20 * 0.3;
-        // Afraid they hang to the sides, in the wind they lie back and flutter.
-        ear.rotation.set(-0.12 - flap * (1.0 + 0.16 * Math.sin(time * 31 + i)) - twitch, side * (0.35 - 0.3 * flap), -side * (0.28 + 0.75 * fear * (1 - flap)));
+        // Afraid they hang to the sides, in the wind they lie back and flutter. Above the rim they stand up and tremble.
+        ear.rotation.set(-0.12 - flap * (1.0 + 0.16 * Math.sin(time * 31 + i)) - twitch, side * (0.35 - 0.3 * flap), -side * (0.28 + 0.75 * fear * (1 - flap) * (1 - duck)) + 0.13 * duck * shiver);
       });
       arms.forEach((arm, i) => {
-        const side = i ? -1 : 1, holds = -1.45 - 0.75 * fear; // on to the star, or in front of its mouth
-        arm.rotation.set(lerp(holds, -2.75 + 0.18 * Math.sin(time * 9 + i), joy), 0, lerp(-side * (0.1 + 0.4 * fear), side * 0.45, joy));
+        const side = i ? -1 : 1, holds = lerp(-1.45 - 0.75 * fear, -1.75 + 0.14 * Math.sin(time * 5 + i * 2), reach); // on to the star, in front of its mouth, or out for what it would like
+        arm.position.y = 0.5 * body.scale.y;
+        arm.rotation.set(lerp(holds, -2.75 + 0.18 * Math.sin(time * 9 + i), joy), 0, lerp(-side * (0.1 + 0.4 * fear * (1 - reach)), side * 0.45, joy));
       });
       lamp1.value.copy(lamp);
       root.updateMatrixWorld();
@@ -93,7 +108,6 @@ function headShape(): THREE.BufferGeometry {
       part(new THREE.SphereGeometry(0.015, 8, 6).translate(side * 0.15 - 0.012, 0.28, 0.294), '#fff', 1),
       part(new THREE.SphereGeometry(0.055, 12, 8).scale(1.2, 0.8, 0.35).rotateY(side * 0.7).translate(side * 0.215, 0.16, 0.21), PINK),
     ]),
-    part(new THREE.TorusGeometry(0.04, 0.009, 6, 14, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.55).translate(0, 0.085, 0.415), INK),
   ]);
 }
 
