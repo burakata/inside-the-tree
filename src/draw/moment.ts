@@ -1,5 +1,7 @@
-// The view while the big wish comes true: it runs with the child to the bakery, then goes back and up to show the lights.
+// The view while the big wish comes true: it looks after the child as it runs off, is with it when it comes to the bakery, then goes back and
+// up to show the lights.
 import * as THREE from 'three';
+import { calm } from './calm.ts';
 import { smoothstep, vec } from './shapes.ts';
 
 export type Moment = {
@@ -11,8 +13,8 @@ export const BLINK = 0.4; // seconds in which the picture gets dark before it is
 
 const LEAVES = 1.5, SHOWS = 6;
 
-/** `starts`: when the child begins to run. `arrives`: when it is at the bakery. */
-export function createMoment(starts: number, arrives: number): Moment {
+/** `starts`: when the child begins to run. `cut`: when it is suddenly further on, if it is. `arrives`: when it is at the bakery. */
+export function createMoment(starts: number, cut: number | null, arrives: number): Moment {
   const from = vec(), before = new THREE.Quaternion(), eye = vec(), aim = vec(), lasts = arrives + SHOWS;
   let begun = -1;
   return {
@@ -24,6 +26,14 @@ export function createMoment(starts: number, arrives: number): Moment {
       }
       begun = since;
       const part = smoothstep(since, starts, starts + LEAVES);
+      if (cut !== null && since < cut) {
+        if (calm.matches) return part; // it runs out of the picture, or the view would have to turn round quickly
+        // From where it was, a little higher, so that the star does not stand before it.
+        camera.position.copy(from).y += 0.9 * part;
+        camera.lookAt(aim.copy(child).setY(child.y + 0.6));
+        camera.quaternion.slerpQuaternions(before, camera.quaternion.clone(), part);
+        return part;
+      }
       // Outside the ledge, level with the child. Then away from the trunk and up, but below the boughs over the square.
       const back = smoothstep(since, arrives + 0.7, lasts), up = 1 - (1 - back) ** 2, turn = Math.atan2(child.z, child.x) + 0.12 - 0.16 * back;
       const far = 20 + 5.5 * back;

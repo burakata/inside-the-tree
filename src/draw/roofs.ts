@@ -45,7 +45,7 @@ export function atWindow({ at, back }: Roof): { p: THREE.Vector3; turn: number }
 const standsAt = (at: Roof['at'], turn: number) => new THREE.Matrix4().makeRotationY(turn).setPosition(at.x, at.y, at.z);
 
 export function createRoofs(place: Place, lamps: Lamps): Roofs {
-  const root = new THREE.Group(), houses: House[] = [], bubble = createBubble(blocked, 0.72), puffs = Array.from({ length: 4 }, burst);
+  const root = new THREE.Group(), houses: House[] = [], bubble = createBubble(blocked, { tail: 0.72 }), puffs = Array.from({ length: 4 }, burst);
   const frames = place.roofs.map((roof) => standsAt(roof.at, atWindow(roof).turn));
   let next = 0, asks: House | null = null;
   // One light in the window, and one further out for the snow in front of it.

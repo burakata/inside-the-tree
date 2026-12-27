@@ -6,11 +6,14 @@ import { clamp, vec } from './shapes.ts';
 
 export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, found: boolean[], open: boolean, time: number, dt: number): void };
 
+export const CHILDS = '#2fa195'; // the scarf of the gingerbread child, on its neck and on paper
+
 type Pen = CanvasRenderingContext2D;
 type Hint = 'open' | 'snow' | 'dark' | 'high';
 
-/** `draw`: what is asked for, on empty paper, when so much of it is there. `tail`: where along the paper its tail is, which stands on the place it is shown at. */
-export function createBubble(draw: (pen: Pen, found: boolean[]) => void, tail = 0.5): Bubble {
+/** `draw`: what is asked for, on empty paper, when so much of it is there. `tail`: where along the paper its tail is, which stands on the place it is shown at. `large`: how much larger than others it is.
+ *  `before`: how many metres nearer to the eye it is drawn, as large as it would be in its place, so that what hangs there does not hide it. */
+export function createBubble(draw: (pen: Pen, found: boolean[]) => void, { tail = 0.5, large = 1, before = 0 } = {}): Bubble {
   const { mesh, pen, drawn: changed } = createNote();
   let drawn = '', size = 0, hop = 0;
   mesh.geometry.translate(0.5 - tail, 0, 0);
@@ -30,16 +33,51 @@ export function createBubble(draw: (pen: Pen, found: boolean[]) => void, tail = 
       size += ((open ? 1 : 0) - size) * (1 - Math.exp(-7 * dt));
       mesh.visible = size > 0.02;
       // Further away it is drawn larger, so that it can be read from the other end of the bough.
-      const wide = clamp(p.distanceTo(eye) * 0.19, 1.9, 5.2) * size * (1 + 0.25 * hop * Math.abs(Math.sin(time * 9)) + (found.every(Boolean) ? 0.06 * Math.sin(time * 6) : 0));
-      mesh.position.copy(p).add(vec(0, Math.sin(time * 1.7) * 0.05, 0));
+      const far = p.distanceTo(eye), near = Math.max(far - before, Math.min(far, 4)) / far;
+      const wide = clamp(far * 0.19, 1.9, 5.2) * large * near * size * (1 + 0.25 * hop * Math.abs(Math.sin(time * 9)) + (found.every(Boolean) ? 0.06 * Math.sin(time * 6) : 0));
+      mesh.position.copy(p).add(vec(0, Math.sin(time * 1.7) * 0.05, 0)).sub(eye).multiplyScalar(near).add(eye);
       mesh.scale.setScalar(Math.max(wide, 0.001));
     },
   };
 }
 
-/** The sugar buttons. `hints`: how each missing one is hidden, or who can get it, shown as a small drawing in its empty ring. */
-export const buttons = (hints: Hint[]) => (pen: Pen, found: boolean[]): void =>
-  found.forEach((it, i) => (it ? button(pen, 110 + i * 146, 119, 58, SUGAR[i]!) : missing(pen, 110 + i * 146, 119, 58, hints[i]!)));
+/** The gingerbread child with what is left of its buttons, and beside it the buttons. `hints`: how each missing one is hidden, or who can get it, shown as a small drawing in its empty ring. */
+export const buttons = (hints: Hint[]) => (pen: Pen, found: boolean[]): void => {
+  child(pen, 92, found);
+  found.forEach((it, i) => (it ? button(pen, 210 + i * 111, 119, 50, SUGAR[i]!) : missing(pen, 210 + i * 111, 119, 50, SUGAR[i]!, hints[i]!)));
+};
+
+// Its head, its scarf and its chest, with the same three places as the child that stands below the paper.
+function child(pen: Pen, x: number, found: boolean[]): void {
+  const DOUGH = '#a9622c', EDGE = '#f7e6d2';
+  pen.lineCap = pen.lineJoin = 'round';
+  pen.beginPath();
+  pen.roundRect(x - 37, 96, 74, 118, 32);
+  pen.fillStyle = DOUGH;
+  pen.fill();
+  disc(pen, x, 66, 43, DOUGH);
+  pen.strokeStyle = EDGE;
+  pen.lineWidth = 5;
+  pen.beginPath();
+  pen.arc(x, 66, 36, 0, Math.PI * 2);
+  pen.stroke();
+  for (const m of [-1, 1]) disc(pen, x + m * 14, 61, 5.5, '#2a1408');
+  pen.strokeStyle = '#2a1408';
+  pen.beginPath();
+  if (found.every(Boolean)) pen.arc(x, 72, 11, Math.PI * 0.15, Math.PI * 0.85);
+  else pen.arc(x, 88, 11, Math.PI * 1.15, Math.PI * 1.85);
+  pen.stroke();
+  pen.strokeStyle = CHILDS;
+  pen.lineWidth = 17;
+  pen.beginPath();
+  pen.moveTo(x - 29, 107);
+  pen.quadraticCurveTo(x, 118, x + 29, 107);
+  pen.stroke();
+  found.forEach((it, i) => {
+    disc(pen, x, 136 + i * 28, 12.5, it ? '#5d2a10' : EDGE);
+    disc(pen, x, 136 + i * 28, it ? 10.5 : 8, it ? SUGAR[i]! : '#2a1408');
+  });
+}
 
 /** The mouse in its shell on the golden garland, with an empty place in front of it, in the shape of the star. */
 export function company(pen: Pen): void {
@@ -178,8 +216,8 @@ function button(pen: Pen, x: number, y: number, r: number, colour: string): void
   pen.globalAlpha = 1;
 }
 
-function missing(pen: Pen, x: number, y: number, r: number, hint: Hint): void {
-  pen.strokeStyle = INK;
+function missing(pen: Pen, x: number, y: number, r: number, colour: string, hint: Hint): void {
+  pen.strokeStyle = colour;
   pen.lineWidth = 9;
   pen.lineCap = 'round';
   pen.setLineDash([15, 17]);

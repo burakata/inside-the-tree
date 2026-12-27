@@ -6,7 +6,7 @@ import { join, paint, vec } from './shapes.ts';
 
 export type Figure = {
   p: THREE.Vector3; turn: number; size: number;
-  arms: [number, number]; // how far each arm is lifted to the side, 0 hanging down
+  arms: [number, number]; // how far each arm is lifted to the side, 0 hanging down, less than 0 across the chest
   stride: number; // how far the legs swing, and the arms against them
   nod: number; // the head: more than 0 looks down
   lean: number;
@@ -25,7 +25,7 @@ const DOUGH = '#9a5426', PINK = '#e58f86', INK = '#2a1408', WOOD = '#8a5a33';
 export const SUGAR = ['#e23a30', '#3fae6a', '#ffbe3c']; // the three buttons, in the order in which the wish names them
 const BODY = 0, LEFT_ARM = 1, RIGHT_ARM = 2, LEFT_LEG = 3, RIGHT_LEG = 4, HEAD = 5; // parts that move as one
 const SCARF = 2; // neither dough, 0, nor sugar, 1
-const MOUTH = -1; // instead of the number of a button
+const MOUTH = -1, EMPTY = 10; // instead of the number of a button, and added to it for the place of one that is lost
 const SHOULDER = [0.25, 1.07], HIP = [0.15, 0.52], NECK = 1.12;
 
 export function drawFolk(count: number): { mesh: THREE.InstancedMesh; show(people: Figure[]): void } {
@@ -82,11 +82,14 @@ function person(): THREE.BufferGeometry {
   add(piping([vec(-0.075, 1.345), vec(0, 1.315), vec(0.075, 1.345)], 0.017, 0.188), ICING, HEAD, { button: MOUTH });
   // A scarf in each one's own colour, with one end hanging down.
   add(new THREE.TorusGeometry(0.2, 0.062, 10, 26).scale(1, 0.72, 1).rotateX(Math.PI / 2).translate(0, NECK + 0.02, 0), '#fff', BODY, { sugar: SCARF });
-  add(new THREE.CapsuleGeometry(0.06, 0.26, 4, 10).scale(1, 1, 0.5).rotateZ(0.18).translate(0.13, NECK - 0.2, 0.16), '#fff', BODY, { sugar: SCARF });
+  add(new THREE.CapsuleGeometry(0.06, 0.26, 4, 10).scale(1, 1, 0.5).rotateZ(0.3).translate(0.185, NECK - 0.18, 0.13), '#fff', BODY, { sugar: SCARF });
   add(piping([vec(-0.2, 1.68), vec(-0.1, 1.71), vec(-0.03, 1.66), vec(0.05, 1.72), vec(0.13, 1.67), vec(0.21, 1.675)], 0.03, 0.08), ICING, HEAD); // a curl of hair
   [1.0, 0.83, 0.66].forEach((y, i) => {
-    add(new THREE.SphereGeometry(0.062, 14, 10).scale(1, 1, 0.55).translate(0, y, 0.155), SUGAR[i]!, BODY, { button: i + 1 });
-    add(new THREE.TorusGeometry(0.066, 0.011, 6, 18).translate(0, y, 0.15), ICING, BODY); // stays when the button is lost
+    add(new THREE.SphereGeometry(0.066, 14, 10).scale(1, 1, 0.55).translate(0, y, 0.155), SUGAR[i]!, BODY, { button: i + 1 });
+    add(new THREE.TorusGeometry(0.07, 0.011, 6, 18).translate(0, y, 0.15), ICING, BODY);
+    // Where one is lost: a dark hollow in a thick ring of icing, that can be told from across the bough.
+    add(new THREE.SphereGeometry(0.066, 14, 10).scale(1, 1, 0.12).translate(0, y, 0.152), '#2b1206', BODY, { button: EMPTY + i + 1 });
+    add(new THREE.TorusGeometry(0.074, 0.02, 8, 20).translate(0, y, 0.156), '#fff', BODY, { button: EMPTY + i + 1 });
   });
 
   const hand = [SHOULDER[0]! + 0.02, SHOULDER[1]! - 0.46] as const;
@@ -137,9 +140,10 @@ const dough = () => new THREE.ShaderMaterial({
         float m = aTag.x < 1.5 ? -1.0 : 1.0, a = m * (m < 0.0 ? iPose.x : iPose.y), b = -m * iPose.z * 0.7;
         vec3 shoulder = vec3(m * ${SHOULDER[0]!.toFixed(2)}, ${SHOULDER[1]!.toFixed(2)}, 0.0);
         p = turnX(turnZ(p - shoulder, a), b) + shoulder;
+        p.z += max(-m * a, 0.0) * 0.65 * (shoulder.y - p.y); // an arm across the chest lies before it
         n = turnX(turnZ(n, a), b);
       }
-      if (aTag.y > iWho.x + 0.5 || (aTag.z > 0.5 && abs(aTag.z - iWho.y) > 0.5)) p = vec3(0.0, 0.8, 0.0);
+      if ((aTag.y > ${EMPTY}.5 ? aTag.y < iWho.x + ${EMPTY}.5 : aTag.y > iWho.x + 0.5) || (aTag.z > 0.5 && abs(aTag.z - iWho.y) > 0.5)) p = vec3(0.0, 0.8, 0.0);
       vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
       vP = w.xyz;
       vN = mat3(instanceMatrix) * n;

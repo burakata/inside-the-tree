@@ -46,6 +46,9 @@ async function playTheWish(page, star, robin = null) {
   await until(page, (id) => window.GAME.progress.found.includes(id), snow.id);
 
   await put(page, near(dark, 'hollow', 2.5, 4.5));
+  await page.evaluate(() => { window.GAME.hint.quiet = 0; }); // so that it is not the hint that comes after 20 seconds
+  await frames(page, 5 / EVERY);
+  assert.ok(await page.evaluate(() => { const { visible, material } = window.GAME.world.robin.root.children[2]; return visible && material.uniforms.uShown.value >= 2; }), 'whoever waits is not shown the button');
   await star.press(LEFT); // its light shows what is in the cone
   await until(page, (id) => window.GAME.progress.open.includes(id), dark.id);
   assert.ok(await star.walk(dark.at, 1.3), 'the star did not get to the button in the dark');
@@ -58,7 +61,7 @@ async function playTheWish(page, star, robin = null) {
   } else assert.ok(await star.walk(plain.at), 'the star did not get to the button on the way');
   await until(page, (id) => window.GAME.progress.found.includes(id), plain.id);
 
-  await put(page, beside(ground, 120, 0).p);
+  await put(page, beside(ground, 26, 0).p);
   await star.press(RIGHT);
   await until(page, () => window.GAME.watching());
   assert.deepEqual((await progress(page)).granted, ['buttons']);

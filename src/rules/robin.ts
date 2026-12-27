@@ -27,6 +27,8 @@ export const LIGHTS = 26; // metres from the star beyond which nothing that hang
 const HINT = 20; // seconds without progress
 const FLOWN = 1; // seconds of flying after which the arrows are known
 const PAUSE = 0.9; // seconds between something finished and the hint, so that both are seen
+const LINGER = 3; // seconds where the key helps before it is shown: longer than anybody takes to walk past
+const PAUSED = 0.25; // seconds between two pictures that still count as waiting, on a slow computer too. After more the page was hidden
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
 
 const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
@@ -161,4 +163,13 @@ export function stepHint(h: Hint, now: { forward: boolean; finished: boolean; bu
   if (!due && h.quiet < HINT - 1e-6) return false;
   h.quiet = h.soon = 0;
   return true;
+}
+
+export type Linger = { stood: number }; // seconds without a break where the key helps
+export const newLinger = (): Linger => ({ stood: 0 });
+
+/** Whether to show the key: somebody has stood where it helps for a little and not used it. */
+export function stepLinger(l: Linger, helps: boolean, dt: number): boolean {
+  l.stood = helps ? l.stood + Math.min(dt, PAUSED) : 0;
+  return l.stood >= LINGER - 1e-6; // many short frames do not add up exactly
 }

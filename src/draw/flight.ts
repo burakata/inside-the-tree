@@ -25,6 +25,7 @@ export type Flight = {
   sing(): void;
   /** Shows the way along `path`. `helps` says whether the one key helps where the star is just then: while it does, the robin stays and shows it. */
   lead(path: THREE.Vector3[], helps: () => boolean): void;
+  ask(helps: () => boolean): void; // shows the key alone, and leads nowhere
   enough(): void; // that has been done
 };
 
@@ -115,6 +116,7 @@ export function createFlight(lamps: Lamps): Flight {
       [path, helps, shown, arrived] = [along, key, 0, false];
       sparks.along([p.clone(), ...cut(along, 1.5, SEEN)], lengthOf(along) <= SEEN);
     },
+    ask(key) { [helps, shown, arrived] = [key, 0, true]; },
     enough: () => { shown = SHOWS; },
   };
   return flight;

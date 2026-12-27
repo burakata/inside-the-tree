@@ -1,13 +1,13 @@
 // The view turns the keys into directions, so it decides whether a child who only holds "forward" gets anywhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createView, follow, inTheWorld, lookAround, row, settle } from '../../src/draw/view.ts';
+import { createView, follow, inTheWorld, lookAround, onPicture, row, settle, type View } from '../../src/draw/view.ts';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { beside, spotAt, spotsAt, type Vec } from '../../src/rules/ground.ts';
+import { beside, hidden, spotAt, spotsAt, type Vec } from '../../src/rules/ground.ts';
 import { STEP_IN } from '../../src/rules/ride.ts';
-import { newStar, stepStar } from '../../src/rules/star.ts';
+import { newStar, stepStar, type Star } from '../../src/rules/star.ts';
 
-const { ground, start, ride, mainLength } = cookieBough, STEP = 1 / 60;
+const { ground, start, ride, residents, mainLength } = cookieBough, STEP = 1 / 60;
 const FORWARD = { x: 0, y: 1 }, BACK = { x: 0, y: -1 };
 
 // Holds one direction until the star is in `goal`, and gives the seconds it took.
@@ -27,6 +27,61 @@ test('holding only forward leads from the landing to the clearing, by the main w
   const { time, visited } = walkTo('clearing', start, FORWARD, 90);
   assert.ok(time > 45 && time < 65, `${time} s`);
   for (const piece of ['main-bough', 'ledge', 'stair', 'upper-bough']) assert.ok(visited.has(piece), piece);
+});
+
+// The gingerbread child, whom everybody has to see and to understand. Its three buttons belong on its chest.
+const child = residents[0]!.at, chest = [0.63, 0.79, 0.95].map((up) => ({ ...child, y: child.y + up }));
+// How much of the picture lies between the star and a place on the chest, to the side. `tall`: up to the top of its hat, or of the robin that sits
+// on it when it stands still.
+function apart(view: View, star: Star, p: Vec, tall: number): number {
+  const at = onPicture(view.camera, p), feet = onPicture(view.camera, star.p), hat = onPicture(view.camera, { ...star.p, y: star.p.y + tall });
+  if (at.deep < feet.deep || at.y > hat.y) return 9;
+  const half = (0.9 * (hat.y - feet.y)) / tall / view.camera.aspect; // the star is 1.8 wide
+  return Math.abs(at.x - feet.x) - half;
+}
+const inPicture = (view: View, p: Vec, edge = 0.9) => { const { x, y, deep } = onPicture(view.camera, p); return deep > 1 && Math.abs(x) < edge && Math.abs(y) < edge; };
+
+test('whoever walks on from the gate has the gingerbread child in the picture, and nothing stands before it', () => {
+  const star = newStar(start), view = createView([], child);
+  view.camera.aspect = 16 / 9;
+  view.camera.updateProjectionMatrix();
+  settle(view, ground, star);
+  let seen = 0, walked = 0;
+  for (let time = 0; time < 12 && !(view.on?.id === 'main-bough' && Math.hypot(star.p.x - child.x, star.p.z - child.z) < 4); time += STEP) {
+    stepStar(star, { ...inTheWorld(view, ground, star, FORWARD), jump: false }, ground, STEP);
+    follow(view, ground, star, STEP);
+    if (view.on?.id !== 'main-bough' || view.on.s < cookieBough.gate.main + 3) continue;
+    walked += STEP;
+    if (inPicture(view, chest[1]!) && !hidden(ground.solids!, view.camera.position, chest[1]!) && apart(view, star, chest[1]!, 2.2) > 0) seen += STEP;
+  }
+  assert.ok(walked > 1.2, `only ${walked.toFixed(1)} s from the gate to the child`);
+  assert.ok(seen / walked > 0.9, `seen for ${seen.toFixed(1)} of ${walked.toFixed(1)} s`);
+});
+
+test('wherever the star comes to stand near the gingerbread child, the places of all three buttons can be seen', () => {
+  const away = (main: number) => { const { p } = beside(ground, main, 0); return Math.hypot(p.x - child.x, p.y - child.y, p.z - child.z); };
+  const middle = Array.from({ length: Math.floor(mainLength * 2) }, (_, i) => i / 2).reduce((a, b) => (away(b) < away(a) ? b : a));
+  for (const back of [false, true]) {
+    for (let main = middle - 3; main <= middle + 3; main += 1) {
+      for (const left of [-2.4, -1.2, 0, 1.2, 2.4]) {
+        const star = newStar(beside(ground, main, left).p), view = createView([], child), say = `${main} m along, ${left} to the left, ${back ? 'on the way back' : 'on the way there'}`;
+        view.camera.aspect = 16 / 9;
+        view.camera.updateProjectionMatrix();
+        settle(view, ground, star);
+        if (back) Object.assign(view, { back, yaw: view.yaw + Math.PI });
+        for (let time = 0; time < 5; time += STEP) {
+          stepStar(star, { x: 0, z: 0, jump: false }, ground, STEP);
+          follow(view, ground, star, STEP);
+        }
+        for (const p of chest) {
+          assert.ok(inPicture(view, p), `out of the picture, ${say}`);
+          // On the rim under the lights a cane may stand between them. One step is enough then.
+          if (left < 2) assert.ok(!hidden(ground.solids!, view.camera.position, p), `something stands before it, ${say}`);
+          assert.ok(apart(view, star, p, 2.6) > 0, `the star stands before it, ${say}`);
+        }
+      }
+    }
+  }
 });
 
 test('a stick that is not tilted exactly forward follows the way too', () => {

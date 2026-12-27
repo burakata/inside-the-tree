@@ -42,8 +42,8 @@ test('to the dark button it goes by the hollow', () => {
   assert.ok(on(path(beside(ground, 30, 0).p, thing('button-dark')), 'hollow'));
 });
 
-test('from the top of the hollow it goes over the ledge to the child, and not back down', () => {
-  const points = path(ground.ways.find((way) => way.id === 'hollow')!.points.at(-1)!, cookieBough.residents[0]!.at);
+test('from the top of the hollow it goes over the ledge to the way below it, and not back down', () => {
+  const points = path(ground.ways.find((way) => way.id === 'hollow')!.points.at(-1)!, beside(ground, 121, -3.2).p);
   const long = points.slice(1).reduce((sum, q, i) => sum + far(points[i]!, q), 0);
   assert.ok(long < 40, `${Math.round(long)} m`);
 });

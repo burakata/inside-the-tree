@@ -10,7 +10,7 @@ import type { Place } from './places/place.ts';
 import { goalOf, keyHelps } from './rules/goal.ts';
 import { beside, hidden } from './rules/ground.ts';
 import { paths } from './rules/path.ts';
-import { LIGHTS, newHint, newRobin, reach, ring, shows, stepErrand, stepHint, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
+import { LIGHTS, newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
 import type { Star } from './rules/star.ts';
 import { points, within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
@@ -29,7 +29,7 @@ const BIRD = { x: 0.2, y: 0.4 }; // where the second player's bird starts on the
 const THERE = 8; // metres from the end of the way at which the star has arrived
 
 export function createCompanion({ place, star, progress, view, world, sound }: Game, players: 1 | 2): Companion {
-  const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint();
+  const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint(), linger = newLinger();
   const wayTo = paths(ground), top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
   const told = robin && createRobinKeys(); // its keys, for whoever flies it
   let open = 0, won = 0, asks: ReturnType<typeof shows> = null, been = false; // been: the star has been to the top since the wish
@@ -46,13 +46,22 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
       [open, won] = [progress.open.length, progress.found.length + progress.granted.length];
       const finished = won > before.won, forward = finished || open > before.open;
       if (forward || now.rides) bird.enough(); // on a ride it does not go on showing the way from before
+      // Whoever stands where the key helps and does not press it is shown it. With two players the robin stays where it is flown.
+      const lingers = stepLinger(linger, helps() && !now.watching && !now.rides, dt) && !bird.asks;
+      if (lingers && robin) bird.ask(helps);
       if (!robin) {
+        if (lingers) call(true);
         if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides }, dt) && !been) call(true);
         if (bird.beside(view.camera, star, world.hat, now.child, dt)) sound.chirp();
       }
       return { ...helper, beak: bird.beak, near: bird.near };
     },
   };
+
+  // Whether the star's key does something here. One key at a time: not while the robin's is shown.
+  function helps(): boolean {
+    return asks !== 'enter' && keyHelps(progress, place, star.p);
+  }
 
   // Its key sends it to the small thing near it. Where there is none, it chirps and shows the way.
   function steer(it: Robin, { robin: hand, watching, rides }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
@@ -101,7 +110,6 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
     bird.sing();
     if (!leads || been) return;
     const { id, at } = goalOf(progress, place, star.p), thing = things.find((it) => it.id === id), way = wayTo(star.p, at), { x, z } = way.at(-2)!;
-    const helps = () => asks !== 'enter' && keyHelps(progress, place, star.p); // one key at a time
     // On top of a thing. With somebody who waits it is beside their bubble, or behind their shoulder if the key takes the place of the bubble.
     const part = helps() ? -0.35 : 0.45, end = thing ? landing(thing, progress) : { x: at.x + (x - at.x) * part, y: at.y + (part < 0 ? 1.8 : 1.2), z: at.z + (z - at.z) * part };
     bird.lead(lifted(way, end), helps);

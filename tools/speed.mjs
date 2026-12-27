@@ -54,7 +54,7 @@ try {
     await page.evaluate(([p, ids]) => {
       Object.assign(window.GAME.star.p, p);
       window.GAME.progress.found = ids;
-    }, [beside(cookieBough.ground, 120, 0).p, cookieBough.things.map((thing) => thing.id)]);
+    }, [beside(cookieBough.ground, 26, 0).p, cookieBough.things.map((thing) => thing.id)]);
     await page.waitForTimeout(1500);
     await keyboard.press('KeyE');
     seconds.push(...await count(20, 'the wish'));

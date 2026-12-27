@@ -13,7 +13,7 @@ async function besideTheChild(t) {
   await g.page.evaluate(([p, ids]) => {
     Object.assign(window.GAME.star.p, p);
     window.GAME.progress.found.push(...ids);
-  }, [beside(ground, 120, 0).p, things.map((thing) => thing.id)]);
+  }, [beside(ground, 26, 0).p, things.map((thing) => thing.id)]);
   await g.page.keyboard.press('KeyE');
   await g.page.waitForFunction(() => window.GAME.watching(), null, { timeout: 30_000 });
   return g;

@@ -42,8 +42,8 @@ function start(renderer: THREE.WebGLRenderer) {
   const address = new URLSearchParams(location.search), players = address.get('players') === '2' ? 2 : 1;
   const place = { ...cookieBough, things: lying(cookieBough.things, players) };
   const { ground, start: from, bulbs, things, oven, residents, mainLength } = place;
-  const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.arrives), progress = fresh();
-  const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.map((one) => one.at)]), world = createWorld(renderer, place, trip, players), sound = createSound();
+  const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.cut, trip.arrives), progress = fresh();
+  const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.slice(1).map((one) => one.at)], residents[0]!.at), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
   const companion = createCompanion({ place, star, progress, view, world, sound }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
   view.waits.push(row(place.roofs[1]!, ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-10)!));
@@ -127,7 +127,6 @@ function start(renderer: THREE.WebGLRenderer) {
     }
     grant(progress, wish);
     [since, ends] = [0, moment.lasts];
-    view.sights = view.sights.filter((at) => at !== residents[0]!.at); // the child will not be here any more
     sound.joy();
   }
 
@@ -151,13 +150,14 @@ function start(renderer: THREE.WebGLRenderer) {
     if (!points(progress, place.wishes)) return;
     const before = since;
     since += dt;
+    if (since > JOY) view.meets = null; // the child is not here any more
     if (before < trip.arrives && since >= trip.arrives) {
       sound.sweep();
       sound.band();
     }
     progress.front = sweep(progress.front, since < trip.arrives ? oven.from - 3 : oven.to, dt);
-    const dark = Math.min(1, Math.abs(since - ends) / BLINK);
-    canvas.style.opacity = since < ends - BLINK || dark === 1 ? '' : dark.toFixed(2);
+    const dark = Math.min(1, ...[trip.cut ?? ends, ends].filter((at) => at <= ends).map((at) => Math.abs(since - at) / BLINK));
+    canvas.style.opacity = dark === 1 ? '' : dark.toFixed(2);
   }
 }
 

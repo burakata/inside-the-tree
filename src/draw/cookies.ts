@@ -78,7 +78,7 @@ export function createCookies(place: Place, lamps: Lamps): Cookies {
   function cookie(at: Vec, n: number): Parts {
     const steps = boughs.flatMap(({ points }) => points.map((p, i) => ({ p, q: points[i + 1] ?? p }))), way = steps.reduce((a, b) => (gap(at, b.p) < gap(at, a.p) ? b : a));
     const turn = Math.atan2(way.q.x - way.p.x, way.q.z - way.p.z) + roll(0.25, 0.5), lean = new THREE.Quaternion().setFromEuler(new THREE.Euler(roll(-0.12, 0.02), turn, roll(-0.1, 0.1), 'YXZ'));
-    return moved([man, heart, fir][n % 3]!(), new THREE.Matrix4().compose(vec(at.x, at.y - 0.35, at.z), lean, vec(1, 1, 1)));
+    return moved([bell, heart, fir][n % 3]!(), new THREE.Matrix4().compose(vec(at.x, at.y - 0.35, at.z), lean, vec(1, 1, 1)));
   }
 
   /* ----- shapes, each standing at 0, 0 and seen from -z, where the star comes from, and from behind ----- */
@@ -148,13 +148,13 @@ export function createCookies(place: Place, lamps: Lamps): Cookies {
     }));
   }
 
-  function man(): Parts {
-    // Down one side and up the other: head, arm, leg.
-    const half = [[0.1, 2.3], [0.32, 2.18], [0.42, 1.92], [0.34, 1.66], [0.2, 1.52], [0.5, 1.5], [0.86, 1.56], [0.98, 1.38], [0.86, 1.2], [0.42, 1.12], [0.4, 0.86], [0.56, 0.4], [0.6, 0.12], [0.42, 0], [0.2, 0.08], [0.06, 0.5]];
-    const line = [...half.map(([x, y]) => vec(-x!, y)), ...half.slice().reverse().map(([x, y]) => vec(x, y))];
+  // No people among them: whoever looks like a person beside the way is one, and may need help.
+  function bell(): Parts {
+    const half = [[0.1, 2.24], [0.2, 2.1], [0.16, 1.96], [0.44, 1.8], [0.6, 1.46], [0.66, 1], [0.92, 0.6], [0.88, 0.44], [0.26, 0.42], [0.22, 0.2], [0.08, 0.1]], line = [...half.map(([x, y]) => vec(-x!, y)), ...half.slice().reverse().map(([x, y]) => vec(x, y))];
+    const band = (wide: number, y: number) => piping([-1, -0.5, 0, 0.5, 1].map((k) => vec(k * wide, y + 0.07 * k * k, 0)), 0.035, 0);
     return cut(line, (z) => ({
-      icing: [dot(-0.13, 1.98, z, 0.05, ICING), dot(0.13, 1.98, z, 0.05, ICING), piping([vec(-0.15, 1.82), vec(0, 1.76), vec(0.15, 1.82)], 0.028, z)],
-      plain: [1.34, 1.08, 0.82].map((y, i) => dot(0, y, z, 0.075, GUMS[i]!)),
+      icing: [band(0.62, 0.72), band(0.5, 1.5)].map((g) => g.translate(0, 0, z)),
+      plain: [...[-0.36, 0, 0.36].map((x, i) => dot(x, 1.12, z, 0.085, GUMS[i]!)), dot(0, 0.29, z, 0.1, GUMS[2]!)],
     }));
   }
 }
