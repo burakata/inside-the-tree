@@ -11,7 +11,7 @@ import { newStar } from '../../src/rules/star.ts';
 
 // The scene asks the browser whether things should move less.
 Object.assign(globalThis, { window: { matchMedia: () => ({ matches: false }) } });
-const { createMoment } = await import('../../src/draw/moment.ts');
+const { atBakery, BLINK, createMoment } = await import('../../src/draw/moment.ts');
 
 const STEP = 1 / 60, MOST = 0.045; // radians in one picture: more than twice as fast as it turns while somebody walks
 const { ground, residents, mainLength, oven } = cookieBough, child = residents[0]!.at;
@@ -41,6 +41,17 @@ test('the view never jumps while the gingerbread child runs off, wherever the st
       }
     }
   }
+});
+
+test('the string of lights before the bakery goes and comes back while the picture is dark', () => {
+  const trip = errand(ground, mainLength, child, oven.at), moment = createMoment(JOY, trip.cut, trip.arrives);
+  let was = false, changes = 0;
+  for (let since = 0; since < moment.lasts + 1; since += 1 / 60) {
+    const now = atBakery(trip, since, since > JOY && since < moment.lasts ? 1 : 0);
+    if (now !== was) assert.ok(Math.min(Math.abs(since - trip.cut!), Math.abs(since - moment.lasts)) < BLINK / 8, `${since.toFixed(2)} s after the wish`), changes++;
+    was = now;
+  }
+  assert.equal(changes, 2);
 });
 
 // Seen by an outside review: the cable between the canes went straight across the faces of those who celebrate.

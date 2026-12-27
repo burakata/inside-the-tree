@@ -131,6 +131,24 @@ test('back leads away, also after E, and then the press is forgotten', () => {
   }
 });
 
+test('a step away from the mouse is enough to forget E, a step across is not', () => {
+  const kept: string[] = [];
+  for (const [name, x, y] of [['back', 0, -1], ['left', -1, 0], ['right', 1, 0], ['forward', 0, 1]] as const) for (const from of [3.2, 4.5, 6]) {
+    const { sledge, step, until, away, rides } = begin(fresh(), cookieBough, CLEARING);
+    until(() => away() < from, FORWARD);
+    sledge.climbs();
+    step(); // the star sets off by itself
+    const before = away();
+    for (let time = 0; time < 0.4; time += STEP) step({ ...STILL, walk: { x, y } });
+    const further = away() - before;
+    for (let time = 0; time < 8; time += STEP) step();
+    assert.equal(rides(), further < 0.7, `${name} from ${from} m, ${further.toFixed(1)} m further away`);
+    if (rides()) kept.push(name);
+    else assert.notEqual(name, 'forward');
+  }
+  assert.ok(!kept.includes('back') && kept.includes('right') && kept.includes('forward'), kept.join());
+});
+
 test('the fear ends with the first ride and does not come back', () => {
   const { star, view, sledge, step, until, away, rides, down } = begin(fresh(), cookieBough, CLEARING);
   assert.ok(sledge.now.dare);

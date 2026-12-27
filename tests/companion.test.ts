@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Lamps } from '../src/draw/lamps.ts';
 import { HIGH, WIDE } from '../src/draw/note.ts';
 import { air } from '../src/draw/shade.ts';
+import { landing } from '../src/draw/things.ts';
 import { createView, follow, onPicture, resize, settle } from '../src/draw/view.ts';
 import type { World } from '../src/draw/world.ts';
 import type { Hand } from '../src/hands.ts';
@@ -33,7 +34,7 @@ function begin([wide, high]: readonly number[], p: Vec) {
   resize(view, wide!, high!);
   settle(view, ground, star);
   const { camera } = view, world = { robin, hat: new THREE.Vector3(), asks: life.asks } as unknown as World;
-  const companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal: createGoal(place, wayTo) }, 2);
+  const goal = createGoal(place, wayTo), companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, 2);
   // Where the map's button is: 48 large, 16 from the upper right corner.
   const button: Box = { left: (wide! - 128) / high!, right: (wide! - 32) / high!, low: 1 - 128 / high!, high: 1 - 32 / high! };
   companion.corner = { ...button, right: wide! / high!, high: 1 };
@@ -44,7 +45,7 @@ function begin([wide, high]: readonly number[], p: Vec) {
     life.show(progress, -1, star, camera.position, false, STEP);
     companion.step({ star: STILL, robin: { ...STILL, ...hand }, lit: false, watching: false, rides: false, child: null }, STEP);
   };
-  return { star, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, bubble: life.root.children.at(-1) as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
+  return { star, goal, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, bubble: life.root.children.at(-1) as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
 }
 
 // In half heights of the picture, from its middle: all that is drawn of the bird, and a paper that faces the eye.
@@ -86,7 +87,7 @@ for (const size of SIZES) {
 
 test('sent to a button it brings it, also when the view is turned away meanwhile', () => {
   const thing = place.things.find(({ high }) => high)!, side = beside(ground, 288, 0).p;
-  for (const turn of [-2.4, 2.4, Math.PI]) {
+  for (const turn of [-1.2, 1.2, -1.8, 1.8, -2.4, 2.4, Math.PI, -Math.PI]) for (const takes of [0.4, 0.8]) {
     const { robin, progress, view, camera, step } = begin(DESKTOP, side);
     for (let t = 0; t < 1; t += STEP) step();
     const seen = onPicture(camera, thing.at);
@@ -95,13 +96,39 @@ test('sent to a button it brings it, also when the view is turned away meanwhile
     assert.equal(robin.errand, thing.id, 'it has not been sent');
     let turned = 0;
     for (let t = 0; t < 8 && !progress.found.length; t += STEP) {
-      if (Math.abs(turned) < Math.abs(turn)) view.look.x += (turn / 0.4) * STEP;
-      turned += (turn / 0.4) * STEP;
+      if (Math.abs(turned) < Math.abs(turn)) view.look.x += (turn / takes) * STEP;
+      turned += (turn / takes) * STEP;
+      const had = robin.carries;
       step();
       assert.ok(Number.isFinite(robin.x + robin.y));
+      const { x, deep } = onPicture(camera, thing.at);
+      if (robin.carries && !had && (deep < 0 || Math.abs(x) > 1)) assert.ok(Math.abs(robin.x) > 0.7, `it has taken it out of the air at ${robin.x.toFixed(2)}, ${robin.y.toFixed(2)}`);
     }
-    assert.deepEqual(progress.found, [thing.id], `turned by ${turn.toFixed(1)}`);
+    assert.deepEqual(progress.found, [thing.id], `turned by ${turn.toFixed(1)} in ${takes} s`);
   }
+});
+
+// Found in review: whoever had asked the way before was led away from the dark cone that the robin had just been sent to.
+test('sent to the pine cone while it is dark, the robin calls the star there, whatever the goal was before', () => {
+  const cone = place.things.find(({ cover }) => cover === 'dark')!, way = ground.ways.find(({ id }) => id === 'hollow')!.points;
+  let sent = 0;
+  for (const p of way) {
+    const far = Math.hypot(p.x - cone.at.x, p.y - cone.at.y, p.z - cone.at.z);
+    if (far < 6 || far > 15) continue;
+    const { star, robin, goal, progress, camera, step, during } = begin(DESKTOP, p);
+    const before = goal(progress, beside(ground, 10, 0).p).id;
+    during(0.5);
+    const seen = onPicture(camera, landing(cone, progress));
+    if (seen.deep < 1 || Math.abs(seen.x) > 0.8 || seen.y < -0.6 || seen.y > 0.75) continue;
+    [robin.x, robin.y] = [seen.x, seen.y];
+    step({ act: true });
+    if (robin.errand !== cone.id) continue;
+    sent++;
+    during(1.5);
+    assert.notEqual(before, cone.id);
+    assert.equal(goal(progress, star.p).id, cone.id, `${far.toFixed(0)} m away`);
+  }
+  assert.ok(sent > 2, `only sent ${sent} times`);
 });
 
 for (const size of [DESKTOP, PHONE]) for (const back of [false, true]) {

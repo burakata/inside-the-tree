@@ -51,6 +51,7 @@ export function createSledge({ place, star, progress, view, world, sound }: Game
     const x = top.x - star.p.x, z = top.z - star.p.z, far = Math.hypot(x, z);
     const alone = wants && !walk.x && !walk.y, pace = alone ? 1 : Math.hypot(walk.x, walk.y);
     const way = inTheWorld(view, place.ground, star, walk), same = led !== null && Math.abs(view.look.x - led.look) < 0.5 && walk.x * led.x + walk.y * led.y > 0.9 * pace * Math.hypot(led.x, led.y);
+    if (!same && way.x * x + way.z * z < -0.5 * Math.hypot(way.x, way.z) * far) wants = false; // away again, so not to the mouse after all
     const towards = alone || pace > 0 && (same || way.x * x + way.z * z > 0.2 * Math.hypot(way.x, way.z) * far);
     if (far > NEAR || Math.abs(top.y - star.p.y) > NEAR || (pace > 0 && !towards)) waits.tells = 0;
     else if (towards) waits.tells = calm.matches ? 1.4 : 2.3;

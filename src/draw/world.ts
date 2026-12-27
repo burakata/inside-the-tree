@@ -15,6 +15,7 @@ import { createTinsel } from './garland.ts';
 import { createHigh } from './high.ts';
 import { createLamps } from './lamps.ts';
 import { createLife } from './life.ts';
+import { atBakery } from './moment.ts';
 import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
@@ -127,7 +128,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       smoke.power.value = clamp(front - place.oven.from, 0, 1);
       // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.
       air.uStar.value.set(who.p.x, who.p.y + 0.95, who.p.z).lerp(life.child, away);
-      air.uStrung.value = 1 - away;
+      air.uStrung.value = atBakery(trip, since, away) ? 0 : 1;
       air.uPower.value = lerp(1 + glows * 0.35 + (riding ? 0.5 : 0) + Math.min(who.shine, 1) * 2.4, 0.45, away) + Math.sin(air.uTime.value * 3) * 0.03;
       if (work) {
         work.show(progress.rung, helper.wakes, dt);

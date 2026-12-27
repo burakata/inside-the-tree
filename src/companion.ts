@@ -74,8 +74,8 @@ export function createCompanion({ place, star, progress, view, world, sound, way
   // Its key sends it to the small thing near it, and there it goes, however the view turns. Where there is none, it chirps and shows the way.
   function steer(it: Robin, { robin: hand, watching, rides }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
     const { camera } = view, seen = things.filter(({ id }) => !progress.found.includes(id) && id !== it.carries).map((thing) => {
-      const at = landing(thing, progress);
-      return { id: thing.id, ...whereabouts(camera, at), far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
+      const at = landing(thing, progress), { x, y, deep } = whereabouts(camera, at);
+      return { id: thing.id, x: deep > 0 || Math.abs(x) > 1 ? x : x < 0 ? -1 : 1, y, deep, far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
     }), inSight = seen.filter(({ x, y, deep }) => deep > 1 && Math.abs(x) < 1 && Math.abs(y) < 1);
     const { x, y } = hand.walk, child = world.asks(camera), busy = it.errand !== null || it.carries !== null;
     it.room = roomFor(camera, companion.corner);
@@ -87,7 +87,10 @@ export function createCompanion({ place, star, progress, view, world, sound, way
     }
     const event = stepErrand(it, progress, things, seen, onPicture(camera, { ...star.p, y: star.p.y + 1.3 }), dt);
     if (event?.did === 'snow') sound.opens('snow');
-    if (event?.did === 'dark') call(!watching && !rides);
+    if (event?.did === 'dark') {
+      goal(progress, things.find(({ id }) => id === event.id)!.at); // the star has to come and shine here, wherever the way led before
+      call(!watching && !rides);
+    }
     if (event?.did === 'took') sound.chirp();
     if (event?.did === 'brought') sound.found(progress.found.length);
     bird.steered(camera, it, inSight.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
