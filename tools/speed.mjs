@@ -29,6 +29,7 @@ try {
     await page.evaluate((p) => Object.assign(window.GAME.star.p, p), { x: at.x + (top.x - at.x) * rim, y: at.y + 0.3, z: at.z + (top.z - at.z) * rim });
     await page.waitForTimeout(1500);
     await keyboard.press('KeyE');
+    await page.waitForFunction(() => window.GAME.ride.riding, null, { timeout: 15_000 }); // the mouse has to ask first
     const riding = count(40, 'the ride');
     for (let i = 0; i < 9; i++) await keyboard.press(i % 2 ? 'KeyD' : 'KeyA', { delay: 3300 });
     seconds.push(...await riding);
