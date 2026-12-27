@@ -156,7 +156,8 @@ test('at the button in the dark E is shown and not Enter, and Enter once the sta
     hold();
   }, cone.at);
   await keyboard.press('Enter');
-  await page.waitForFunction(() => window.GAME.world.robin.asks, null, { timeout: 30_000 });
+  // It has been there and shows the way with its sparks. E may come before that, for whoever waits, and pressed too early it opens the cone while the robin is still flying there.
+  await page.waitForFunction(() => window.GAME.world.robin.asks && !window.GAME.robin.errand && window.GAME.world.robin.root.children[1].visible, null, { timeout: 30_000 });
   await page.waitForFunction(() => window.GAME.world.robin.root.children[2].visible, null, { timeout: 30_000 });
   assert.deepEqual(await keysShown(page), ['e']);
   await keyboard.press('KeyE');
