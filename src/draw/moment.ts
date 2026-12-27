@@ -12,6 +12,7 @@ export type Moment = {
 export const BLINK = 0.4; // seconds in which the picture gets dark before it is somewhere else, and light again after
 
 const LEAVES = 1.5, SHOWS = 6;
+const LOOKS = 0.4; // how far the view turns after the child at most. If the child runs past below the eye it leaves the picture, or the view would whip round
 
 /** `starts`: when the child begins to run. `cut`: when it is suddenly further on, if it is. `arrives`: when it is at the bakery. */
 export function createMoment(starts: number, cut: number | null, arrives: number): Moment {
@@ -31,7 +32,8 @@ export function createMoment(starts: number, cut: number | null, arrives: number
         // From where it was, a little higher, so that the star does not stand before it.
         camera.position.copy(from).y += 0.9 * part;
         camera.lookAt(aim.copy(child).setY(child.y + 0.6));
-        camera.quaternion.slerpQuaternions(before, camera.quaternion.clone(), part);
+        const round = before.angleTo(camera.quaternion);
+        camera.quaternion.slerpQuaternions(before, camera.quaternion.clone(), part * (LOOKS * Math.tanh(round / LOOKS)) / (round || 1));
         return part;
       }
       // Outside the ledge, level with the child. Then away from the trunk and up, but below the boughs over the square.

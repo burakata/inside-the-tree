@@ -96,6 +96,12 @@ function person(): THREE.BufferGeometry {
   add(new THREE.CylinderGeometry(0.024, 0.024, 1.3, 8).translate(hand[0], hand[1] - 0.12, 0.16), WOOD, RIGHT_ARM, { tool: BROOM });
   add(new THREE.ConeGeometry(0.17, 0.32, 12).scale(1, 1, 0.6).translate(hand[0], hand[1] - 0.86, 0.16), '#d9a648', RIGHT_ARM, { tool: BROOM });
   add(new THREE.CylinderGeometry(0.2, 0.18, 0.16, 18).translate(0, 1.79, 0), '#fff', HEAD, { tool: BAKERS_HAT });
+  // With the hat goes an apron. It hides the buttons, so that nobody thinks a baker has those of the child.
+  const cloth = (r: number, wide: number, from: number, to: number) => new THREE.CylinderGeometry(r, r * 1.04, to - from, 14, 1, true, -wide, 2 * wide).scale(1, 1, 0.72).translate(0, (from + to) / 2, 0);
+  add(cloth(0.31, 0.62, 0.6, 1.1), '#f7efe0', BODY, { tool: BAKERS_HAT });
+  add(cloth(0.34, 1.02, 0.34, 0.68), '#f7efe0', BODY, { tool: BAKERS_HAT });
+  add(cloth(0.35, 1.03, 0.64, 0.71), '#8f3a4a', BODY, { tool: BAKERS_HAT }); // its string
+  add(cloth(0.355, 0.42, 0.42, 0.57), '#f3c1bd', BODY, { tool: BAKERS_HAT }); // and a pocket
   for (let i = 0; i < 6; i++) add(new THREE.SphereGeometry(0.135, 12, 9).translate(Math.cos(i * 1.047) * 0.13, 1.94, Math.sin(i * 1.047) * 0.13), '#fff', HEAD, { tool: BAKERS_HAT });
   return joined(parts);
 }

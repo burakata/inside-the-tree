@@ -92,7 +92,10 @@ function start(renderer: THREE.WebGLRenderer) {
     lightUp(dt);
     let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
-    else if (watching && since >= ends) rejoin(view, star);
+    else if (watching && since >= ends) {
+      if (trip.cut !== null && since < trip.cut) since = ends = trip.cut + 0.001; // just past the cut, while it is dark, or the child would be seen to vanish on its way
+      rejoin(view, star);
+    }
     else if (!riding) follow(view, ground, star, Math.min(dt, 0.05), calm.matches);
     sledge.look(Math.min(dt, 0.05));
     const spot = riding ? null : spotAt(ground, star.p), at = spot && mainAt(ground, spot); // what the ride passes over is not walked on

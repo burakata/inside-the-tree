@@ -84,6 +84,49 @@ test('wherever the star comes to stand near the gingerbread child, the places of
   }
 });
 
+// Somebody who holds forward, there or back, and lets go at `stop` metres along the way.
+function stopsAt(stop: number, back: boolean, aspect: number): { view: View; star: Star } {
+  const from = back ? stop + 14 : stop - 14, star = newStar(beside(ground, from, 0).p), view = createView([], child), ahead = back ? -1 : 1;
+  view.camera.aspect = aspect;
+  view.camera.updateProjectionMatrix();
+  settle(view, ground, star);
+  if (back) Object.assign(view, { back, yaw: view.yaw + Math.PI });
+  for (let time = 0, stands = 0; stands < 4 && time < 12; time += STEP) {
+    if (stands || (view.on!.s - stop) * ahead >= 0) stands += STEP;
+    stepStar(star, stands ? { x: 0, z: 0, jump: false } : { ...inTheWorld(view, ground, star, FORWARD), jump: false }, ground, STEP);
+    follow(view, ground, star, STEP);
+  }
+  return { view, star };
+}
+
+test('whoever stops near the gingerbread child, before it or past it, has the star well in the picture, on a phone too', () => {
+  for (const aspect of [16 / 9, 390 / 844]) {
+    for (const back of [false, true]) {
+      for (let stop = 20; stop <= 34; stop += 0.5) {
+        const { view, star } = stopsAt(stop, back, aspect), { x } = onPicture(view.camera, { ...star.p, y: star.p.y + 1 });
+        assert.ok(Math.abs(x) < 0.75, `${x.toFixed(2)} to the side at ${stop} m, ${back ? 'on the way back' : 'on the way there'}, ${aspect.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test('once the gingerbread child is behind the star, the view leads on along the way', () => {
+  for (const back of [false, true]) {
+    for (const past of [2, 3, 4, 5, 6, 8, 10]) {
+      for (const left of [-2, -1, 0, 1, 2]) {
+        const main = 27 + (back ? -past : past), star = newStar(beside(ground, main, left).p), bare = createView([]), view = createView([], child), say = `${past} m past it, ${left} to the left, ${back ? 'on the way back' : 'on the way there'}`;
+        for (const one of [bare, view]) {
+          settle(one, ground, star);
+          if (back) Object.assign(one, { back, yaw: one.yaw + Math.PI });
+          for (let time = 0; time < 5; time += STEP) follow(one, ground, star, STEP);
+        }
+        const off = Math.abs(Math.atan2(Math.sin(view.yaw - bare.yaw), Math.cos(view.yaw - bare.yaw)));
+        assert.ok(off < 0.45, `the view is ${off.toFixed(2)} away from the way, ${say}`);
+      }
+    }
+  }
+});
+
 test('a stick that is not tilted exactly forward follows the way too', () => {
   for (const off of [-15, -6, 6, 15]) {
     const turn = (off * Math.PI) / 180, { time, visited } = walkTo('clearing', start, { x: Math.sin(turn), y: Math.cos(turn) }, 90);
