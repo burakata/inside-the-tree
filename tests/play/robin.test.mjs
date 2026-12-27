@@ -19,6 +19,14 @@ const put = (page, p, found = []) => page.evaluate(([p, found]) => {
   window.GAME.progress.found.push(...found);
 }, [p, found]);
 
+// The game goes on with every picture, but only one in ten is drawn: GitHub's machine takes a second for one.
+const hurry = (page) => page.evaluate(() => {
+  const { world } = window.GAME, first = world.draw;
+  let steps = 0;
+  world.draw = (camera) => (steps++ % 10 ? camera.updateMatrixWorld() : first(camera)); // drawing does this
+});
+const steps = (page, n) => page.evaluate((n) => new Promise((then) => { const next = () => (n-- ? requestAnimationFrame(next) : then()); next(); }), n);
+
 // How far from the middle of the picture the bird has been drawn, 1 being the edge. Looked at with every picture.
 const watch = (page) => page.evaluate(() => {
   const { world, view } = window.GAME, bird = world.robin.root.children[0].position, seen = window.SEEN = { x: 0, y: 0, times: 0 };
@@ -212,8 +220,9 @@ test('the robin fetches the button from the high bough', async (t) => {
 
 test('once sent it fetches the button, also when the view is turned far away meanwhile', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard, mouse } = page, { id, at } = lying(things, 2).find((thing) => thing.high);
+  await hurry(page);
   await put(page, beside(ground, 288, 0).p);
-  await page.waitForTimeout(1500);
+  await steps(page, 60);
   await page.evaluate(({ x, y, z }) => { // it hovers beside the button until it is sent
     const { robin, view } = window.GAME;
     const hold = () => { if (robin.errand || robin.carries) return; const p = view.camera.position.clone().set(x, y, z).project(view.camera); [robin.x, robin.y] = [p.x, p.y]; requestAnimationFrame(hold); };
@@ -251,12 +260,12 @@ test('in every window the whole robin is seen beside the button of the map, and 
     });
   })));
   const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.high, b.high) - Math.max(a.low, b.low));
+  await hurry(page);
   await put(page, beside(ground, 24, 0).p);
   for (const [width, height] of [[1280, 720], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => { Object.assign(window.GAME.robin, { x: 0.2, y: 0.4 }); });
-    await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('arrows').visible, null, { timeout: 30_000 });
-    await page.waitForTimeout(2500);
+    await steps(page, 120);
     const { bird, paper, asks } = await boxes(), all = (asks.right - asks.left) * (asks.high - asks.low);
     assert.ok(paper, `no arrows, ${width} by ${height}`);
     assert.ok(over(paper, asks) < 0.01 * all && over(bird, asks) < 0.01 * all, `the paper or the robin lies over the child's bubble, ${width} by ${height}`);
@@ -266,10 +275,10 @@ test('in every window the whole robin is seen beside the button of the map, and 
     await page.setViewportSize({ width, height });
     await page.evaluate(() => { Object.assign(window.GAME.robin, { x: 0, y: 0 }); });
     for (const key of ['ArrowUp', 'ArrowRight']) await keyboard.down(key);
-    await page.waitForFunction(() => window.GAME.robin.x > 0.4 && Math.abs(window.GAME.robin.vx) < 0.02, null, { timeout: 60_000 }); // as far as it goes
+    await steps(page, 120); // as far as it goes
     const { aspect, bird, button } = await boxes(), where = `${width} by ${height}: ${JSON.stringify({ bird, button })}`;
     for (const key of ['ArrowUp', 'ArrowRight']) await keyboard.up(key);
-    assert.ok(bird.right <= aspect && bird.high <= 1, `outside, ${where}`);
+    assert.ok(bird.right > 0.4 * aspect && bird.right <= aspect && bird.high <= 1, `outside, ${where}`);
     assert.equal(over(bird, button), 0, `behind the button, ${where}`);
   }
   assert.deepEqual(errors, []);
