@@ -11,17 +11,22 @@ export type Robin = {
   begun: string | null; // the errand that `from` belongs to: `out` cannot tell, it may be left over from the one before
   carries: string | null; // the thing it is bringing to the star
   flown: number; // seconds the arrow keys have flown it: after a little, nobody needs to be shown them
+  room: Room;
 };
+export type Box = { left: number; right: number; low: number; high: number }; // on the picture, in half heights of it, from its middle
+// How far out the whole bird is still seen: `across` and the two heights like the robin's x and y. aspect: how wide the picture is for its
+// height. corner: x * aspect + y goes no further than this, or it would be behind the button in the upper right corner.
+export type Room = { aspect: number; across: number; low: number; high: number; corner: number };
 export type Seen = { id: string; x: number; y: number; far: number }; // a thing on the picture. far: metres from the star
 export type RobinEvent = { id: string; did: 'snow' | 'dark' | 'took' | 'brought' };
 // One of place.high on the picture. x, y: like Robin. r: half its height there, in half heights of the picture. far: metres from the star.
 export type SeenHigh = { i: number; x: number; y: number; r: number; far: number };
 
-const ACROSS = 0.85, BOTTOM = -0.6, TOP = 0.8; // further out the whole bird is not seen
 const SPEED = 1.6; // across the picture in a second
 const FLIGHT = 0.9, REST = 0.6; // seconds there or back, and for `out` to run down when there is nothing to do
 const REACH = 0.25, FAR = 16; // how near a thing must be: on the picture, and in metres from the star
 const BIRD = 0.1; // half the height of the bird as it is drawn, in half heights of the picture
+const SIZE = { across: 0.15, up: 0.12 }; // how far it reaches to each side, and up and down, where it must not cover anything
 const BY = 0.45; // how near on the picture what hangs high is when it is close by
 export const LIGHTS = 26; // metres from the star beyond which nothing that hangs high can be lit
 const HINT = 20; // seconds without progress
@@ -32,10 +37,19 @@ const PAUSED = 0.25; // seconds between two pictures that still count as waiting
 const LONGEST = 0.05; // seconds in one step, so that nothing jumps after a pause
 
 const within = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
-const held = (x: number, y: number) => ({ x: within(x, -ACROSS, ACROSS), y: within(y, BOTTOM, TOP) });
+
+// The place in the room nearest to x, y. The corner is cut off by a slanting line: the room stays convex, so the bird slides along it.
+function held({ aspect, across, low, high, corner }: Room, x: number, y: number): { x: number; y: number } {
+  const to = { x: within(x, -across, across), y: within(y, low, high) };
+  const over = to.x * aspect + to.y - corner;
+  if (over <= 0) return to;
+  // Back to the line by the shortest way, and along it if that ends beyond another limit.
+  return { x: within(to.x - over / 2 / aspect, -across, (corner - low) / aspect), y: within(to.y - over / 2, low, corner + across * aspect) };
+}
 
 export function newRobin(): Robin {
-  return { x: 0.3, y: 0.25, vx: 0, vy: 0, out: 0, from: { x: 0.3, y: 0.25 }, errand: null, begun: null, carries: null, flown: 0 };
+  const room = { aspect: 1, across: 0.85, low: -0.6, high: 0.8, corner: Infinity };
+  return { x: 0.3, y: 0.25, vx: 0, vy: 0, out: 0, from: { x: 0.3, y: 0.25 }, errand: null, begun: null, carries: null, flown: 0, room };
 }
 
 /** The keys fly it, unless it is fetching something. */
@@ -50,11 +64,34 @@ export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number)
   const ease = 1 - Math.exp(-9 * dt);
   r.vx += (input.x * SPEED - r.vx) * ease;
   r.vy += (input.y * SPEED - r.vy) * ease;
-  const x = r.x + r.vx * dt, y = r.y + r.vy * dt, to = held(x, y);
-  if (to.x !== x) r.vx = 0;
-  if (to.y !== y) r.vy = 0;
+  const at = held(r.room, r.x, r.y); // the window may have changed
+  const x = at.x + r.vx * dt, y = at.y + r.vy * dt, to = held(r.room, x, y);
+  // At a limit it stops pushing, and goes on only as fast as it really moved along it.
+  if ((to.x !== x || to.y !== y) && dt > 0) {
+    r.vx = (to.x - at.x) / dt;
+    r.vy = (to.y - at.y) / dt;
+  }
   r.x = to.x;
   r.y = to.y;
+}
+
+/** Until somebody has flown it, it makes room for what has to be read. `over`: where that is. */
+export function giveWay(r: Robin, over: Box, dt: number): void {
+  if (hasFlown(r) || r.errand || r.carries) return;
+  const { aspect } = r.room, x = r.x * aspect, { y } = r;
+  if (x + SIZE.across <= over.left || x - SIZE.across >= over.right || y + SIZE.up <= over.low || y - SIZE.up >= over.high) return;
+  // Left, right, down and up out of it, all in half heights: the shortest that ends in its room.
+  const [out] = [[over.left - SIZE.across, y], [over.right + SIZE.across, y], [x, over.low - SIZE.up], [x, over.high + SIZE.up]]
+    .map(([u, v]) => ({ x: u!, y: v!, far: Math.hypot(u! - x, v! - y) }))
+    .filter((to) => {
+      const at = held(r.room, to.x / aspect, to.y);
+      return Math.hypot(at.x * aspect - to.x, at.y - to.y) < 1e-9;
+    })
+    .sort((a, b) => a.far - b.far);
+  if (!out || !out.far) return;
+  const part = Math.min(1, (SPEED / 2) * Math.min(dt, LONGEST) / out.far);
+  r.x += ((out.x - x) * part) / aspect;
+  r.y += (out.y - y) * part;
 }
 
 /** What it can be sent to from where it is: the nearest on the picture that is near enough. */
@@ -70,8 +107,10 @@ export function shows(r: Robin, near: string | null, p: Progress, things: Thing[
   const thing = things.find((t) => t.id === near && !p.found.includes(t.id));
   // In the dark Enter does nothing: the star has to shine there first.
   if (thing && (thing.cover !== 'dark' || p.open.includes(thing.id))) return 'enter';
-  return r.flown < FLOWN - 1e-6 ? 'arrows' : null; // many short steps do not add up exactly
+  return hasFlown(r) ? null : 'arrows';
 }
+
+const hasFlown = (r: Robin) => r.flown >= FLOWN - 1e-6; // many short steps do not add up exactly
 
 /** Flies it to its thing, or back to the star with it. To be called in every frame. */
 export function stepErrand(
@@ -128,9 +167,10 @@ function after(done: number, dt: number): number {
   return next > 1 - 1e-9 ? 1 : next;
 }
 
+// `to` may be far off the picture: it flies to the limit nearest to it.
 function place(r: Robin, to: { x: number; y: number }, done: number): void {
-  const eased = done * done * (3 - 2 * done);
-  const at = held(r.from.x + (to.x - r.from.x) * eased, r.from.y + (to.y - r.from.y) * eased);
+  const eased = done * done * (3 - 2 * done), end = held(r.room, to.x, to.y);
+  const at = held(r.room, r.from.x + (end.x - r.from.x) * eased, r.from.y + (end.y - r.from.y) * eased);
   r.x = at.x;
   r.y = at.y;
 }

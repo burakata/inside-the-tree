@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { goalOf, keyHelps } from '../../src/rules/goal.ts';
-import { fresh, GLOW, grant, HAND } from '../../src/rules/wishes.ts';
+import { createGoal, keyHelps } from '../../src/rules/goal.ts';
+import { ahead, beside, lengthOf, spotAt, type Spot, type Vec } from '../../src/rules/ground.ts';
+import { paths } from '../../src/rules/path.ts';
+import { fresh, GLOW, grant, HAND, lying, within, type Progress, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0, z = 0) => ({ x, y, z });
-const points = [at(0), at(50), at(100)];
+const points = Array.from({ length: 101 }, (_, x) => at(x)); // one every metre, as real ways have
 const place = {
-  ground: { ways: [{ id: 'way', kind: 'bough' as const, points, half: [2, 2, 2], main: 0 }], pads: [] },
+  ground: { ways: [{ id: 'way', kind: 'bough' as const, points, half: points.map(() => 2), main: 0 }], pads: [] },
   mainLength: 100,
   things: [
     { id: 'left', at: at(10) },
@@ -20,6 +22,8 @@ const place = {
   wishes: [{ id: 'buttons', from: 'child', needs: ['left', 'high', 'snowy'] }, { id: 'ring', from: 'baker', needs: ['bell'] }],
 };
 const having = (found: string[], granted: string[] = []) => ({ ...fresh(), found, granted });
+// The goal as it is given the first time it is asked for.
+const goalOf = (p: Progress, of: Parameters<typeof createGoal>[0], from: Vec) => createGoal(of, paths(of.ground))(p, from);
 
 test('the nearest missing thing, from where the star stands', () => {
   assert.deepEqual(goalOf(fresh(), place, at(0)), { id: 'left', at: at(10) });
@@ -109,4 +113,64 @@ test('a small wish is passed over, first or last', () => {
     assert.deepEqual(goalOf(having(found, ['buttons', 'ring']), some, at(0)), { id: null, at: at(100) });
     assert.equal(keyHelps(having(found, ['buttons', 'ring']), some, at(80)), false);
   }
+});
+
+const { ground, mainLength } = cookieBough, wayTo = paths(ground);
+const there = (players: 1 | 2) => ({ ...cookieBough, things: lying(cookieBough.things, players) });
+const onSnow = (p: Vec): Vec => ({ ...p, y: spotAt(ground, p)!.y });
+const onMain = (s: number) => onSnow(beside(ground, s, 0).p);
+const walk = (from: Vec, to: Vec) => wayTo(from, to).reduce((sum, p, i, way) =>
+  (i ? sum + Math.hypot(p.x - way[i - 1]!.x, p.y - way[i - 1]!.y, p.z - way[i - 1]!.z) : 0), 0);
+// What should be given where nothing is kept: one that the star's light reaches, else the nearest on foot.
+const nearestOnFoot = (things: Thing[], from: Vec) =>
+  (things.find((t) => within(from, t.at, GLOW)) ?? [...things].sort((a, b) => walk(from, a.at) - walk(from, b.at))[0]!).id;
+
+for (const players of [1, 2] as const) {
+  const place = there(players), { things } = place;
+
+  test(`asked for the first time, the goal is the nearest on foot, ${players} playing`, () => {
+    for (const way of ground.ways) {
+      for (let s = 0; s <= lengthOf(way); s += 6) {
+        const from = onSnow(ahead(ground, { id: way.id, s } as Spot, 0));
+        assert.equal(createGoal(place, wayTo)(fresh(), from).id, nearestOnFoot(things, from), `${way.id}, ${s} along`);
+      }
+    }
+  });
+
+  test(`it stays while somebody walks the whole main way, ${players} playing`, () => {
+    const goal = createGoal(place, wayTo), { id } = goal(fresh(), onMain(0));
+    for (let s = 1; s <= mainLength; s++) assert.equal(goal(fresh(), onMain(s)).id, id, `${s} along`);
+  });
+
+  test(`when it is taken, the nearest on foot from there is next, ${players} playing`, () => {
+    for (let s = 0; s <= mainLength; s += 30) {
+      const goal = createGoal(place, wayTo), p = fresh(), { id, at: taken } = goal(p, onMain(s));
+      p.found.push(id!);
+      const next = goal(p, taken).id;
+      assert.equal(next, nearestOnFoot(things.filter((t) => t.id !== id), taken), `first asked ${s} along`);
+    }
+  });
+
+  test(`a star at the pine cone gets it as the goal, and it stays so, ${players} playing`, () => {
+    const goal = createGoal(place, wayTo), cone = things.find(({ id }) => id === 'button-dark')!.at;
+    assert.notEqual(goal(fresh(), onMain(0)).id, 'button-dark');
+    const beside = onSnow({ x: cone.x, y: cone.y, z: cone.z + 3 });
+    assert.equal(goal(fresh(), beside).id, 'button-dark');
+    assert.equal(keyHelps(fresh(), place, beside), true);
+    assert.equal(goal(fresh(), onMain(0)).id, 'button-dark');
+  });
+}
+
+test('no search runs while a goal is kept, nor when there is nothing to choose', () => {
+  let searches = 0;
+  const counted = (from: Vec, to: Vec) => (searches++, wayTo(from, to));
+  const goal = createGoal(cookieBough, counted), p = fresh(), { id } = goal(p, onMain(0));
+  assert.ok(searches > 0);
+  const before = searches;
+  assert.notEqual(id, null);
+  for (let s = 0; s <= mainLength; s++) goal(p, onMain(s));
+  assert.equal(searches, before);
+  p.found.push(...cookieBough.things.slice(1).map((t) => t.id));
+  createGoal(cookieBough, counted)(p, onMain(0));
+  assert.equal(searches, before);
 });

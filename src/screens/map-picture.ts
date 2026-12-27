@@ -7,7 +7,7 @@ import type { Goal } from '../rules/goal.ts';
 import { beside, type Pad, type Vec, type Way } from '../rules/ground.ts';
 import { ASLEEP, bakery, button, CHILD, GATE, HOUSE, n, STAR, TWINKLE, windowIn } from './small-pictures.ts';
 
-export type Shown = { star: Vec; front: number; goal: Goal }; // front: how far the light has come along the main way
+export type Shown = { star: Vec; front: number; goal: Goal; rides: boolean }; // front: how far the light has come along the main way. rides: down the garland, which is only drawn then: nobody can walk on it
 type Point = { x: number; y: number };
 type Piece = { way: Way; points: Vec[]; main: number[]; behind: boolean; high: number }; // of a way, all of it before or all of it behind the trunk
 
@@ -18,7 +18,7 @@ const WIDE = { turn: 84, deep: 0.5, high: 1.25 }, TALL = { turn: 49, deep: 1, hi
 const GROUND = { snow: { under: '#2b1d1a', dark: ['#6f83b0', '#91a4cc'], light: ['#ffe3b4', '#fffaf0'] }, biscuit: { under: '#4a2a14', dark: ['#7d5330', '#8a5e38'], light: ['#d08a48', '#dd9c58'] } };
 
 /** Two pictures of the same size, one over the other: the tree, and above it what moves. */
-export function mapPicture(place: Place, wide: number, high: number, { star, front, goal }: Shown): string {
+export function mapPicture(place: Place, wide: number, high: number, { star, front, goal, rides }: Shown): string {
   const { ground, oven } = place, { roll, chance } = dice(5), allLit = front >= oven.to;
   const look = wide > high ? WIDE : TALL, turn = (look.turn * Math.PI) / 180, near = { x: Math.cos(turn), z: Math.sin(turn) };
   const depth = (p: Vec) => p.x * near.x + p.z * near.z;
@@ -27,7 +27,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
   // As large as it goes, with room for what stands on the ways. `u` is the size of the small pictures.
   const u = wide > high ? Math.min(wide / 1000, high / 580) : Math.min(wide / 420, high / 760);
   const rim = ground.pads.flatMap(({ at, r }) => [-r, r].map((far) => ({ x: at.x + far * near.z, y: at.y, z: at.z - far * near.x })));
-  const all = [...ground.ways.flatMap((way) => way.points), ...rim].map(flat), xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+  const all = [...ground.ways.flatMap((way) => way.points), ...rim, ...(rides ? place.ride.points : [])].map(flat), xs = all.map((p) => p.x), ys = all.map((p) => p.y);
   const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], room = { side: 26 * u, top: 80 * u, bottom: 40 * u };
   const scale = Math.min((wide - 2 * room.side) / (right - left), (high - room.top - room.bottom) / (bottom - top));
   const aside = (wide - (left + right) * scale) / 2, below = (high + room.top - room.bottom - (top + bottom) * scale) / 2;
@@ -48,7 +48,7 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
   };
   const size = `xmlns="http://www.w3.org/2000/svg" width="${wide}" height="${high}" viewBox="0 0 ${wide} ${high}"`;
   return `<svg ${size}>${DEFS}<rect width="${wide}" height="${high}" fill="url(#air)"/>${sleeping()}${flakes()}
-    ${roads(true)}${trunk()}${clearings(false)}${roads(false)}${clearings(true)}${bulbs()}${highBoughs()}${stands()}</svg><svg class="moving" ${size}>${marks()}</svg>`;
+    ${roads(true)}${garland(true)}${trunk()}${clearings(false)}${roads(false)}${clearings(true)}${bulbs()}${highBoughs()}${garland(false)}${stands()}</svg><svg class="moving" ${size}>${marks()}</svg>`;
 
   // Cuts the ledge and the stair where they go behind the trunk and where they come out again.
   function cut(way: Way): Piece[] {
@@ -80,6 +80,20 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
     if (way.kind === 'bough') return needles(piece) + layers + lying(piece, 0.3, 0.55, dark[1]!) + lying(lit, 0.3, 0.55, light[1]!);
     const planks = points.flatMap((_, i) => (i % (way.kind === 'stair' ? 2 : 3) ? [] : [plank(points, i, way.half[0]! * 0.96)])).join('');
     return layers + stroke(planks, under, 1.4 * u, 'opacity=".6"');
+  }
+
+  // What the star rides on: gold, as in the mouse's bubble, with bulbs. It goes round the trunk, so a part of it is behind.
+  function garland(behind: boolean): string {
+    if (!rides) return '';
+    const { points } = place.ride, pieces: Vec[][] = [];
+    points.forEach((p, i) => {
+      if (depth(p) < 0 !== behind) return;
+      if (!i || depth(points[i - 1]!) < 0 !== behind) pieces.push(i ? [points[i - 1]!] : []);
+      pieces.at(-1)!.push(p);
+    });
+    const path = pieces.map((piece) => line(piece)).join(''), hangs = points.filter((p, i) => i % 26 === 13 && depth(p) < 0 === behind);
+    return stroke(path, 'var(--lamp)', 13 * u, 'opacity=".16"') + stroke(path, '#7a4a14', 6.4 * u) + stroke(path, '#c98a2b', 4.6 * u) + stroke(path, 'var(--lamp)', 2.4 * u, `stroke-dasharray="${n(5 * u)} ${n(4 * u)}"`).replace('<path', '<path class="ride"')
+      + hangs.map((p, i) => circle({ ...on(p), y: on(p).y + 5 * u }, 2.8 * u, COLOURS[i % COLOURS.length]!)).join('');
   }
 
   // The end of a bough under each thing that lies out of the star's reach.
@@ -200,8 +214,8 @@ export function mapPicture(place: Place, wide: number, high: number, { star, fro
 
   // Where to go, and the star itself on top of everything. Where the two are close, the bubble leans away from the star.
   function marks(): string {
-    const inside = (x: number, all: number) => Math.min(Math.max(x, 24 * u), all - 24 * u); // the garland hangs beside the ways, and on a tall map outside the picture
-    const to = on(goal.at), it = on(star), me = { x: inside(it.x, wide), y: inside(it.y, high) }, close = Math.abs(to.x - me.x) < 70 * u && me.y - to.y < 60 * u && to.y - me.y < 90 * u;
+    const inside = (x: number, least: number, most: number) => Math.min(Math.max(x, least * u), most); // all of the star, also while it jumps
+    const to = on(goal.at), it = on(star), me = { x: inside(it.x, 26, wide - 26 * u), y: inside(it.y, 68, high - 8 * u) }, close = Math.abs(to.x - me.x) < 70 * u && me.y - to.y < 60 * u && to.y - me.y < 90 * u;
     const lean = close ? (to.x < me.x ? -44 : 44) : 0, i = place.things.findIndex((thing) => thing.id === goal.id);
     const wanted = goal.id === null ? TWINKLE : i < 0 ? CHILD : button(SUGAR[i % SUGAR.length]!);
     const bubble = `<g class="bob"><path d="M0 -4Q${lean * 0.5 - 9} -18 ${lean - 15} -32L${lean + 15} -32Q${lean * 0.5 + 9} -18 0 -4Z" fill="var(--cotton)"/>

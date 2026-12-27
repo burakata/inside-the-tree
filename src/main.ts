@@ -8,9 +8,10 @@ import { createWorld } from './draw/world.ts';
 import { createHands } from './hands.ts';
 import { cookieBough } from './places/cookie-bough.ts';
 import { errand, JOY } from './rules/errand.ts';
-import { goalOf } from './rules/goal.ts';
+import { createGoal } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
+import { paths } from './rules/path.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
 import { canGive, clearChimney, fresh, grant, lying, points, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
@@ -45,13 +46,15 @@ function start(renderer: THREE.WebGLRenderer) {
   const trip = errand(ground, mainLength, residents[0]!.at, oven.at), moment = createMoment(JOY, trip.cut, trip.arrives), progress = fresh();
   const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.slice(1).map((one) => one.at)], residents[0]!.at), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
-  const companion = createCompanion({ place, star, progress, view, world, sound }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
+  const wayTo = paths(ground), goal = createGoal(place, wayTo); // one for all, so that the map, the robin and the key never point to different places
+  const companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
   view.waits.push(row(place.roofs[1]!, ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-10)!));
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
     resizeView(view, window.innerWidth, window.innerHeight);
     world.resize(window.innerWidth, window.innerHeight);
+    companion.corner = map.corner();
     if (map.open()) world.draw(view.camera); // the game waits, so nothing else would draw it again
   };
   window.addEventListener('resize', fit);
@@ -113,7 +116,7 @@ function start(renderer: THREE.WebGLRenderer) {
   });
 
   function turnMap() {
-    map.turn({ star: star.p, front: progress.front, goal: goalOf(progress, place, star.p) });
+    map.turn({ star: star.p, front: progress.front, goal: goal(progress, star.p), rides: sledge.now.riding !== null });
     hands.letGo();
     sound.wake();
     sound.map(map.open());

@@ -108,7 +108,7 @@ const things: Thing[] = [
 ];
 
 // The oven at the bakery. The main way is all lit before its light starts on the rest, further along than any of it.
-const oven = { at: lying(round(145, 10.9, 3.6)), from: mainLength + 14, to: mainLength + 14 + 105 };
+const oven: Place['oven'] = { at: lying(round(145, 10.9, 3.6)), from: mainLength + 14, to: mainLength + 14 + 105, aside: [131, 169] };
 
 // Iced cookies on the side without lights, the first of them right behind the gate. Not at the gingerbread child, not at the trunk, and not over or beside a side way, where the star would walk into their feet.
 const FIRST_COOKIE = GATE.main + 7;

@@ -1,8 +1,11 @@
 // The picture bubble over somebody's head. It asks without words: what is still missing is an empty ring.
 import * as THREE from 'three';
 import { SUGAR } from './folk.ts';
-import { createNote, INK, paper } from './note.ts';
+import type { Vec } from '../rules/ground.ts';
+import type { Box } from '../rules/robin.ts';
+import { createNote, HIGH, INK, paper, WIDE } from './note.ts';
 import { clamp, vec } from './shapes.ts';
+import { onPicture } from './view.ts';
 
 export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vector3, found: boolean[], open: boolean, time: number, dt: number): void };
 
@@ -10,6 +13,15 @@ export const CHILDS = '#2fa195'; // the scarf of the gingerbread child, on its n
 
 type Pen = CanvasRenderingContext2D;
 type Hint = 'open' | 'snow' | 'dark' | 'high';
+
+// Further away it is drawn larger, so that it can be read from the other end of the bough.
+const wideFrom = (far: number) => clamp(far * 0.19, 1.9, 5.2);
+
+/** Where one that is shown at `p` is on the picture, together with whoever stands under it with their feet at `feet`. `large`: as for `createBubble`. */
+export function boxOf(camera: THREE.PerspectiveCamera, p: THREE.Vector3, feet: Vec, large = 1): Box {
+  const { x, y, deep } = onPicture(camera, p), wide = (wideFrom(p.distanceTo(camera.position)) * large) / (deep * Math.tan((camera.fov * Math.PI) / 360)), middle = x * camera.aspect;
+  return { left: middle - wide / 2, right: middle + wide / 2, low: onPicture(camera, feet).y, high: y + (wide * HIGH) / WIDE };
+}
 
 /** `draw`: what is asked for, on empty paper, when so much of it is there. `tail`: where along the paper its tail is, which stands on the place it is shown at. `large`: how much larger than others it is.
  *  `before`: how many metres nearer to the eye it is drawn, as large as it would be in its place, so that what hangs there does not hide it. */
@@ -32,9 +44,8 @@ export function createBubble(draw: (pen: Pen, found: boolean[]) => void, { tail 
       hop *= Math.exp(-3 * dt);
       size += ((open ? 1 : 0) - size) * (1 - Math.exp(-7 * dt));
       mesh.visible = size > 0.02;
-      // Further away it is drawn larger, so that it can be read from the other end of the bough.
       const far = p.distanceTo(eye), near = Math.max(far - before, Math.min(far, 4)) / far;
-      const wide = clamp(far * 0.19, 1.9, 5.2) * large * near * size * (1 + 0.25 * hop * Math.abs(Math.sin(time * 9)) + (found.every(Boolean) ? 0.06 * Math.sin(time * 6) : 0));
+      const wide = wideFrom(far) * large * near * size * (1 + 0.25 * hop * Math.abs(Math.sin(time * 9)) + (found.every(Boolean) ? 0.06 * Math.sin(time * 6) : 0));
       mesh.position.copy(p).add(vec(0, Math.sin(time * 1.7) * 0.05, 0)).sub(eye).multiplyScalar(near).add(eye);
       mesh.scale.setScalar(Math.max(wide, 0.001));
     },

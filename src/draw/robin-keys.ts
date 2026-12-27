@@ -12,7 +12,7 @@ import { fromPicture, onPicture } from './view.ts';
 type Which = 'arrows' | 'enter'; // what they are for: to fly, and to fetch
 type Spot = { x: number; y: number }; // on the picture, from -1 to 1
 type Seen = Spot & { deep: number }; // where the robin would land at a thing, and how many metres deep in the picture that is
-export type RobinKeys = { root: THREE.Group; show(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, which: Which | null, pad: boolean, dt: number): void }; // pad: for a controller
+export type RobinKeys = { root: THREE.Group; show(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, which: Which | null, keep: Box[], pad: boolean, dt: number): void }; // keep: what else it must not hide. pad: for a controller
 
 const DEEP = 7, LARGE = 1.85; // metres: how deep in the picture it hangs, where it is sharp, and how wide it is there
 const BIRD = 0.12, STAR = 2.4; // half heights of the picture round the robin, and metres from the star's feet to the top of its hat
@@ -23,10 +23,10 @@ const ON_PAD = { arrows: 'stick', enter: 'round' } as const;
 const round = (x: number, y: number, half: number): Box => ({ left: x - half, right: x + half, low: y - half, high: y + half });
 
 /** Every place for the paper, and how large it is, in half heights of the picture. */
-export function placesFor(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null): { all: Place[]; wide: number; tall: number } {
+export function placesFor(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, more: Box[] = []): { all: Place[]; wide: number; tall: number } {
   const { aspect } = camera, slope = Math.tan((camera.fov * Math.PI) / 360), wide = LARGE / (DEEP * slope), tall = (wide * HIGH) / WIDE;
   const at = { x: robin.x * aspect, y: robin.y }, feet = onPicture(camera, star), hat = onPicture(camera, { ...star, y: star.y + STAR }), arm = (hat.y - feet.y) * 0.27;
-  const keep = [round(at.x, at.y, BIRD), { left: feet.x * aspect - arm, right: feet.x * aspect + arm, low: feet.y, high: hat.y }];
+  const keep = [round(at.x, at.y, BIRD), { left: feet.x * aspect - arm, right: feet.x * aspect + arm, low: feet.y, high: hat.y }, ...more];
   if (thing) keep.push(round(thing.x * aspect, thing.y - UNDER / (thing.deep * slope), THING / (thing.deep * slope)));
   return { all: places(at, { wide, tall }, { x: EDGE * aspect, y: EDGE }, keep), wide, tall };
 }
@@ -38,11 +38,11 @@ export function createRobinKeys(): RobinKeys {
 
   return {
     root,
-    show(camera, robin, star, thing, what, pad, dt) {
+    show(camera, robin, star, thing, what, more, pad, dt) {
       const which = what && pad ? ON_PAD[what] : what;
       for (const { mesh } of papers) mesh.visible = false;
       if (!which && size < 0.02) return;
-      const { all, tall } = placesFor(camera, robin, star, thing), best = choose(all, where?.name ?? '');
+      const { all, tall } = placesFor(camera, robin, star, thing, more), best = choose(all, where?.name ?? '');
       if (!where || size < 0.05) [now, where] = [which ?? now, best];
       // To change its picture or its side it goes away for a moment. There may be no such place any more: then it goes from where it was.
       const shown = which === now && best.name === where.name;

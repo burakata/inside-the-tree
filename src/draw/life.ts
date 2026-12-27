@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
 import { onErrand, type Errand } from '../rules/errand.ts';
 import { beside, type Pad } from '../rules/ground.ts';
+import type { Box } from '../rules/robin.ts';
 import type { Star } from '../rules/star.ts';
 import type { Progress } from '../rules/wishes.ts';
-import { buttons, CHILDS, createBubble } from './bubble.ts';
+import { boxOf, buttons, CHILDS, createBubble } from './bubble.ts';
 import { BAKERS_HAT, BROOM, drawFolk, figure, type Figure } from './folk.ts';
 import { baked, BISCUIT, box, flatUv, ICING, oven, type Parts } from './baking.ts';
 import { calm } from './calm.ts';
@@ -14,6 +15,7 @@ import type { Halo } from './bulbs.ts';
 import { atWindow } from './roofs.ts';
 import { air } from './shade.ts';
 import { clamp, dice, lerp, paint, smoothstep, vec } from './shapes.ts';
+import { onPicture } from './view.ts';
 
 export type Life = {
   root: THREE.Group;
@@ -21,6 +23,7 @@ export type Life = {
   build(): void; // what the child stands on, once every light is in its place
   mounds: Pad[]; // the snow for those who stand beside a bough
   child: THREE.Vector3; // the chest of the child, where its buttons go
+  asks(camera: THREE.PerspectiveCamera): Box | null; // where the child and its bubble are on the picture, while it asks for something
   show(progress: Progress, since: number, star: Star, eye: THREE.Vector3, helped: boolean, dt: number): void; // helped: the key to give with is shown, in the place of the bubble
 };
 
@@ -30,6 +33,7 @@ type Resident = { figure: Figure; home: THREE.Vector3; beside: boolean; out: num
 type Neighbour = { id: string; figure: Figure; home: THREE.Vector3; out: number; roof: THREE.Vector3; warm: number }; // roof: the cushion in front of the window. warm: from 0 to 1
 
 const CHILD = 0.95, ROOM = 1.25, SEES = 8; // its size, how much room people make for the star, and from how far they see it
+export const HEAD = 1.75 * CHILD + 0.25, ASKING = 1.35; // where its bubble stands above its feet, and how much larger than others it is
 const TELLS = 5.2; // seconds in which the child shows once what it has lost
 const FAR = 66; // from further away than this they are hardly to be made out, and are not drawn. The child is, because it is looked for
 const SCARVES = ['#c23b32', '#f4eee0', '#7d3a5c', '#d9867f', '#e0a03a']; // nobody else has one like the child's, nor one that looks like it at night
@@ -62,12 +66,17 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
   const lantern = foot.clone().addScaledVector(ahead, -0.5).add(vec(ahead.z * 1.05, 0.08, -ahead.x * 1.05)), light = lantern.clone().setY(lantern.y + 0.42);
   lamps.add(light.clone().addScaledVector(ahead, 1.3).setY(light.y + 0.9), '#ffd9ae', 1.7, ALWAYS); // before the child and not in the lantern, or its chest would be in its own shadow
   const folk = drawFolk(people.length + neighbours.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
-  const bubble = createBubble(buttons(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open'))), { large: 1.35, before: 7 }); // with two players strings of lights hang across the way there
+  const bubble = createBubble(buttons(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open'))), { large: ASKING, before: 7 }); // with two players strings of lights hang across the way there
   root.add(folk.mesh, bubble.mesh);
 
   return {
     root,
     child: chest,
+    asks(camera) {
+      if (!bubble.mesh.visible) return null;
+      const box = boxOf(camera, over, child.p, ASKING);
+      return onPicture(camera, over).deep > 1 && box.right > -camera.aspect && box.left < camera.aspect ? box : null;
+    },
     halos: [{ p: light, colour: '#ffc074', size: 2.4, when: ALWAYS, power: 0.34 }],
     build: () => { root.add(baked([cake(foot, child.p.y - foot.y), lamp(lantern)], oven(), lamps)); },
     mounds: [foot, ...people.filter((it) => it.beside).map((it) => vec(it.home.x, it.home.y - 0.06, it.home.z))].map((at, i) => ({ id: `mound ${i}`, at, r: i ? 1.15 : 1.45 })),
@@ -80,7 +89,7 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
       const seen = [child, ...people.map((one) => one.figure), ...neighbours.map((one) => one.figure)].filter((it) => it === child || (it.size > 0.05 && it.p.distanceTo(eye) < FAR));
       for (const it of seen) lamps.now(spare.copy(it.p).setY(it.p.y + 1), it.lamp);
       folk.show(seen);
-      bubble.show(over.copy(child.p).add(vec(0, 1.75 * CHILD + 0.25, 0)), eye, has, !given && !helped && at.distanceTo(child.p) < 42, time, dt);
+      bubble.show(over.copy(child.p).add(vec(0, HEAD, 0)), eye, has, !given && !helped && at.distanceTo(child.p) < 42, time, dt);
     },
   };
 

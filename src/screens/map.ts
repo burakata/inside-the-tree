@@ -1,9 +1,10 @@
 // The map (R35): a small button in the corner, and a card with the picture that opens large.
 import type { Place } from '../places/place.ts';
+import type { Box } from '../rules/robin.ts';
 import { mapPicture, type Shown } from './map-picture.ts';
 import { biscuit } from './small-pictures.ts';
 
-export type MapCard = { open(): boolean; turn(shown: Shown): void }; // turn: opens it, or closes it again
+export type MapCard = { open(): boolean; turn(shown: Shown): void; corner(): Box }; // turn: opens it, or closes it again. corner: where its button is on the picture
 
 const RIM = 34; // how wide the biscuit is round the picture, as in page.html
 const icon = (lines: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${lines}"/></svg>`;
@@ -45,5 +46,12 @@ export function createMap(place: Place, name: string, pressed: () => void): MapC
   window.addEventListener('resize', draw);
   show(null);
 
-  return { open: () => shown !== null, turn: (what) => show(shown ? null : what) };
+  return {
+    open: () => shown !== null,
+    turn: (what) => show(shown ? null : what),
+    corner() {
+      const { left, bottom } = button.getBoundingClientRect(), { innerWidth: wide, innerHeight: high } = window;
+      return { left: (2 * left - wide) / high, right: wide / high, low: 1 - (2 * bottom) / high, high: 1 };
+    },
+  };
 }
