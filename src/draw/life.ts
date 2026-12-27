@@ -7,7 +7,9 @@ import type { Star } from '../rules/star.ts';
 import type { Progress } from '../rules/wishes.ts';
 import { buttons, createBubble } from './bubble.ts';
 import { BAKERS_HAT, BROOM, drawFolk, figure, type Figure } from './folk.ts';
+import { calm } from './calm.ts';
 import type { Lamps } from './lamps.ts';
+import { atWindow } from './roofs.ts';
 import { air } from './shade.ts';
 import { clamp, dice, lerp, smoothstep, vec } from './shapes.ts';
 
@@ -20,6 +22,8 @@ export type Life = {
 
 type Doing = 'sweeps' | 'bakes' | 'waves' | 'comes out';
 type Resident = { figure: Figure; home: THREE.Vector3; beside: boolean; out: number; does: Doing; when: number; pushed: THREE.Vector3; noticed: number };
+
+type Neighbour = { id: string; figure: Figure; home: THREE.Vector3; out: number; roof: THREE.Vector3; warm: number }; // roof: the cushion in front of the window. warm: from 0 to 1
 
 const CHILD = 0.86, ROOM = 1.25, SEES = 8; // its size, how much room people make for the star, and from how far they see it
 const FAR = 66; // from further away than this they are hardly to be made out, and are not drawn. The child is, because it is looked for
@@ -42,8 +46,13 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
   // Behind closed doors until the lights come on.
   [146, 151.4, 155.5, 165.8, 168.6].forEach((at, i) => live('comes out', at, -1.3, { size: roll(0.8, 1.05) }, i * 0.35));
 
+  // Those who live behind the windows of the small square.
+  const neighbours = place.roofs.map((roof, i): Neighbour => {
+    const { p, turn } = atWindow(roof);
+    return { id: roof.id, figure: figure(p, { turn, size: 0.86, scarf: SCARVES[(i * 2) % SCARVES.length]! }), home: p, out: turn, roof: vec(roof.at.x, roof.at.y, roof.at.z), warm: 0 };
+  });
   const child = figure(vec(trip.points[0]!.x, trip.points[0]!.y, trip.points[0]!.z), { size: CHILD, buttons: 0, scarf: '#2c8f86' });
-  const folk = drawFolk(people.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
+  const folk = drawFolk(people.length + neighbours.length + 1), chest = vec(), over = vec(), spare = vec(), aside = vec(); // aside: how far the child has made room
   const bubble = createBubble(buttons(wish.needs.map((id) => place.things.find((thing) => thing.id === id)!).map(({ cover, at, high }) => cover ?? (at === high ? 'high' : 'open'))));
   root.add(folk.mesh, bubble.mesh);
 
@@ -51,12 +60,13 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     root,
     child: chest,
     mounds: [child.p, ...people.filter((it) => it.beside).map((it) => it.home)].map((p, i) => ({ id: `mound ${i}`, at: vec(p.x, p.y - 0.06, p.z), r: 1.15 })),
-    show({ found, granted }, since, star, eye, helped, dt) {
+    show({ found, granted, open }, since, star, eye, helped, dt) {
       const time = air.uTime.value, given = granted.includes(wish.id), has = wish.needs.map((id) => found.includes(id));
       const at = vec(star.p.x, star.p.y, star.p.z);
       showChild(at, since, given, has.every(Boolean), time, dt);
       people.forEach((it, i) => showResident(it, at, since - trip.arrives - it.when, time + i * 1.7, dt));
-      const seen = [child, ...people.map((one) => one.figure)].filter((it) => it === child || (it.size > 0.05 && it.p.distanceTo(eye) < FAR));
+      neighbours.forEach((it, i) => showNeighbour(it, at, open.includes(it.id), time + i * 0.9, dt));
+      const seen = [child, ...people.map((one) => one.figure), ...neighbours.map((one) => one.figure)].filter((it) => it === child || (it.size > 0.05 && it.p.distanceTo(eye) < FAR));
       for (const it of seen) lamps.now(spare.copy(it.p).setY(it.p.y + 1), it.lamp);
       folk.show(seen);
       bubble.show(over.copy(child.p).add(vec(0, 1.75 * CHILD + 0.25, 0)), eye, has, !given && !helped && at.distanceTo(child.p) < 42, time, dt);
@@ -143,6 +153,22 @@ export function createLife(place: Place, trip: Errand, lamps: Lamps): Life {
     // They look at whoever comes by, and make room, so that nobody has to walk round them.
     makeRoom(f.p, it.pushed, star, dt);
     f.turn = turned(f.turn, looks > 0.4 ? Math.atan2(star.x - f.p.x, star.z - f.p.z) : turn, 1 - Math.exp(-6 * dt));
+  }
+
+  // Cold, in the dark: with its arms close to its body, shivering. When the star comes it looks up and points at its chimney. Once that
+  // is free it waves, and hops along with whoever bounces in front of its window.
+  function showNeighbour(it: Neighbour, star: THREE.Vector3, free: boolean, time: number, dt: number): void {
+    const { figure: f, home, out, roof } = it, away = star.distanceTo(roof), near = smoothstep(-away, -SEES * 2, -SEES), here = Math.hypot(star.x - roof.x, star.z - roof.z) < 2.2;
+    it.warm += ((free ? 1 : 0) - it.warm) * (1 - Math.exp(-3 * dt));
+    const points = near * smoothstep(Math.sin(time * 1.5), -0.1, 0.3), shiver = calm.matches || free ? 0 : 0.014 * Math.sin(time * 47) * (0.4 + 0.6 * Math.abs(Math.sin(time * 1.1)));
+    const wave = 2.3 + 0.45 * Math.sin(time * 7), hop = free ? Math.abs(Math.sin(time * 5)) * (here ? 0.16 : 0.07 * near) : 0;
+    f.p.copy(home).add(spare.set(Math.cos(out) * shiver, hop, -Math.sin(out) * shiver));
+    f.arms = [lerp(0.1, here ? wave : 0.5, it.warm), lerp(0.1 + 2.75 * points, wave, it.warm)];
+    f.nod = lerp(lerp(0.32, -0.38 * points, near), -0.08, it.warm);
+    f.lean = 0.07 * (1 - it.warm) * (1 - points);
+    f.sad = 1 - 2 * it.warm; // and then a wider smile than anybody else's, because it is seen from far away
+    const look = Math.atan2(star.x - f.p.x, star.z - f.p.z), aside = clamp(Math.atan2(Math.sin(look - out), Math.cos(look - out)), -0.7, 0.7);
+    f.turn = turned(f.turn, out + aside * near, 1 - Math.exp(-5 * dt));
   }
 
   function makeRoom(p: THREE.Vector3, pushed: THREE.Vector3, star: THREE.Vector3, dt: number): void {

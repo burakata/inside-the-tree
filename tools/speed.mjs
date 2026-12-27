@@ -1,8 +1,8 @@
-// Walks the main way at 1920x1080 with a real key held down, rides down the garland and leans to both sides, then gives the child
-// its buttons and watches the lights run through the neighbourhood. Prints how fast the picture was in every part.
+// Walks the main way at 1920x1080 with a real key held down, rides down the garland and leans to both sides, bounces on
+// the roofs, then gives the child its buttons and watches the lights run through the neighbourhood. Prints how fast the picture was in every part.
 // Fails if any whole second was under 45 frames, or if the game took more than 10 seconds to open.
 // `npm run speed two`: with two players, and everything that hangs high alight, which is the most there is to draw.
-// `npm run speed ride`: only that part, or `way` or `wish`.
+// `npm run speed ride`: only that part, or `way`, `roofs` or `wish`.
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { beside } from '../src/rules/ground.ts';
 import { openGame } from '../tests/play/browser.mjs';
@@ -25,7 +25,7 @@ try {
     await keyboard.up('KeyW');
   }
   if (wants('ride')) {
-    const [top] = cookieBough.ride.points, { at } = cookieBough.ground.pads.at(-1), rim = 7.6 / Math.hypot(top.x - at.x, top.z - at.z);
+    const [top] = cookieBough.ride.points, { at } = cookieBough.ground.pads.find(({ id }) => id === 'clearing'), rim = 7.6 / Math.hypot(top.x - at.x, top.z - at.z);
     await page.evaluate((p) => Object.assign(window.GAME.star.p, p), { x: at.x + (top.x - at.x) * rim, y: at.y + 0.3, z: at.z + (top.z - at.z) * rim });
     await page.waitForTimeout(1500);
     await keyboard.press('KeyE');
@@ -33,6 +33,22 @@ try {
     for (let i = 0; i < 9; i++) await keyboard.press(i % 2 ? 'KeyD' : 'KeyA', { delay: 3300 });
     seconds.push(...await riding);
     if (!await page.evaluate(() => window.GAME.progress.granted.includes('mouse'))) throw new Error('the ride did not end');
+  }
+  if (wants('roofs')) {
+    await page.evaluate((p) => Object.assign(window.GAME.star.p, p), cookieBough.ground.ways.find(({ id }) => id === 'roof-twig').points.at(-16));
+    await page.waitForTimeout(1500);
+    const bouncing = count(12, 'the roofs');
+    const until = (roof) => page.waitForFunction((roof) => window.GAME.progress.open.includes(roof), roof, { timeout: 10_000 });
+    await keyboard.down('KeyW');
+    const jumps = setInterval(() => keyboard.press('Space', { delay: 250 }), 600);
+    await until('roof-middle').finally(() => clearInterval(jumps));
+    await keyboard.up('KeyW');
+    for (const [key, roof] of [['KeyD', 'roof-right'], ['KeyA', 'roof-left']]) {
+      await keyboard.down(key);
+      await until(roof);
+      await keyboard.up(key);
+    }
+    seconds.push(...await bouncing);
   }
   if (wants('wish')) {
     await page.evaluate(([p, ids]) => {
@@ -73,7 +89,7 @@ function count(limit, name) {
         const at = view.on;
         seconds.push({ on: name ?? at?.id ?? '', s: name ? seconds.length + 1 : Math.round(at?.s ?? 0), fps: Math.round((frames * 1000) / (now - start)), longest: Math.round(longest), wide: renderer.domElement.width, share: world.share() });
         [start, frames, longest] = [now, 0, 0];
-        const over = name === 'the wish' ? !watching() : name ? !ride.riding : Math.hypot(star.v.x, star.v.z) < 0.5;
+        const over = name === 'the wish' ? !watching() : name === 'the roofs' ? false : name ? !ride.riding : Math.hypot(star.v.x, star.v.z) < 0.5;
         if (seconds.length >= limit || (over && seconds.length > 5)) return done(seconds);
       }
       requestAnimationFrame(count);

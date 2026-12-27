@@ -1,11 +1,11 @@
-// What residents wish for, the small things that are found for them, and what has happened so far.
+// What residents wish for, the small things that are found for them, the chimneys that are cleared, and what has happened so far.
 import type { Place } from '../places/place.ts';
 import type { Vec } from './ground.ts';
 
 export type Thing = { id: string; at: Vec; cover?: 'snow' | 'dark'; high?: Vec }; // something small to be found. high: where it lies instead with two players, for the robin alone to fetch
-export type Wish = { id: string; from: string; needs: string[]; small?: true }; // from: id of the resident, needs: ids of things. small: it comes true by itself, and nobody needs it to finish
+export type Wish = { id: string; from: string; needs: string[]; small?: true }; // from: id of the resident, needs: ids of things, or of roofs whose chimneys are to be cleared. small: it comes true by itself, and nobody needs it to finish
 export type Resident = { id: string; at: Vec };
-export type Progress = { front: number; open: string[]; found: string[]; granted: string[]; rung: number[]; garland: number[] }; // rung: which of the place's `high` the robin has lit, by number. garland: which of the ride's bulbs have ever been lit, by number: they stay lit for good
+export type Progress = { front: number; open: string[]; found: string[]; granted: string[]; rung: number[]; garland: number[] }; // open: ids of things whose cover is off, and of roofs whose chimney is clear. rung: which of the place's `high` the robin has lit, by number. garland: which of the ride's bulbs have ever been lit, by number: they stay lit for good
 
 export const NEAR = 3.2, TOUCH = 1.4, GLOW = 5; // distances from the star's feet
 export const HAND = 5.5; // from how far it gives: from anywhere on the way beside a resident
@@ -48,6 +48,16 @@ export function canGive(p: Progress, place: Pick<Place, 'wishes' | 'residents'>,
 /** Makes it come true, once. */
 export function grant(p: Progress, wish: Wish): void {
   if (!p.granted.includes(wish.id)) p.granted.push(wish.id);
+}
+
+/** The star has bounced on something. If it is a roof whose chimney is still blocked, the snow comes off, and with the last one their wish comes true. Gives whether snow came off. */
+export function clearChimney(p: Progress, place: Pick<Place, 'roofs' | 'wishes'>, id: string | undefined): boolean {
+  const roof = place.roofs.find((r) => r.id === id);
+  if (!roof || p.open.includes(roof.id)) return false;
+  p.open.push(roof.id);
+  const wish = place.wishes.find((w) => w.needs.includes(roof.id));
+  if (wish?.needs.every((need) => p.open.includes(need))) grant(p, wish);
+  return true;
 }
 
 /** How many of the star's points glow: one for each wish come true that is not small. */

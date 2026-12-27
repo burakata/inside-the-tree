@@ -9,10 +9,11 @@ export type Bubble = { mesh: THREE.Mesh; show(p: THREE.Vector3, eye: THREE.Vecto
 type Pen = CanvasRenderingContext2D;
 type Hint = 'open' | 'snow' | 'dark' | 'high';
 
-/** `draw`: what is asked for, on empty paper, when so much of it is there. */
-export function createBubble(draw: (pen: Pen, found: boolean[]) => void): Bubble {
+/** `draw`: what is asked for, on empty paper, when so much of it is there. `tail`: where along the paper its tail is, which stands on the place it is shown at. */
+export function createBubble(draw: (pen: Pen, found: boolean[]) => void, tail = 0.5): Bubble {
   const { mesh, pen, drawn: changed } = createNote();
   let drawn = '', size = 0, hop = 0;
+  mesh.geometry.translate(0.5 - tail, 0, 0);
 
   return {
     mesh,
@@ -21,7 +22,7 @@ export function createBubble(draw: (pen: Pen, found: boolean[]) => void): Bubble
       if (now !== drawn) {
         if (drawn) hop = 1;
         drawn = now;
-        paper(pen);
+        paper(pen, false, tail);
         draw(pen, found);
         changed();
       }
@@ -54,18 +55,7 @@ export function company(pen: Pen): void {
   pen.save();
   pen.translate(236, 160);
   pen.rotate(0.13);
-  // The star that is missing.
-  pen.strokeStyle = INK;
-  pen.lineWidth = 8;
-  pen.setLineDash([13, 14]);
-  pen.beginPath();
-  for (let i = 0; i <= 10; i++) {
-    const turn = (i / 10) * Math.PI * 2, far = i % 2 ? 33 : 60;
-    pen.lineTo(52 + Math.sin(turn) * far, -72 - Math.cos(turn) * far);
-  }
-  pen.closePath();
-  pen.stroke();
-  pen.setLineDash([]);
+  star(pen, 52, -72, 60); // the one that is missing
   // The mouse.
   const grey = '#a3938a', pink = '#e59a92';
   for (const [x, y, r, colour] of [[-94, -90, 23, grey], [-94, -90, 14, pink], [-44, -96, 23, grey], [-44, -96, 14, pink], [-66, -24, 36, grey], [-66, -58, 37, grey], [-55, -64, 5.5, '#2a1408'], [-32, -62, 5.5, '#2a1408'], [-34, -47, 7, pink]] as const) disc(pen, x, y, r, colour);
@@ -91,6 +81,86 @@ export function company(pen: Pen): void {
     pen.stroke();
   }
   pen.restore();
+}
+
+/** A cold house with a heap of snow on its chimney. Beside it the star goes up and down over the cushion. */
+export function blocked(pen: Pen): void {
+  const WOOD = '#8a5a36', SNOW = '#8fb2d2';
+  pen.lineCap = pen.lineJoin = 'round';
+  const line = (points: [number, number][], colour: string, wide: number, fill?: string) => {
+    pen.beginPath();
+    for (const [x, y] of points) pen.lineTo(x, y);
+    if (fill) {
+      pen.closePath();
+      pen.fillStyle = fill;
+      pen.fill();
+    }
+    pen.strokeStyle = colour;
+    pen.lineWidth = wide;
+    pen.stroke();
+  };
+  // The house: its chimney, its gable, the roof.
+  line([[396, 130], [396, 66], [436, 66], [436, 150]], WOOD, 6, '#b9733c');
+  line([[296, 220], [296, 142], [366, 88], [436, 142], [436, 220]], WOOD, 6, '#b9733c');
+  line([[278, 154], [366, 86], [454, 154]], WOOD, 14);
+  // The heap on the chimney, much too large for it.
+  pen.fillStyle = SNOW;
+  pen.beginPath();
+  pen.moveTo(370, 66);
+  pen.bezierCurveTo(356, 26, 388, 14, 416, 14);
+  pen.bezierCurveTo(446, 14, 476, 28, 462, 66);
+  pen.bezierCurveTo(454, 90, 442, 64, 432, 76);
+  pen.bezierCurveTo(422, 88, 412, 64, 402, 76);
+  pen.bezierCurveTo(390, 88, 376, 84, 370, 66);
+  pen.fill();
+  // Somebody looks out of the dark window, and is not glad.
+  line([[330, 212], [330, 150], [402, 150], [402, 212]], '#5d3a20', 6, '#24365c');
+  disc(pen, 366, 184, 24, '#c98545');
+  for (const m of [-1, 1]) disc(pen, 366 + m * 9, 180, 3.6, '#2a1408');
+  pen.strokeStyle = '#2a1408';
+  pen.lineWidth = 4;
+  pen.beginPath();
+  pen.arc(366, 199, 7, Math.PI * 1.15, Math.PI * 1.85);
+  pen.stroke();
+  // The cushion, and the star with its hat that should jump on it.
+  line([[84, 204], [92, 222], [228, 222], [236, 204]], WOOD, 6, '#b9733c');
+  pen.fillStyle = SNOW;
+  pen.beginPath();
+  pen.roundRect(64, 176, 192, 32, 16);
+  pen.fill();
+  corners(pen, 160, 98, 60);
+  pen.fillStyle = '#ffc65c';
+  pen.fill();
+  pen.strokeStyle = '#c98a2b';
+  pen.lineWidth = 7;
+  pen.stroke();
+  line([[134, 58], [164, 14], [186, 58]], '#c23b32', 6, '#c23b32');
+  line([[132, 60], [188, 60]], '#ffffff', 14);
+  for (const m of [-1, 1]) disc(pen, 160 + m * 13, 96, 5, '#2a1408');
+  for (const m of [-1, 1]) {
+    const x = 160 + m * 92;
+    line([[x, 52], [x, 146]], INK, 11);
+    for (const [y, way] of [[50, 1], [148, -1]] as const) line([[x - 17, y + way * 19], [x, y], [x + 17, y + way * 19]], INK, 11);
+  }
+}
+
+// An empty place in the shape of the star.
+function star(pen: Pen, x: number, y: number, size: number): void {
+  pen.strokeStyle = INK;
+  pen.lineWidth = 8;
+  pen.setLineDash([13, 14]);
+  corners(pen, x, y, size);
+  pen.stroke();
+  pen.setLineDash([]);
+}
+
+function corners(pen: Pen, x: number, y: number, size: number): void {
+  pen.beginPath();
+  for (let i = 0; i <= 10; i++) {
+    const turn = (i / 10) * Math.PI * 2, far = i % 2 ? size * 0.55 : size;
+    pen.lineTo(x + Math.sin(turn) * far, y - Math.cos(turn) * far);
+  }
+  pen.closePath();
 }
 
 function button(pen: Pen, x: number, y: number, r: number, colour: string): void {

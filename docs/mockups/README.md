@@ -38,6 +38,10 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [21-ride-two.jpg](cookie-bough/21-ride-two.jpg) | Two players: the shell leans to one side, and the robin lights the bulbs on the other |
 | [22-ride-phone.jpg](cookie-bough/22-ride-phone.jpg) | The ride at 390 px wide |
 | [23-foot.jpg](cookie-bough/23-foot.jpg) | Down at the landing, and the mouse is no longer afraid |
+| [24-chimneys.jpg](cookie-bough/24-chimneys.jpg) | The small square: snow has blocked three chimneys, and the people below them are cold |
+| [25-bounce.jpg](cookie-bough/25-bounce.jpg) | The star bounces, and the snow flies off the first chimney |
+| [26-warm.jpg](cookie-bough/26-warm.jpg) | Two players: all three are warm again, and the string that the robin lights hangs behind them |
+| [27-chimneys-phone.jpg](cookie-bough/27-chimneys-phone.jpg) | The same square at 390 px wide |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { createAwake } from './awake.ts';
 import { createCompanion } from './companion.ts';
+import { calm } from './draw/calm.ts';
 import { BLINK, createMoment } from './draw/moment.ts';
-import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, settle } from './draw/view.ts';
+import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, row, settle } from './draw/view.ts';
 import { createWorld } from './draw/world.ts';
 import { createHands } from './hands.ts';
 import { cookieBough } from './places/cookie-bough.ts';
@@ -11,7 +12,7 @@ import { goalOf } from './rules/goal.ts';
 import { mainAt, spotAt } from './rules/ground.ts';
 import { passBulbs, sweep } from './rules/lights.ts';
 import { newStar, shine, stepStar, type StarEvent } from './rules/star.ts';
-import { canGive, fresh, grant, lying, points, take, uncover } from './rules/wishes.ts';
+import { canGive, clearChimney, fresh, grant, lying, points, take, uncover } from './rules/wishes.ts';
 import { languageOf, words } from './screens/language.ts';
 import { createMap } from './screens/map.ts';
 import { createSledge } from './sledge.ts';
@@ -45,6 +46,7 @@ function start(renderer: THREE.WebGLRenderer) {
   const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.map((one) => one.at)]), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
   const companion = createCompanion({ place, star, progress, view, world, sound }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
+  view.waits.push(row(place.roofs[1]!, ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-10)!));
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
   const fit = () => {
@@ -86,11 +88,12 @@ function start(renderer: THREE.WebGLRenderer) {
     const events = rides ?? (watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
       : stepStar(star, { ...inTheWorld(view, ground, star, walk), jump: jump || floats }, ground, dt));
     if (!riding) find(events);
+    if (events.includes('bounce')) bounce(spotAt(ground, star.p)?.id);
     lightUp(dt);
     let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
     else if (watching && since >= ends) rejoin(view, star);
-    else if (!riding) follow(view, ground, star, Math.min(dt, 0.05));
+    else if (!riding) follow(view, ground, star, Math.min(dt, 0.05), calm.matches);
     sledge.look(Math.min(dt, 0.05));
     const spot = riding ? null : spotAt(ground, star.p), at = spot && mainAt(ground, spot); // what the ride passes over is not walked on
     if (at !== null) {
@@ -133,6 +136,13 @@ function start(renderer: THREE.WebGLRenderer) {
     for (const id of opened) sound.opens(things.find((thing) => thing.id === id)!.cover!);
     const lying = things.filter(({ id }) => id !== companion.robin?.carries); // not from under the robin's beak
     if (take(progress, lying, star.p).length) sound.found(progress.found.length);
+  }
+
+  // On a roof. The first time the snow comes off its chimney.
+  function bounce(roof: string | undefined) {
+    const which = place.roofs.findIndex(({ id }) => id === roof), freed = clearChimney(progress, place, roof);
+    sound.bounces(which, freed);
+    if (freed && place.roofs.every(({ id }) => progress.open.includes(id))) sound.joy();
   }
 
   // While the child runs, the rest of the main way lights up, but not the oven yet. That burns when the child has reached it,

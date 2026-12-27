@@ -1,9 +1,9 @@
 // The view turns the keys into directions, so it decides whether a child who only holds "forward" gets anywhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createView, follow, inTheWorld, lookAround, settle } from '../../src/draw/view.ts';
+import { createView, follow, inTheWorld, lookAround, row, settle } from '../../src/draw/view.ts';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { beside, spotsAt, type Vec } from '../../src/rules/ground.ts';
+import { beside, spotAt, spotsAt, type Vec } from '../../src/rules/ground.ts';
 import { STEP_IN } from '../../src/rules/ride.ts';
 import { newStar, stepStar } from '../../src/rules/star.ts';
 
@@ -188,7 +188,7 @@ test('dragging never puts the eye under the snow', () => {
 for (const near of [9, 6, 4, STEP_IN]) {
   test(`in the clearing forward leads to the mouse, and back leads out again from ${near} m before it`, () => {
     const star = newStar(ground.ways.find(({ id }) => id === 'upper-bough')!.points.at(-40)!), view = createView(), at = ride.points[0]!, far = () => Math.hypot(star.p.x - at.x, star.p.z - at.z);
-    view.waits = { at, out: beside(ground, mainLength - 5, 0).p };
+    view.waits = [{ at, out: beside(ground, mainLength - 5, 0).p }];
     settle(view, ground, star);
     const hold = (keys: { x: number; y: number }, there: () => boolean) => {
       for (let time = 0; time < 12; time += STEP) {
@@ -202,3 +202,44 @@ for (const near of [9, 6, 4, STEP_IN]) {
     assert.ok(hold(BACK, () => far() > 25), `it is still ${far().toFixed(1)} m away`);
   });
 }
+
+// Found by playing: the view turned towards the house in the middle, so "left" on the right roof led out of the square and not to the left roof.
+test('on the roofs left and right lead from one to the next, and back leads out of the square again', () => {
+  const twig = ground.ways.find(({ id }) => id === 'roof-twig')!.points, star = newStar(twig.at(-16)!), view = createView();
+  view.waits = [row(cookieBough.roofs[1]!, twig.at(-10)!)];
+  settle(view, ground, star);
+  const hold = (keys: { x: number; y: number }, there: (roof: string | undefined) => boolean, jumps = false) => {
+    const roofs: string[] = [];
+    for (let time = 0; time < 6; time += STEP) {
+      const events = stepStar(star, { ...inTheWorld(view, ground, star, keys), jump: jumps && time % 0.6 < 0.2 }, ground, STEP);
+      follow(view, ground, star, STEP);
+      const on = spotAt(ground, star.p)?.id;
+      if (events.includes('bounce')) roofs.push(on!);
+      if (there(events.includes('bounce') ? on : undefined)) return;
+    }
+    assert.fail(`after bouncing on ${roofs} the star is at ${JSON.stringify(star.p)}`);
+  };
+  const LEFT = { x: -1, y: 0 }, RIGHT = { x: 1, y: 0 };
+  hold(FORWARD, (roof) => roof === 'roof-middle', true);
+  for (const [keys, to] of [[RIGHT, 'roof-right'], [LEFT, 'roof-left'], [RIGHT, 'roof-right'], [LEFT, 'roof-left']] as const) {
+    hold(keys, (roof) => roof === to);
+    hold({ x: 0, y: 0 }, (roof) => roof === to); // it goes on bouncing there
+  }
+  hold(BACK, () => view.on?.id === 'roof-twig' && Math.hypot(star.p.x - twig.at(-1)!.x, star.p.z - twig.at(-1)!.z) > 5);
+});
+
+// Found in review: the square lies above the one before the bakery, and the view turned towards the chimneys down there too.
+test('before the bakery the view does not turn to the houses high above it', () => {
+  const bakery = ground.pads.find(({ id }) => id === 'bakery')!, twig = ground.ways.find(({ id }) => id === 'roof-twig')!.points;
+  const walk = (waits: ReturnType<typeof createView>['waits'], from: number, keys: { x: number; y: number }) => {
+    const star = newStar({ x: bakery.at.x + Math.sin(from) * 5, y: bakery.at.y + 0.3, z: bakery.at.z + Math.cos(from) * 5 }), view = createView();
+    view.waits = waits;
+    settle(view, ground, star);
+    for (let time = 0; time < 4; time += STEP) {
+      stepStar(star, { ...inTheWorld(view, ground, star, keys), jump: false }, ground, STEP);
+      follow(view, ground, star, STEP);
+    }
+    return { ...star.p, yaw: view.yaw };
+  };
+  for (let from = 0; from < 6; from++) for (const keys of [FORWARD, BACK, { x: -1, y: 0 }]) assert.deepEqual(walk([row(cookieBough.roofs[1]!, twig.at(-10)!)], from, keys), walk([], from, keys));
+});

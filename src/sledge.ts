@@ -1,4 +1,5 @@
 // The ride down the garland: the star steps into the shell, both slide down, and the star jumps out at the bottom.
+import { calm } from './draw/calm.ts';
 import type { Ridden } from './draw/sledge.ts';
 import { arrive, onPicture, ride as rideAlong, type View } from './draw/view.ts';
 import type { World } from './draw/world.ts';
@@ -23,13 +24,12 @@ export type Sledge = {
 const GONE = 15; // metres the star has to be from the bottom before the mouse is back at the top: it is not seen to go
 const LEANT = 0.55, ASKS = [1.2, 16] as const; // how far to lean before the keys are not shown any more, and from when to when they are
 const AHEAD = 1.15; // seconds: how far down the garland the view looks
-const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 export function createSledge({ place, star, progress, view, world, sound }: Game): Sledge {
   const { ride } = place, wish = place.wishes.find(({ id }) => id === 'mouse')!, top = ride.points[0]!, bottom = ride.points.at(-1)!;
   const now: Ridden = { riding: null, foot: false, done: progress.granted.includes(wish.id), asks: false, pad: false };
   let leant = false;
-  view.waits = { at: top, out: beside(place.ground, place.mainLength - 5, 0).p };
+  view.waits.push({ at: top, out: beside(place.ground, place.mainLength - 5, 0).p });
 
   const climbs = (far?: number) => {
     if (now.riding || now.foot || !stepsIn(ride, star.p, far)) return false;

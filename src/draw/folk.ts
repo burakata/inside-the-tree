@@ -10,6 +10,7 @@ export type Figure = {
   stride: number; // how far the legs swing, and the arms against them
   nod: number; // the head: more than 0 looks down
   lean: number;
+  sad: number; // the mouth: 0 smiles, 1 is turned down
   buttons: number; // how many of its three buttons it has
   tool: 0 | typeof BROOM | typeof BAKERS_HAT;
   scarf: string;
@@ -18,17 +19,18 @@ export type Figure = {
 export const BROOM = 1, BAKERS_HAT = 2;
 
 export const figure = (p: THREE.Vector3, more: Partial<Figure> = {}): Figure =>
-  ({ p: p.clone(), turn: 0, size: 1, arms: [0.5, 0.5], stride: 0, nod: 0, lean: 0, buttons: 3, tool: 0, scarf: '#c23b32', lamp: vec(), ...more });
+  ({ p: p.clone(), turn: 0, size: 1, arms: [0.5, 0.5], stride: 0, nod: 0, lean: 0, sad: 0, buttons: 3, tool: 0, scarf: '#c23b32', lamp: vec(), ...more });
 
 const DOUGH = '#9a5426', PINK = '#e58f86', INK = '#2a1408', WOOD = '#8a5a33';
 export const SUGAR = ['#e23a30', '#3fae6a', '#ffbe3c']; // the three buttons, in the order in which the wish names them
 const BODY = 0, LEFT_ARM = 1, RIGHT_ARM = 2, LEFT_LEG = 3, RIGHT_LEG = 4, HEAD = 5; // parts that move as one
 const SCARF = 2; // neither dough, 0, nor sugar, 1
+const MOUTH = -1; // instead of the number of a button
 const SHOULDER = [0.25, 1.07], HIP = [0.15, 0.52], NECK = 1.12;
 
 export function drawFolk(count: number): { mesh: THREE.InstancedMesh; show(people: Figure[]): void } {
   const shape = person(), mesh = new THREE.InstancedMesh(shape, dough(), count);
-  const pose = own('iPose', 4), who = own('iWho', 2), lamp = own('iLamp', 3), scarf = own('iScarf', 3), colour = new THREE.Color(), place = new THREE.Matrix4(), turned = new THREE.Quaternion(), size = vec();
+  const pose = own('iPose', 4), who = own('iWho', 3), lamp = own('iLamp', 3), scarf = own('iScarf', 3), colour = new THREE.Color(), place = new THREE.Matrix4(), turned = new THREE.Quaternion(), size = vec();
   function own(name: string, items: number): THREE.InstancedBufferAttribute {
     const values = new THREE.InstancedBufferAttribute(new Float32Array(count * items), items);
     values.setUsage(THREE.DynamicDrawUsage);
@@ -43,7 +45,7 @@ export function drawFolk(count: number): { mesh: THREE.InstancedMesh; show(peopl
         turned.setFromEuler(new THREE.Euler(it.lean, it.turn, 0, 'YXZ'));
         mesh.setMatrixAt(i, place.compose(it.p, turned, size.setScalar(it.size)));
         pose.setXYZW(i, it.arms[0], it.arms[1], it.stride, it.nod);
-        who.setXY(i, it.buttons, it.tool);
+        who.setXYZ(i, it.buttons, it.tool, it.sad);
         lamp.setXYZ(i, it.lamp.x, it.lamp.y, it.lamp.z);
         colour.set(it.scarf).toArray(scarf.array, i * 3);
       });
@@ -77,7 +79,7 @@ function person(): THREE.BufferGeometry {
     add(new THREE.SphereGeometry(0.046, 12, 10).scale(1, 1.2, 0.6).translate(m * 0.13, 1.46, 0.178), INK, HEAD);
     add(new THREE.SphereGeometry(0.055, 12, 8).scale(1.15, 0.75, 0.3).translate(m * 0.22, 1.36, 0.155), PINK, HEAD);
   }
-  add(piping([vec(-0.075, 1.345), vec(0, 1.315), vec(0.075, 1.345)], 0.017, 0.188), ICING, HEAD);
+  add(piping([vec(-0.075, 1.345), vec(0, 1.315), vec(0.075, 1.345)], 0.017, 0.188), ICING, HEAD, { button: MOUTH });
   // A scarf in each one's own colour, with one end hanging down.
   add(new THREE.TorusGeometry(0.2, 0.062, 10, 26).scale(1, 0.72, 1).rotateX(Math.PI / 2).translate(0, NECK + 0.02, 0), '#fff', BODY, { sugar: SCARF });
   add(new THREE.CapsuleGeometry(0.06, 0.26, 4, 10).scale(1, 1, 0.5).rotateZ(0.18).translate(0.13, NECK - 0.2, 0.16), '#fff', BODY, { sugar: SCARF });
@@ -112,7 +114,7 @@ const dough = () => new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `
     attribute vec3 color, iLamp, iScarf;
     attribute vec4 aTag, iPose;
-    attribute vec2 iWho;
+    attribute vec3 iWho;
     varying vec3 vP, vN, vColour, vLamp, vHere;
     varying float vSugar, vShine, vFlat;
     vec3 turnX(vec3 p, float a) { return vec3(p.x, p.y * cos(a) - p.z * sin(a), p.y * sin(a) + p.z * cos(a)); }
@@ -121,6 +123,7 @@ const dough = () => new THREE.ShaderMaterial({
       vec3 p = position, n = normal;
       vHere = position;
       vFlat = abs(normal.z);
+      if (aTag.y < -0.5) p.y += iWho.z * (0.03 - 10.7 * p.x * p.x); // its ends go down and its middle up
       if (aTag.x > 4.5) {
         vec3 neck = vec3(0.0, ${NECK.toFixed(2)}, 0.0);
         p = turnX(p - neck, iPose.w) + neck;

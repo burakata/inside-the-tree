@@ -81,7 +81,7 @@ export const extrude = (s: THREE.Shape, depth: number, bevel: number, colour: st
 export const box = (w: number, h: number, d: number, x: number, y: number, z: number, colour: string) => flatUv(paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), colour));
 
 // Walls have no baked edge of their own: 0.5 is where a biscuit is evenly golden.
-function flatUv(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function flatUv(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const uv = g.attributes.uv!;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, 0.5);
   return g;
