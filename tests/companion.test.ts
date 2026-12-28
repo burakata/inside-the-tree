@@ -113,7 +113,7 @@ test('sent to a button it brings it, also when the view is turned away meanwhile
 
 // Found in review: whoever had asked the way before was led away from the dark cone that the robin had just been sent to.
 test('sent to the pine cone while it is dark, the robin calls the star there, whatever the goal was before', () => {
-  const cone = place.things.find(({ cover }) => cover === 'dark')!, way = ground.ways.find(({ id }) => id === 'hollow')!.points;
+  const cone = place.things.find(({ cover }) => cover === 'dark')!, way = ground.ways.filter(({ id }) => id === 'hollow' || id === 'main-bough').flatMap(({ points }) => points); // from the bough above it is near, but a long way round
   let sent = 0;
   for (const p of way) {
     const far = Math.hypot(p.x - cone.at.x, p.y - cone.at.y, p.z - cone.at.z);

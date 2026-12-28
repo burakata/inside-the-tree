@@ -89,6 +89,14 @@ test('the key to press beside the one who wished, with all it needs', () => {
   assert.equal(keyHelps(having(['left', 'high', 'snowy']), place, at(60 - HAND - 0.1)), false);
 });
 
+test('where the key uncovers something, that is the goal, although the one before is not twice as far', () => {
+  const close = { ...hiding, things: [{ id: 'left', at: at(40) }, { id: 'hidden', at: at(47), cover: 'dark' as const }], wishes: [{ id: 'buttons', from: 'child', needs: ['left', 'hidden'] }] };
+  const goal = createGoal(close, paths(close.ground));
+  assert.equal(goal(fresh(), at(30)).id, 'left');
+  assert.equal(goal(fresh(), at(43)).id, 'hidden');
+  assert.equal(goal(fresh(), at(43 - 2)).id, 'left'); // out of the star's light, and much nearer to the first
+});
+
 for (const [id, x] of [['snowy', 40], ['hidden', 90]] as const) {
   test(`the star can uncover what is ${id}, from near enough`, () => {
     assert.equal(keyHelps(fresh(), hiding, at(x - GLOW + 0.01)), true);

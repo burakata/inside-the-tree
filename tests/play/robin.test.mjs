@@ -5,7 +5,7 @@ import { beside } from '../../src/rules/ground.ts';
 import { lying } from '../../src/rules/wishes.ts';
 import { openGame } from './browser.mjs';
 
-const { ground, things, mainLength } = cookieBough, ids = things.map((thing) => thing.id);
+const { ground, things, mainLength, ride } = cookieBough, ids = things.map((thing) => thing.id);
 
 async function open(t, address) {
   const g = await openGame({ address }); t.after(g.close);
@@ -241,7 +241,7 @@ test('once sent it fetches the button, also when the view is turned far away mea
   assert.deepEqual(errors, []);
 });
 
-test('in every window the whole robin is seen beside the button of the map, and nothing lies over what the child asks for', async (t) => {
+test('in every window the whole robin is seen beside the button of the map, and nothing lies over what the child or the mouse asks for', async (t) => {
   const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
   // In half heights of the picture, from its middle: the bird, its paper with the arrows, the child with its bubble, and the button.
   const boxes = () => page.evaluate(() => new Promise((then) => requestAnimationFrame(() => {
@@ -261,14 +261,16 @@ test('in every window the whole robin is seen beside the button of the map, and 
   })));
   const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.high, b.high) - Math.max(a.low, b.low));
   await hurry(page);
-  await put(page, beside(ground, 24, 0).p);
-  for (const [width, height] of [[1280, 720], [390, 844]]) {
+  const [top] = ride.points, { at } = ground.pads.find(({ id }) => id === 'clearing'), part = 4.5 / Math.hypot(top.x - at.x, top.z - at.z);
+  const shell = { p: { x: top.x + (at.x - top.x) * part, y: at.y, z: top.z + (at.z - top.z) * part }, yaw: Math.atan2(top.x - at.x, top.z - at.z) };
+  for (const [who, { p, yaw }] of Object.entries({ child: beside(ground, 24, 0), mouse: shell })) for (const [width, height] of [[1280, 720], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => { Object.assign(window.GAME.robin, { x: 0.2, y: 0.4 }); });
+    await put(page, p);
+    await page.evaluate((yaw) => { Object.assign(window.GAME.robin, { x: 0.2, y: 0.4 }); window.GAME.view.yaw = yaw ?? window.GAME.view.yaw; }, yaw);
     await steps(page, 120);
     const { bird, paper, asks } = await boxes(), all = (asks.right - asks.left) * (asks.high - asks.low);
     assert.ok(paper, `no arrows, ${width} by ${height}`);
-    assert.ok(over(paper, asks) < 0.01 * all && over(bird, asks) < 0.01 * all, `the paper or the robin lies over the child's bubble, ${width} by ${height}`);
+    assert.ok(over(paper, asks) < 0.01 * all && over(bird, asks) < 0.01 * all, `the paper or the robin lies over the bubble of the ${who}, ${width} by ${height}`);
   }
   await put(page, beside(ground, 90, 0).p);
   for (const [width, height] of [[1280, 720], [390, 844], [736, 414]]) {
