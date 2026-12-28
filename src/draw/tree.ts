@@ -27,10 +27,14 @@ const FRAMING: [number, number, number, number, number, number][] = [
 export function createTree(ground: Ground, garland: Vec[], whenLit: (p: THREE.Vector3, near: number) => number): Tree { // garland: it is kept free as well. near: how far it is to the nearest way
   const { roll } = dice(20261224);
   const walked: Vec[] = [...ground.ways.flatMap((way) => way.points.filter((_, i) => i % 3 === 0)), ...ground.pads.map((pad) => pad.at)];
-  const clear = (p: Vec) => Math.min(...walked.map((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z)));
+  const clear = (p: Vec) => { // asked for every twig and every bulb, so without a list for each
+    let least = Infinity;
+    for (const q of walked) least = Math.min(least, (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2);
+    return Math.sqrt(least);
+  };
   // Above the way there has to be room for the view, and for the needles that hang down.
-  const passed = garland.filter((_, i) => i % 3 === 0), kept = [...walked, ...passed], beside = (p: Vec) => passed.some((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 14);
-  const inTheWay = (p: Vec) => kept.some((q) => Math.hypot(p.x - q.x, (p.y - q.y) * (p.y > q.y ? 0.62 : 1), p.z - q.z) < 5.4);
+  const passed = garland.filter((_, i) => i % 3 === 0), kept = [...walked, ...passed], beside = (p: Vec) => passed.some((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 + (p.z - q.z) ** 2 < 14 ** 2);
+  const inTheWay = (p: Vec) => kept.some((q) => (p.x - q.x) ** 2 + ((p.y - q.y) * (p.y > q.y ? 0.62 : 1)) ** 2 + (p.z - q.z) ** 2 < 5.4 ** 2);
   const boughs = findBoughs();
   const bulbs: Bulb[] = boughs.flatMap((bough) => {
     let colour = Math.floor(roll(0, 7));

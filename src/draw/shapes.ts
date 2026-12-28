@@ -66,11 +66,33 @@ export function paint(g: THREE.BufferGeometry, colour: THREE.ColorRepresentation
 export function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   for (const g of parts) {
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
-    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position!.count }, (_, i) => i));
+    if (!g.index) weld(g);
   }
   const whole = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
   return whole;
+}
+
+// Makes one of all corners that are alike. A shape that was pressed out of a flat one comes with three of its own for every
+// triangle, and each of them has to be lit while loading and drawn in every picture.
+function weld(g: THREE.BufferGeometry): void {
+  const lists = ['position', 'normal', 'uv', 'color'].map((name) => ({ name, size: g.attributes[name]!.itemSize, from: g.attributes[name]!.array })), at = lists[0]!.from, count = at.length / 3;
+  const table = new Int32Array(2 ** Math.ceil(Math.log2(count * 2))).fill(-1), index = new Array<number>(count);
+  // Two triangles that lie flat side by side have the same normal but for a hair.
+  const alike = (a: number, b: number) => lists.every(({ name, size, from }) => { for (let k = 0; k < size; k++) if (name === 'normal' ? Math.abs(from[a * size + k]! - from[b * size + k]!) > 0.001 : from[a * size + k] !== from[b * size + k]) return false; return true; });
+  let kept = 0;
+  for (let i = 0; i < count; i++) {
+    let slot = Math.imul(Math.round(at[i * 3]! * 4096) * 31 + Math.round(at[i * 3 + 1]! * 4096), 73856093) ^ Math.imul(Math.round(at[i * 3 + 2]! * 4096), 19349663);
+    for (slot = (slot ^ (slot >>> 15)) & (table.length - 1); table[slot]! >= 0 && !alike(table[slot]!, i); slot = (slot + 1) & (table.length - 1));
+    if (table[slot]! < 0) {
+      table[slot] = kept;
+      for (const { size, from } of lists) for (let k = 0; k < size; k++) from[kept * size + k] = from[i * size + k]!; // never past what is still to be read
+      kept++;
+    }
+    index[i] = table[slot]!;
+  }
+  for (const { name, size, from } of lists) g.setAttribute(name, new THREE.BufferAttribute(from.slice(0, kept * size), size));
+  g.setIndex(index);
 }
 
 export type Step = { p: THREE.Vector3; along: THREE.Vector3; side: THREE.Vector3 };

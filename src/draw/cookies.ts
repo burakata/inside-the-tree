@@ -37,8 +37,8 @@ export function createCookies(place: Place, lamps: Lamps): Cookies {
   return {
     halos: glows.map((p) => ({ p, colour: GLOW, size: 2.6, when: ALWAYS, power: 0.2 })),
     build() {
-      const root = new THREE.Group(), materials = oven(), flat = solid('biscuit');
-      root.add(baked([moved(gate(), stand)], materials, lamps));
+      const root = new THREE.Group(), flat = solid('biscuit');
+      root.add(baked([moved(gate(), stand)], oven(), lamps));
       for (const m of [-1, 1]) {
         const at = new THREE.Matrix4().makeTranslation(m * place.gate.tower, 0, 0).premultiply(stand);
         free.push(standing(moved(tower(), at), vec().setFromMatrixPosition(at), 0.85, lamps));

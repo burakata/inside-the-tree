@@ -27,7 +27,7 @@ const SIDES = 6, STOREY = 22; // the town is drawn in blocks: so many round the 
 export function createTown(place: Place, lamps: Lamps): Town {
   const { ground } = place, bakery = ground.pads.find((pad) => pad.id === 'bakery')!;
   const chance = dice(12), { roll, pick } = chance;
-  const blocks: { group: THREE.Group; out: THREE.Vector3 }[] = [], free: Free[] = [];
+  const blocks: { group: THREE.Object3D; out: THREE.Vector3 }[] = [], free: Free[] = [];
   const houses: House[] = [], mounds: Pad[] = [], taken: [number, number][] = [], chimney = vec(-1.75, 5.35, 0.35), fire = new THREE.ShapeGeometry(arch(3.1, 2.5, 0.9), 10).translate(-0.95, 0.75, 0.15);
 
   const put = (house: Made, p: THREE.Vector3, turn: number, size: number, r = 0) => {
@@ -57,7 +57,7 @@ export function createTown(place: Place, lamps: Lamps): Town {
     mounds,
     halos: lit.map(({ p, colour, power, when = ALWAYS }) => ({ p, colour, size: 3.1 * Math.max(power, 0.7), when, power: 0.26 })),
     build() {
-      const root = new THREE.Group(), materials = oven();
+      const root = new THREE.Group(), material = oven();
       const sideOf = (p: THREE.Vector3) => Math.round((Math.atan2(p.z, p.x) / (Math.PI * 2)) * SIDES + SIDES) % SIDES;
       const byBlock = new Map<string, House[]>();
       for (const house of houses) {
@@ -69,7 +69,7 @@ export function createTown(place: Place, lamps: Lamps): Town {
         byBlock.set(name, [...(byBlock.get(name) ?? []), house]);
       }
       for (const block of byBlock.values()) {
-        const group = baked(block.map((house) => house.parts), materials, lamps), turn = (sideOf(block[0]!.at) / SIDES) * Math.PI * 2;
+        const group = baked(block.map((house) => house.parts), material, lamps), turn = (sideOf(block[0]!.at) / SIDES) * Math.PI * 2;
         blocks.push({ group, out: vec(Math.cos(turn), 0, Math.sin(turn)) });
         root.add(group);
       }

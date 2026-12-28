@@ -2,34 +2,29 @@
 import * as THREE from 'three';
 import type { Vec } from '../rules/ground.ts';
 import type { Lamps } from './lamps.ts';
-import { AIR, air, FREE, type Material, solid } from './shade.ts';
+import { FREE, KINDS, solid } from './shade.ts';
 import { join, paint, smoothstep, vec } from './shapes.ts';
 
 export const DOUGH = ['#a9622c', '#9c5827', '#b56d35'], BISCUIT = ['#c98545', '#c07a3a', '#d08f50', '#b9733c'], ICING = '#fbf1e6';
 
-const KINDS = ['biscuit', 'icing', 'plain', 'gold', 'snow', 'candy', 'pane'] as const;
-export type Parts = Partial<Record<(typeof KINDS)[number] & (Material | 'pane'), THREE.BufferGeometry[]>>;
+export type Parts = Partial<Record<(typeof KINDS)[number], THREE.BufferGeometry[]>>;
 
-// The materials for all kinds of parts. With `shown` everything made with them can be faded as one.
-export const oven = (shown?: { value: number }) =>
-  KINDS.map((kind) => (kind === 'pane' ? paneMaterial(shown) : solid(kind, { fades: shown ? 'whole' : 'hole', bothSides: kind === 'snow', shown })));
+// The material for all kinds of parts. With `shown` everything made with it can be faded as one.
+export const oven = (shown?: { value: number }) => solid('mixed', { fades: shown ? 'whole' : 'hole', shown });
 
-// Joins the parts of one or many things into one mesh for each kind.
-export function baked(things: Parts[], materials: THREE.ShaderMaterial[], lamps: Lamps): THREE.Group {
-  const group = new THREE.Group();
-  KINDS.forEach((kind, i) => {
-    const list = things.flatMap((parts) => parts[kind] ?? []);
-    if (list.length) group.add(new THREE.Mesh(kind === 'pane' ? join(list) : lamps.bake(join(list)), materials[i]!));
-  });
-  return group;
+// Joins the parts of one or many things into one shape, in which each corner knows what it is made of.
+export function baked(things: Parts[], material: THREE.ShaderMaterial, lamps: Lamps): THREE.Mesh {
+  const parts = KINDS.flatMap((kind, i) => things.flatMap((thing) => thing[kind] ?? []).map((g) => ({ g, i }))), whole = lamps.bake(join(parts.map(({ g }) => g)));
+  whole.setAttribute('aKind', new THREE.Float32BufferAttribute(parts.flatMap(({ g, i }) => new Array<number>(g.attributes.position!.count).fill(i)), 1)); // only now, because joining makes one of corners that are alike
+  return new THREE.Mesh(whole, material);
 }
 
 // Something that stands free, r wide. It fades as one, because a hole in it would show its inside.
-export type Free = { group: THREE.Group; at: Vec; r: number; shown: { value: number } };
+export type Free = { group: THREE.Object3D; at: Vec; r: number; shown: { value: number } };
 
 export function standing(parts: Parts, at: Vec, r: number, lamps: Lamps): Free {
   const shown = { value: 1 }, group = baked([parts], oven(shown), lamps);
-  for (const mesh of group.children) mesh.renderOrder = FREE;
+  group.renderOrder = FREE;
   return { group, at, r, shown };
 }
 
@@ -113,33 +108,3 @@ export function pillow(w: number, h: number, d: number, x: number, y: number, z:
   }
   return paint(g.translate(x, y - h * 0.2, z), '#fff');
 }
-
-// A window with a light behind it.
-const paneMaterial = (shown?: { value: number }) => new THREE.ShaderMaterial({
-  uniforms: { ...air, uShown: shown ?? { value: 1 } },
-  transparent: !!shown,
-  side: THREE.DoubleSide,
-  vertexShader: /* glsl */ `
-    attribute vec3 color;
-    varying vec3 vColour, vP;
-    varying vec2 vUv;
-    void main() {
-      vColour = color;
-      vUv = uv;
-      vec4 w = modelMatrix * vec4(position, 1.0);
-      vP = w.xyz;
-      gl_Position = projectionMatrix * viewMatrix * w;
-    }`,
-  // Candlelight: brightest low down, and never quite still.
-  fragmentShader: /* glsl */ `
-    ${AIR}
-    uniform float uShown;
-    varying vec3 vColour, vP;
-    varying vec2 vUv;
-    void main() {
-      float awake = step(0.5, vColour.r), house = floor(vP.y * 0.4) + floor(atan(vP.z, vP.x) * 7.0);
-      float flicker = 0.86 + 0.08 * sin(uTime * 2.1 + house * 2.7) + 0.06 * sin(uTime * 7.3 + house * 5.1);
-      vec3 c = vColour * mix(0.5, flicker * mix(2.5, 1.15, smoothstep(0.1, 1.3, vUv.y)), awake);
-      gl_FragColor = vec4(mix(throughAir(c, vP), c, 0.45 * awake), uShown);
-    }`,
-});
