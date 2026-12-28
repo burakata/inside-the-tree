@@ -49,7 +49,8 @@ export function createGarland(place: Place, colours: string[]): Garland {
         const canes = posts.slice(i, i + PIECE).map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z));
         root.add(baked([{ candy: canes, plain: strung(wires.slice(i, i + PIECE).filter(({ aside }) => !aside)) }], material, lamps));
       }
-      root.add(new THREE.Mesh(lamps.bake(join(strung(wires.filter(({ aside }) => aside)))), solid('plain', { fades: 'hole', shown: air.uStrung })));
+      const aside = strung(wires.filter((wire) => wire.aside));
+      if (aside.length) root.add(new THREE.Mesh(lamps.bake(join(aside)), solid('plain', { fades: 'hole', shown: air.uStrung })));
       return root;
     },
   };

@@ -54,7 +54,8 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   // The graphics card prepares a shader beside our own work, but whoever draws with it has to wait until it is ready. So each is
   // asked for as soon as something is made with it. Asked for one by one in the first picture they took half of the opening.
   const scene = new THREE.Scene(), eye = new THREE.Camera(), put = (...things: THREE.Object3D[]) => {
-    for (const thing of things) renderer.compile(scene.add(thing) && thing, eye);
+    scene.add(...things);
+    for (const thing of things) renderer.compile(thing, eye);
     renderer.getContext().flush();
   };
   const post = createPost(renderer), lamps = createLamps(), centre = place.ground.pads.find(({ id }) => id === 'clearing')!.at;

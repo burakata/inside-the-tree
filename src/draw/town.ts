@@ -5,7 +5,7 @@ import type { Pad } from '../rules/ground.ts';
 import { arch, archLine, baked, box, DOUGH, extrude, ICING, oven, pillow, piping, ring, scallops, standing, stepAside, type Free, type Parts } from './baking.ts';
 import type { Halo } from './bulbs.ts';
 import { ALWAYS, type Lamps } from './lamps.ts';
-import { AIR, air } from './shade.ts';
+import { AIR, air, FIRE } from './shade.ts';
 import { dice, paint, UP, vec } from './shapes.ts';
 import { round, trunkRadius } from './tree.ts';
 
@@ -74,7 +74,9 @@ export function createTown(place: Place, lamps: Lamps): Town {
         root.add(group);
       }
       for (const { group } of free) root.add(group);
-      root.add(new THREE.Mesh(fire, ovenFire(place.oven.from)));
+      const flames = new THREE.Mesh(fire, ovenFire(place.oven.from));
+      flames.renderOrder = FIRE;
+      root.add(flames);
       return root;
     },
     hide(eye, star) {

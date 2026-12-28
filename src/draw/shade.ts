@@ -200,8 +200,9 @@ const MATERIALS = {
 export type Material = keyof typeof MATERIALS;
 
 // What houses are made of. All of it is one material, or every house would be drawn in seven pieces, and it is their number
-// that costs the time. Each corner says in `aKind` which of these it is.
-export const KINDS = ['biscuit', 'icing', 'plain', 'gold', 'snow', 'candy', 'pane'] as const;
+// that costs the time. Each corner says in `aKind` which of these it is. They are drawn in this order: walls and snow come last,
+// so that the windows and the icing on the far side can be seen through a house that has faded.
+export const KINDS = ['gold', 'candy', 'plain', 'icing', 'pane', 'biscuit', 'snow'] as const;
 
 // A window with a light behind it. Candlelight: brightest low down, and never quite still.
 const PANE = /* glsl */ `
@@ -236,8 +237,9 @@ const SNOW_HELPERS = /* glsl */ `
     return light;
   }`;
 
-// What is see-through is drawn in this order: things that stand free after what may be seen behind them, light in the air after both.
-export const FREE = 1, GLOWS = 2;
+// What is see-through is drawn in this order: the fire after the window it lies upon, things that stand free after what may be seen
+// behind them, light in the air after all of these.
+export const FIRE = 1, FREE = 2, GLOWS = 3;
 
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
