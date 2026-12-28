@@ -174,6 +174,9 @@ describe('two players with one controller and the keyboard, and then with two', 
   }, name);
 
   test('the controller is the star\'s and the arrows are the robin\'s', async () => {
+    // The view has flown past the child on its way there, and until the robin has been flown it makes room for the child.
+    await until(page, () => { const { view: { camera }, star, world } = window.GAME; return camera.position.distanceTo(camera.position.clone().copy(star.p)) < 10 && !world.asks(camera); });
+    await page.evaluate(() => { Object.assign(window.GAME.robin, { x: 0.2, y: 0.4 }); });
     await pad.stick(0, 1);
     await page.keyboard.down('ArrowLeft');
     await walks();

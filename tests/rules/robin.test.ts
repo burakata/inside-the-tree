@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Hint, type Linger, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
+import { giveWay, newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Box, type Hint, type Linger, type Robin, type RobinEvent, type Seen, type SeenHigh } from '../../src/rules/robin.ts';
 import { fresh, lying, type Thing } from '../../src/rules/wishes.ts';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
 import { ahead, lengthOf, spotAt, type Spot, type Vec } from '../../src/rules/ground.ts';
@@ -129,16 +129,31 @@ test('a thing that moves on the picture is still reached in 0.9 seconds', () => 
   near(r, seen[0]!.x, seen[0]!.y);
 });
 
-test('it gives up where it is when the thing leaves the picture or the star finds it', () => {
-  for (const gone of ['off the picture', 'found']) {
+test('it gives up where it is when the star finds the thing', () => {
+  const r = newRobin(), p = fresh();
+  r.errand = 'open';
+  fly(r, seeing('open'), 0.4, p);
+  const { x, y } = r;
+  p.found.push('open');
+  assert.equal(fly(r, seeing('open'), 2, p), null);
+  near(r, x, y);
+  assert.deepEqual([r.errand, r.carries, r.out], [null, null, 0]);
+});
+
+test('it finishes its errand although the thing leaves the picture, at the limit', () => {
+  for (const [id, did] of [['open', 'took'], ['snowy', 'snow']] as const) {
     const r = newRobin(), p = fresh();
-    r.errand = 'open';
-    fly(r, seeing('open'), 0.4, p);
-    const { x, y } = r;
-    if (gone === 'found') p.found.push('open');
-    assert.equal(fly(r, gone === 'found' ? seeing('open') : [], 2, p), null);
-    near(r, x, y);
-    assert.deepEqual([r.errand, r.carries, r.out], [null, null, 0], gone);
+    r.errand = id;
+    fly(r, seeing(id), 0.4, p);
+    let time = 0.4, event: RobinEvent | null = null;
+    while (!event && time < 2) { // not fly(): the thing is off the picture from one frame to the next
+      event = stepErrand(r, p, things, seeing(id, 30), star, FRAME);
+      time += FRAME;
+    }
+    assert.deepEqual(event, { id, did });
+    assert.ok(time < 0.9 + 1e-6, `after ${time}`);
+    near(r, 0.85, 0.5);
+    if (did === 'took') assert.deepEqual(fly(r, [], 2, p), { id, did: 'brought' });
   }
 });
 
@@ -146,7 +161,8 @@ test('a new errand right after a broken off one begins where the robin is', () =
   const r = newRobin(), p = fresh();
   r.errand = 'open';
   fly(r, seeing('open'), 0.5, p);
-  fly(r, [], FRAME, p);
+  p.found.push('open');
+  fly(r, seeing('open'), FRAME, p);
   assert.ok(r.out > 0.4, `out is ${r.out}`);
   r.errand = 'snowy';
   assert.equal(fly(r, seeing('snowy', 0.8, -0.5), 2, p)?.did, 'snow'); // fly() sees to it that it does not jump
@@ -392,5 +408,155 @@ test('Enter does not show for what has been found or is not there', () => {
 test('nothing shows while it is on an errand or carries something', () => {
   for (const busy of [{ errand: 'open' }, { carries: 'open' }]) {
     for (const r of [newRobin(), flown()]) assert.equal(shows({ ...r, ...busy }, 'snowy', fresh(), things), null);
+  }
+});
+
+const NARROW = { aspect: 0.46, across: 0.7, low: -0.6, high: 0.8, corner: 0.45 };
+const narrow = (more: Partial<Robin> = {}): Robin => ({ ...newRobin(), x: -0.3, y: 0.2, from: { x: -0.3, y: 0.2 }, room: NARROW, ...more });
+const inRoom = ({ x, y, room: { aspect, across, low, high, corner } }: Robin) =>
+  assert.ok(Math.abs(x) <= across + 1e-9 && y >= low - 1e-9 && y <= high + 1e-9 && x * aspect + y <= corner + 1e-9, `out of its room at ${x}, ${y}`);
+// The keys as the game gives them: as fast across as up.
+const pushing = (x: number, y: number) => ({ x: x / NARROW.aspect, y });
+
+// Frames go by, and in each of them it is in its room and has not gone far. Gives what happened.
+function roam(r: Robin, seconds: number, keys = STILL, seen: Seen[] = [], to = star, p = fresh()): RobinEvent['did'][] {
+  const done: RobinEvent['did'][] = [];
+  for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+    const { x, y } = r;
+    stepRobin(r, keys, FRAME);
+    const event = stepErrand(r, p, things, seen, to, FRAME);
+    if (event) done.push(event.did);
+    inRoom(r);
+    assert.ok(Math.hypot(r.x - x, r.y - y) < 0.1, `jumped from ${x}, ${y} to ${r.x}, ${r.y}`);
+  }
+  return done;
+}
+
+const WAYS = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((y) => [x, y] as const));
+
+test('a narrow picture and the corner with the button hold it, whatever keys are pressed', () => {
+  const r = narrow();
+  for (const [x, y] of WAYS) {
+    for (const [u, v] of WAYS) {
+      roam(r, 1.5, pushing(x, y));
+      roam(r, 0.3, pushing(u, v));
+      roam(r, 0.3, { x: u, y: v });
+    }
+  }
+});
+
+test('they hold it on an errand and on the way back too', () => {
+  for (const [x, y] of WAYS) {
+    const r = narrow();
+    r.errand = 'open';
+    assert.deepEqual(roam(r, 1, STILL, seeing('open', x * 30, y * 30)), ['took'], `${x}, ${y}`);
+    assert.deepEqual(roam(r, 2, STILL, [], { x: y * 30, y: x * 30 }), ['brought'], `${x}, ${y}`);
+  }
+});
+
+test('pushed into the corner it comes to stand still, and does not tremble', () => {
+  for (const keys of [pushing(1, 1), { x: 1, y: 1 }, pushing(1, -1), pushing(-1, 1)]) {
+    const r = narrow();
+    roam(r, 4, keys);
+    const { x, y } = r;
+    for (let i = 0; i < 50; i++) {
+      roam(r, FRAME, keys);
+      near(r, x, y);
+    }
+  }
+});
+
+test('pushed only to the right it glides down past the corner', () => {
+  const r = narrow({ x: -0.7, y: 0.6 });
+  let { y } = r, slid = 0;
+  for (let i = 0; i < 150; i++) {
+    roam(r, FRAME, pushing(1, 0));
+    assert.ok(r.y <= y + 1e-9, `up from ${y} to ${r.y}`);
+    if (r.y < y - 0.01) slid++;
+    y = r.y;
+  }
+  assert.ok(slid > 15, `it slid in only ${slid} frames`);
+  assert.ok(Math.abs(r.x - 0.7) < 1e-6 && r.y < 0.13, `at ${r.x}, ${r.y}`);
+});
+
+test('when the room grows smaller it is put back inside, and does not fly off from there', () => {
+  const r = narrow({ x: 0.8, y: 0.8, room: newRobin().room });
+  r.room = NARROW;
+  stepRobin(r, STILL, FRAME);
+  inRoom(r);
+  const { x, y } = r;
+  roam(r, 1);
+  near(r, x, y);
+});
+
+const box = (left: number, right: number, low: number, high: number): Box => ({ left, right, low, high });
+
+// Frames with something to make way for. No frame may take it further than half its speed.
+function yields(r: Robin, over: Box, seconds: number): void {
+  for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+    const { x, y } = r;
+    giveWay(r, over, FRAME);
+    inRoom(r);
+    assert.ok(Math.hypot((r.x - x) * r.room.aspect, r.y - y) <= 0.8 * FRAME + 1e-9, `from ${x}, ${y} to ${r.x}, ${r.y}`);
+  }
+}
+
+test('it makes way for what has to be read, by the shortest way, smoothly and no further', () => {
+  for (const [over, x, y] of [
+    [box(0.2, 0.6, 0, 0.3), 0.3, 0.42], // up
+    [box(0.2, 0.6, 0.2, 0.6), 0.3, 0.08], // down
+    [box(0.4, 0.9, -0.3, 0.8), 0.25, 0.25], // left
+    [box(-0.3, 0.2, -0.3, 0.8), 0.35, 0.25], // right
+    [box(0.6, 0.9, 0, 0.5), 0.3, 0.25], // not in the way
+  ] as const) {
+    const r = newRobin();
+    yields(r, over, 2);
+    near(r, x, y);
+  }
+});
+
+test('the shortest way is measured on the picture as it is seen', () => {
+  const r = narrow({ x: 0, y: 0 }); // across, half its size is 0.15 / 0.46 of the half width
+  yields(r, box(0, 0.4, -0.4, 0.4), 2);
+  near(r, -0.15 / 0.46, 0);
+});
+
+test('a way out of its room is not taken', () => {
+  const r = newRobin();
+  yields(r, box(0, 0.6, 0.2, 0.9), 2); // up is nearest to none: above the box is above the room
+  near(r, 0.3, 0.08);
+  const cornered = narrow({ x: 0.5, y: 0.1 });
+  yields(cornered, box(0, 0.5, -0.5, 0.35), 2); // above is shorter by a little, but behind the button
+  near(cornered, -0.15 / 0.46, 0.1);
+});
+
+test('one frame of a minute takes it no further than a short one', () => {
+  const r = newRobin();
+  giveWay(r, box(0.2, 0.6, 0, 0.3), 60);
+  near(r, 0.3, 0.29);
+});
+
+test('where no way ends within its room it stays', () => {
+  const r = newRobin();
+  yields(r, box(-2, 2, -2, 2), 1);
+  near(r, 0.3, 0.25);
+});
+
+test('it does not tremble before what moves slowly', () => {
+  const r = newRobin();
+  let { y } = r;
+  for (let i = 0; i < 200; i++) {
+    giveWay(r, box(0, 0.6, -0.3, 0.2 + i * 0.001), FRAME);
+    assert.ok(r.y >= y - 1e-9 && r.y - y <= 0.016 + 1e-9, `from ${y} to ${r.y}`);
+    y = r.y;
+  }
+  near(r, 0.3, 0.519);
+});
+
+test('once it has been flown, or while it is busy, it makes no way', () => {
+  for (const busy of [{ flown: 1 }, { errand: 'open' }, { carries: 'open' }]) {
+    const r = { ...newRobin(), ...busy };
+    giveWay(r, box(0.2, 0.6, 0, 0.3), FRAME);
+    near(r, 0.3, 0.25);
   }
 });

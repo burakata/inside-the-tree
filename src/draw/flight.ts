@@ -2,7 +2,7 @@
 // With one it goes along with the star, and sits on its hat when the star stands still.
 import * as THREE from 'three';
 import type { Vec } from '../rules/ground.ts';
-import type { Robin } from '../rules/robin.ts';
+import type { Box, Robin, Room } from '../rules/robin.ts';
 import type { Star } from '../rules/star.ts';
 import type { Lamps } from './lamps.ts';
 import { createPress } from './press.ts';
@@ -10,7 +10,7 @@ import { createRobin, type Pose } from './robin.ts';
 import { air } from './shade.ts';
 import { clamp, dice, lerp, smoothstep, vec } from './shapes.ts';
 import { haze, trail } from './spark.ts';
-import { fromPicture, onPicture } from './view.ts';
+import { fromPicture, onPicture, whereabouts } from './view.ts';
 
 export type Flight = {
   root: THREE.Group;
@@ -30,12 +30,19 @@ export type Flight = {
 };
 
 const HERE = 7, IN_FRONT = 3.1, CLEAR = 5.5; // metres from the eye: where it flies with two players, where it is drawn, so that nothing hides it, and how near it comes, or it would hide the star
+const REACHES = 0.92, SLANTING = 1.52; // metres from its middle to the tip of a wing, as it is seen near the edge of the picture, and to the side and up taken together
 const SHOWS = 5, SONG = 0.42; // seconds it shows the way, and in which its beak opens and shuts
 const AHEAD = 6, BACK = 2.8, SEEN = 14, CLOSE = 9; // metres: how far along the way it flies, or towards the eye, how far its sparks run, and from how near it flies to the thing itself
 const BESIDE = 0.45; // half heights of the picture between it and the star while it shows something
 const PATIENCE = 0.9, LOST = 14; // seconds the star stands still before it sits down, and metres after which it no longer flies back but is there
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
+
+/** How far out on the picture it may be flown, so that all of it is seen, and not behind the button in the `corner`. */
+export function roomFor({ aspect, fov }: THREE.PerspectiveCamera, corner: Box): Room {
+  const metre = 1 / (HERE * Math.tan((fov * Math.PI) / 360));
+  return { aspect, across: Math.min(0.85, 1 - (REACHES * metre) / aspect), low: -0.6, high: Math.min(0.8, 1 - REACHES * metre), corner: corner.left + corner.low - SLANTING * metre };
+}
 
 export function createFlight(lamps: Lamps): Flight {
   const root = new THREE.Group(), bird = createRobin(), sparks = trail(), press = createPress(), glow = haze('#ff9a5c'), { roll, pick } = dice(24);
@@ -164,8 +171,8 @@ export function createFlight(lamps: Lamps): Flight {
   }
 
   function keepInView(camera: THREE.PerspectiveCamera, at: THREE.Vector3): void {
-    const { x, y, deep } = onPicture(camera, at), far = Math.max(deep, CLEAR);
-    if (deep < CLEAR || Math.abs(x) > 0.8 || y > 0.75 || y < -0.6) at.copy(fromPicture(camera, clamp(deep < 0 ? -x : x, -0.8, 0.8), clamp(deep < 0 ? -y : y, -0.6, 0.75), far));
+    const { x, y, deep } = whereabouts(camera, at), far = Math.max(deep, CLEAR);
+    if (deep < CLEAR || Math.abs(x) > 0.8 || y > 0.75 || y < -0.6) at.copy(fromPicture(camera, clamp(x, -0.8, 0.8), clamp(y, -0.6, 0.75), far));
   }
 
   // What it shows may lie between the eye and the star. It must not hide the star, so there it goes to the side of it.

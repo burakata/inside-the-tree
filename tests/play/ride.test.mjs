@@ -72,3 +72,29 @@ test('the star steps into the shell, and with two players both come down safely 
   for (const side of [-1, 1]) assert.ok(lit.some((i) => ride.bulbs[i].side === side), `no bulb is lit on side ${side}`);
   assert.deepEqual(errors, []);
 });
+
+test('E pressed on the way to the mouse is kept until it has asked, and nobody has to press it twice', async (t) => {
+  const { page, errors, close } = await openGame({ address: '?test', pads: true, every: EVERY, width: 320, height: 180 }), { keyboard } = page; t.after(close);
+  await page.waitForSelector('body[data-ready]', SLOW);
+  const [top] = ride.points, { at } = ground.pads.find(({ id }) => id === 'clearing'), part = 5 / Math.hypot(top.x - at.x, top.z - at.z);
+  await page.evaluate(([p, yaw, DRAWN]) => {
+    const { star, view, world, ride } = window.GAME, first = world.draw, seen = window.SEEN = { shine: 0, dare: 0 };
+    let steps = 0;
+    Object.assign(star.p, p);
+    view.yaw = yaw;
+    world.draw = (camera) => {
+      if (steps++ % DRAWN === 0) first(camera);
+      if (ride.riding || !ride.dare) return;
+      Object.assign(seen, { shine: Math.max(seen.shine, star.shine), dare: ride.dare.t });
+    };
+  }, [{ x: top.x - (top.x - at.x) * part, y: at.y + 0.3, z: top.z - (top.z - at.z) * part }, Math.atan2(top.x - at.x, top.z - at.z), DRAWN]);
+  await page.evaluate((n) => window.FRAMES(n), 3);
+  await keyboard.down('KeyE');
+  await page.evaluate((n) => window.FRAMES(n), 2);
+  await keyboard.up('KeyE');
+  await page.waitForFunction(() => window.GAME.ride.riding, null, SLOW); // and nobody holds a key
+  const seen = await page.evaluate(() => window.SEEN);
+  assert.ok(seen.shine > 0, 'the star has not answered the key');
+  assert.ok(seen.dare > 4, `aboard when the mouse was only ${seen.dare.toFixed(1)} s into it`);
+  assert.deepEqual(errors, []);
+});

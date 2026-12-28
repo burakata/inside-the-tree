@@ -5,7 +5,7 @@ import { beside } from '../../src/rules/ground.ts';
 import { lying } from '../../src/rules/wishes.ts';
 import { openGame } from './browser.mjs';
 
-const { ground, things, mainLength } = cookieBough, ids = things.map((thing) => thing.id);
+const { ground, things, mainLength, ride } = cookieBough, ids = things.map((thing) => thing.id);
 
 async function open(t, address) {
   const g = await openGame({ address }); t.after(g.close);
@@ -18,6 +18,14 @@ const put = (page, p, found = []) => page.evaluate(([p, found]) => {
   Object.assign(window.GAME.star.p, p);
   window.GAME.progress.found.push(...found);
 }, [p, found]);
+
+// The game goes on with every picture, but only one in ten is drawn: GitHub's machine takes a second for one.
+const hurry = (page) => page.evaluate(() => {
+  const { world } = window.GAME, first = world.draw;
+  let steps = 0;
+  world.draw = (camera) => (steps++ % 10 ? camera.updateMatrixWorld() : first(camera)); // drawing does this
+});
+const steps = (page, n) => page.evaluate((n) => new Promise((then) => { const next = () => (n-- ? requestAnimationFrame(next) : then()); next(); }), n);
 
 // How far from the middle of the picture the bird has been drawn, 1 being the edge. Looked at with every picture.
 const watch = (page) => page.evaluate(() => {
@@ -207,6 +215,74 @@ test('the robin fetches the button from the high bough', async (t) => {
   await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 }); // the key is shown
   await keyboard.press('NumpadEnter'); // and the other one like it will do
   await page.waitForFunction((id) => window.GAME.progress.found.includes(id), id, { timeout: 60_000 });
+  assert.deepEqual(errors, []);
+});
+
+test('once sent it fetches the button, also when the view is turned far away meanwhile', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard, mouse } = page, { id, at } = lying(things, 2).find((thing) => thing.high);
+  await hurry(page);
+  await put(page, beside(ground, 288, 0).p);
+  await steps(page, 60);
+  await page.evaluate(({ x, y, z }) => { // it hovers beside the button until it is sent
+    const { robin, view } = window.GAME;
+    const hold = () => { if (robin.errand || robin.carries) return; const p = view.camera.position.clone().set(x, y, z).project(view.camera); [robin.x, robin.y] = [p.x, p.y]; requestAnimationFrame(hold); };
+    hold();
+  }, at);
+  await page.waitForFunction(() => window.GAME.world.robin.root.getObjectByName('enter').visible, null, { timeout: 30_000 });
+  await mouse.move(620, 180);
+  await mouse.down();
+  await keyboard.press('Enter');
+  await page.waitForFunction(() => window.GAME.robin.errand, null, { timeout: 30_000 });
+  await mouse.move(20, 180, { steps: 3 }); // 600 to the left
+  const gone = await page.evaluate(({ x, y, z }) => { const { view } = window.GAME; view.camera.updateMatrixWorld(); const p = view.camera.position.clone().set(x, y, z).project(view.camera); return { turned: Math.abs(view.look.x), x: p.x }; }, at);
+  await mouse.up();
+  await page.waitForFunction((id) => window.GAME.progress.found.includes(id), id, { timeout: 60_000 });
+  assert.ok(gone.turned > 1.2, `the view has only been turned by ${gone.turned.toFixed(2)}`);
+  assert.deepEqual(errors, []);
+});
+
+test('in every window the whole robin is seen beside the button of the map, and nothing lies over what the child or the mouse asks for', async (t) => {
+  const { page, errors } = await open(t, '?test&players=2'), { keyboard } = page;
+  // In half heights of the picture, from its middle: the bird, its paper with the arrows, the child with its bubble, and the button.
+  const boxes = () => page.evaluate(() => new Promise((then) => requestAnimationFrame(() => {
+    const { world, view: { camera } } = window.GAME, [bird] = world.robin.root.children, note = world.robin.root.getObjectByName('arrows'), all = [];
+    bird.traverse(({ geometry, matrixWorld }) => {
+      const at = geometry?.attributes.position;
+      for (let i = 0; i < (at?.count ?? 0); i += 3) all.push(camera.position.clone().fromBufferAttribute(at, i).applyMatrix4(matrixWorld).project(camera));
+    });
+    const xs = all.map(({ x }) => x * camera.aspect), ys = all.map(({ y }) => y), foot = note.position.clone().project(camera), eye = camera.position.clone().sub(note.position).dot(camera.getWorldDirection(camera.position.clone())) * -1;
+    const wide = note.scale.x / (eye * Math.tan(camera.fov * Math.PI / 360)), { left, bottom } = document.querySelector('.round').getBoundingClientRect();
+    then({
+      aspect: camera.aspect, asks: world.asks(camera),
+      bird: { left: Math.min(...xs), right: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) },
+      paper: note.visible && { left: foot.x * camera.aspect - wide / 2, right: foot.x * camera.aspect + wide / 2, low: foot.y, high: foot.y + wide * 304 / 512 },
+      button: { left: (2 * left - innerWidth) / innerHeight, right: camera.aspect, low: 1 - 2 * bottom / innerHeight, high: 1 },
+    });
+  })));
+  const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.high, b.high) - Math.max(a.low, b.low));
+  await hurry(page);
+  const [top] = ride.points, { at } = ground.pads.find(({ id }) => id === 'clearing'), part = 4.5 / Math.hypot(top.x - at.x, top.z - at.z);
+  const shell = { p: { x: top.x + (at.x - top.x) * part, y: at.y, z: top.z + (at.z - top.z) * part }, yaw: Math.atan2(top.x - at.x, top.z - at.z) };
+  for (const [who, { p, yaw }] of Object.entries({ child: beside(ground, 24, 0), mouse: shell })) for (const [width, height] of [[1280, 720], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await put(page, p);
+    await page.evaluate((yaw) => { Object.assign(window.GAME.robin, { x: 0.2, y: 0.4 }); window.GAME.view.yaw = yaw ?? window.GAME.view.yaw; }, yaw);
+    await steps(page, 120);
+    const { bird, paper, asks } = await boxes(), all = (asks.right - asks.left) * (asks.high - asks.low);
+    assert.ok(paper, `no arrows, ${width} by ${height}`);
+    assert.ok(over(paper, asks) < 0.01 * all && over(bird, asks) < 0.01 * all, `the paper or the robin lies over the bubble of the ${who}, ${width} by ${height}`);
+  }
+  await put(page, beside(ground, 90, 0).p);
+  for (const [width, height] of [[1280, 720], [390, 844], [736, 414]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => { Object.assign(window.GAME.robin, { x: 0, y: 0 }); });
+    for (const key of ['ArrowUp', 'ArrowRight']) await keyboard.down(key);
+    await steps(page, 120); // as far as it goes
+    const { aspect, bird, button } = await boxes(), where = `${width} by ${height}: ${JSON.stringify({ bird, button })}`;
+    for (const key of ['ArrowUp', 'ArrowRight']) await keyboard.up(key);
+    assert.ok(bird.right > 0.4 * aspect && bird.right <= aspect && bird.high <= 1, `outside, ${where}`);
+    assert.equal(over(bird, button), 0, `behind the button, ${where}`);
+  }
   assert.deepEqual(errors, []);
 });
 

@@ -7,7 +7,8 @@ import { AIR, air, GLOWS, solid } from './shade.ts';
 import { dice, join, lerp, paint, vec } from './shapes.ts';
 
 export type Bulb = { p: THREE.Vector3; colour: string; when: number; size: number };
-export type Garland = { bulbs: Bulb[]; posts: THREE.Vector3[]; build(lamps: Lamps): THREE.Group };
+type Wire = { points: THREE.Vector3[]; aside: boolean }; // from one post to the next. aside: it would hang before the faces of those who celebrate
+export type Garland = { bulbs: Bulb[]; posts: THREE.Vector3[]; wires: Wire[]; build(lamps: Lamps): THREE.Group };
 
 const TALL = 2.75, HOOK = 0.52, SAG = 0.76, HANG = 0.34;
 
@@ -27,6 +28,8 @@ export function createGarland(place: Place, colours: string[]): Garland {
     p.y = lerp(a.tip.y, b.tip.y, part) - SAG * 4 * part * (1 - part);
     return p;
   };
+  const [from, to] = place.oven.aside, wires = posts.slice(1).map((post, i): Wire => (
+    { points: Array.from({ length: 15 }, (_, j) => wire(i, j / 14)), aside: posts[i]!.main >= from && post.main <= to }));
   const gap = place.posts[1]! - place.posts[0]!;
   const bulbs = place.bulbs.map((main, i) => {
     const part = (main - place.posts[0]!) / gap, p = wire(Math.floor(part), part % 1);
@@ -36,15 +39,18 @@ export function createGarland(place: Place, colours: string[]): Garland {
   return {
     bulbs,
     posts: posts.map((post) => post.p),
+    wires,
     build(lamps) {
       const root = new THREE.Group(), add = (parts: THREE.BufferGeometry[], material: THREE.Material) => root.add(new THREE.Mesh(lamps.bake(join(parts)), material));
+      const strung = (some: Wire[], shown?: { value: number }) => { if (some.length) add(some.map(({ points }) => cable(points)), solid('plain', { fades: 'hole', shown })); };
       // In a few pieces, so that what is out of view is not drawn.
       const PIECE = 8;
       for (let i = 0; i < posts.length; i += PIECE) {
         const part = posts.slice(i, i + PIECE);
         add(part.map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z)), solid('candy', { fades: 'hole' }));
-        add(part.flatMap((_, k) => (posts[i + k + 1] ? [cable(Array.from({ length: 15 }, (_, j) => wire(i + k, j / 14)))] : [])), solid('plain', { fades: 'hole' }));
+        strung(wires.slice(i, i + PIECE).filter(({ aside }) => !aside));
       }
+      strung(wires.filter(({ aside }) => aside), air.uStrung);
       return root;
     },
   };
@@ -119,6 +125,7 @@ const bulbMaterial = (own: boolean) => new THREE.ShaderMaterial({
         vFlash = iState.y;
         vCall = iState.z;
       #else
+        p *= strung(iWhen);
         vOn = lit(iWhen);
         vFlash = exp(-max(0.0, since(iWhen)) * 0.35) * step(0.0, since(iWhen));
       #endif
@@ -183,7 +190,7 @@ export function drawHalos(halos: Halo[], own = false): THREE.Points {
         #ifdef OWN
           float on = aOn, flash = 0.0;
         #else
-          float on = aMore.y < 0.0 ? 1.0 : lit(aMore.y);
+          float on = aMore.y < 0.0 ? 1.0 : lit(aMore.y) * strung(aMore.y);
           float flash = aMore.y < 0.0 ? 0.0 : exp(-max(0.0, since(aMore.y)) * 0.3) * step(0.0, since(aMore.y));
         #endif
         float d = length(position - uEye);

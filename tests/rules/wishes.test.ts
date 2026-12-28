@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goalOf } from '../../src/rules/goal.ts';
+import { createGoal } from '../../src/rules/goal.ts';
+import { paths } from '../../src/rules/path.ts';
 import { canGive, clearChimney, fresh, GLOW, grant, HAND, lying, NEAR, points, take, TOUCH, uncover, type Thing } from '../../src/rules/wishes.ts';
 
 const at = (x: number, y = 0) => ({ x, y, z: 0 });
@@ -140,6 +141,7 @@ test('the chimneys give the star no glowing point, are not given by the key, and
   assert.equal(canGive(p, { ...place, wishes: street.wishes }, at(60))?.id, 'buttons');
   assert.equal(canGive(having('plain', 'snowy', 'hidden'), { ...place, wishes: street.wishes }, at(60))?.id, 'buttons');
   const whole = { ...place, ...street, things, mainLength: 1, ground: { ways: [{ id: 'way', kind: 'bough' as const, points: [at(0), at(1)], half: [1, 1], main: 0 }], pads: [] } };
-  assert.equal(goalOf(having('plain', 'snowy', 'hidden'), whole, at(0)).id, 'child');
-  assert.deepEqual(goalOf({ ...fresh(), granted: ['buttons'] }, whole, at(0)), { id: null, at: at(1) });
+  const goalOf = createGoal(whole, paths(whole.ground));
+  assert.equal(goalOf(having('plain', 'snowy', 'hidden'), at(0)).id, 'child');
+  assert.deepEqual(goalOf({ ...fresh(), granted: ['buttons'] }, at(0)), { id: null, at: at(1) });
 });

@@ -1,16 +1,15 @@
 // What the robin does. With two players the second one flies it. With one it goes along with the star and shows what comes next.
 import type * as THREE from 'three';
-import { lifted } from './draw/flight.ts';
+import { lifted, roomFor } from './draw/flight.ts';
 import { createRobinKeys } from './draw/robin-keys.ts';
 import { landing, type Helper } from './draw/things.ts';
-import { onPicture, type View } from './draw/view.ts';
+import { onPicture, whereabouts, type View } from './draw/view.ts';
 import type { World } from './draw/world.ts';
 import type { Hand } from './hands.ts';
 import type { Place } from './places/place.ts';
-import { goalOf, keyHelps } from './rules/goal.ts';
-import { beside, hidden } from './rules/ground.ts';
-import { paths } from './rules/path.ts';
-import { LIGHTS, newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Hint, type Robin } from './rules/robin.ts';
+import { keyHelps, type Goal } from './rules/goal.ts';
+import { beside, hidden, type Vec } from './rules/ground.ts';
+import { giveWay, LIGHTS, newHint, newLinger, newRobin, reach, ring, shows, stepErrand, stepHint, stepLinger, stepRobin, touches, type Box, type Hint, type Robin } from './rules/robin.ts';
 import type { Star } from './rules/star.ts';
 import { points, within, type Progress } from './rules/wishes.ts';
 import type { Sound } from './sound/notes.ts';
@@ -22,22 +21,30 @@ type Now = {
   rides: boolean; // down the garland
   child: THREE.Vector3 | null; // where the child is while the view is with it
 };
-export type Companion = { robin: Robin | null; hint: Hint; step(now: Now, dt: number): Helper };
-type Game = { place: Place; star: Star; progress: Progress; view: View; world: World; sound: Sound };
+export type Companion = {
+  robin: Robin | null; hint: Hint;
+  corner: Box; // where the button lies on the picture. Neither the bird nor its keys go there
+  step(now: Now, dt: number): Helper;
+};
+type Game = {
+  place: Place; star: Star; progress: Progress; view: View; world: World; sound: Sound;
+  wayTo(from: Vec, to: Vec): Vec[]; goal(progress: Progress, from: Vec): Goal; // ways to walk, and the one place to go to now
+};
 
 const BIRD = { x: 0.2, y: 0.4 }; // where the second player's bird starts on the picture: beside something that is still dark, touching nothing
 const THERE = 8; // metres from the end of the way at which the star has arrived
 
-export function createCompanion({ place, star, progress, view, world, sound }: Game, players: 1 | 2): Companion {
+export function createCompanion({ place, star, progress, view, world, sound, wayTo, goal }: Game, players: 1 | 2): Companion {
   const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint(), linger = newLinger();
-  const wayTo = paths(ground), top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
+  const top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
   const told = robin && createRobinKeys(); // its keys, for whoever flies it
   let open = 0, won = 0, asks: ReturnType<typeof shows> = null, been = false; // been: the star has been to the top since the wish
   if (told) bird.root.add(told.root);
 
-  return {
+  const companion: Companion = {
     robin,
     hint,
+    corner: { left: Infinity, right: Infinity, low: Infinity, high: Infinity },
     step(now, dt) {
       bird.pad = now.star.pad;
       const helper = robin ? steer(robin, now, dt) : { reaches: null, carries: null, wakes: null };
@@ -57,33 +64,39 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
       return { ...helper, beak: bird.beak, near: bird.near };
     },
   };
+  return companion;
 
   // Whether the star's key does something here. One key at a time: not while the robin's is shown.
   function helps(): boolean {
     return asks !== 'enter' && keyHelps(progress, place, star.p);
   }
 
-  // Its key sends it to the small thing near it. Where there is none, it chirps and shows the way.
+  // Its key sends it to the small thing near it, and there it goes, however the view turns. Where there is none, it chirps and shows the way.
   function steer(it: Robin, { robin: hand, watching, rides }: Now, dt: number): Pick<Helper, 'reaches' | 'carries' | 'wakes'> {
     const { camera } = view, seen = things.filter(({ id }) => !progress.found.includes(id) && id !== it.carries).map((thing) => {
-      const at = landing(thing, progress);
-      return { id: thing.id, ...onPicture(camera, at), far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
-    }).filter(({ x, y, deep }) => deep > 1 && Math.abs(x) < 1 && Math.abs(y) < 1);
-    const { x, y } = hand.walk, busy = it.errand !== null || it.carries !== null;
+      const at = landing(thing, progress), { x, y, deep } = whereabouts(camera, at);
+      return { id: thing.id, x: deep > 0 || Math.abs(x) > 1 ? x : x < 0 ? -1 : 1, y, deep, far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
+    }), inSight = seen.filter(({ x, y, deep }) => deep > 1 && Math.abs(x) < 1 && Math.abs(y) < 1);
+    const { x, y } = hand.walk, asking = world.asks(camera), busy = it.errand !== null || it.carries !== null;
+    it.room = roomFor(camera, companion.corner);
     stepRobin(it, { x: x / camera.aspect, y }, dt); // as fast across as up
+    if (asking && !x && !y) giveWay(it, asking, dt);
     if (hand.act && !busy) {
-      it.errand = rides ? null : reach(it, seen); // what is near is past before it could be fetched
+      it.errand = rides ? null : reach(it, inSight); // what is near is past before it could be fetched
       if (!it.errand) call(!watching && !rides);
     }
     const event = stepErrand(it, progress, things, seen, onPicture(camera, { ...star.p, y: star.p.y + 1.3 }), dt);
     if (event?.did === 'snow') sound.opens('snow');
-    if (event?.did === 'dark') call(!watching && !rides);
+    if (event?.did === 'dark') {
+      goal(progress, things.find(({ id }) => id === event.id)!.at); // the star has to come and shine here, wherever the way led before
+      call(!watching && !rides);
+    }
     if (event?.did === 'took') sound.chirp();
     if (event?.did === 'brought') sound.found(progress.found.length);
-    bird.steered(camera, it, seen.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
-    const near = busy || rides ? null : reach(it, seen);
+    bird.steered(camera, it, inSight.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
+    const near = busy || rides ? null : reach(it, inSight);
     asks = shows(it, near, progress, things);
-    told!.show(camera, it, star.p, seen.find(({ id }) => id === near) ?? null, asks, hand.pad, dt);
+    told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, asks, asking ? [companion.corner, asking] : [companion.corner], hand.pad, dt);
     return { reaches: near, carries: it.carries, wakes: wake(it) };
   }
 
@@ -109,7 +122,7 @@ export function createCompanion({ place, star, progress, view, world, sound }: G
     sound.chirp();
     bird.sing();
     if (!leads || been) return;
-    const { id, at } = goalOf(progress, place, star.p), thing = things.find((it) => it.id === id), way = wayTo(star.p, at), { x, z } = way.at(-2)!;
+    const { id, at } = goal(progress, star.p), thing = things.find((it) => it.id === id), way = wayTo(star.p, at), { x, z } = way.at(-2)!;
     // On top of a thing. With somebody who waits it is beside their bubble, or behind their shoulder if the key takes the place of the bubble.
     const part = helps() ? -0.35 : 0.45, end = thing ? landing(thing, progress) : { x: at.x + (x - at.x) * part, y: at.y + (part < 0 ? 1.8 : 1.2), z: at.z + (z - at.z) * part };
     bird.lead(lifted(way, end), helps);

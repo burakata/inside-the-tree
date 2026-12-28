@@ -20,6 +20,8 @@ export const air = {
   uGround: { value: 0 }, // height of the ground under the star
   uHigh: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // the nearest two lights the robin has lit, and how they shine
   uHighColour: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  uAside: { value: new THREE.Vector2() }, // the stretch of the main way whose string of bulbs is taken down while the view is with those who celebrate there
+  uStrung: { value: 1 }, // and how much of it is there
   uPixels: { value: 800 }, // how many pixels high something one metre tall is, seen from one metre away
 };
 
@@ -56,7 +58,8 @@ const noise = (() => {
 export const uNoise = { value: noise };
 
 export const AIR = /* glsl */ `
-  uniform float uTime, uFront, uRide, uPower, uPixels;
+  uniform float uTime, uFront, uRide, uPower, uPixels, uStrung;
+  uniform vec2 uAside;
   uniform vec3 uStar, uEye, uRoofs, uHigh[2], uHighColour[2];
   // What the air looks like in a direction: dark below, blue moonlight above.
   vec3 airColour(vec3 way) {
@@ -96,6 +99,7 @@ export const AIR = /* glsl */ `
   }
   float since(float when) { return frontOf(when) - when; } // how many metres ago its light has come on
   float lit(float when) { return smoothstep(-1.2, 1.2, since(when)); } // a bulb
+  float strung(float when) { return when > uAside.x && when < uAside.y ? uStrung : 1.0; } // whether a bulb hangs there just now
   float reached(float when) { return smoothstep(-2.5, 4.5, since(when)); } // what it shines on: slower, or its light has a hard edge
 `;
 
@@ -218,7 +222,7 @@ export const FREE = 1, GLOWS = 2;
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
 // How a thing gets out of the way: with a hole where the star is behind it, or whole, by `shown`.
-const FADES = { hole: 'clearOf(vP)', whole: 'uShown' };
+const FADES = { hole: 'clearOf(vP) * uShown', whole: 'uShown' };
 
 export function solid(material: Material, { fades, bothSides = false, shown = { value: 1 } }: { fades?: keyof typeof FADES; bothSides?: boolean; shown?: { value: number } } = {}): THREE.ShaderMaterial {
   const snow = material === 'snow';

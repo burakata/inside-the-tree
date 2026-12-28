@@ -179,6 +179,12 @@ export function onPicture(camera: THREE.PerspectiveCamera, p: Vec): { x: number;
   return { x: seen.x / (high * camera.aspect), y: seen.y / high, deep: -seen.z };
 }
 
+/** The same for something that may be anywhere: what is behind the eye is on the side to which the view would have to turn for it. */
+export function whereabouts(camera: THREE.PerspectiveCamera, p: Vec): { x: number; y: number; deep: number } {
+  const { x, y, deep } = onPicture(camera, p);
+  return deep < 0 ? { x: -x, y: -y, deep } : { x, y, deep };
+}
+
 /** The other way round: the place in the world that is seen there. */
 export function fromPicture(camera: THREE.PerspectiveCamera, x: number, y: number, deep: number): THREE.Vector3 {
   camera.updateMatrixWorld();

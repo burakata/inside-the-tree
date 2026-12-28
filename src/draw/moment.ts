@@ -1,6 +1,7 @@
 // The view while the big wish comes true: it looks after the child as it runs off, is with it when it comes to the bakery, then goes back and
 // up to show the lights.
 import * as THREE from 'three';
+import type { Errand } from '../rules/errand.ts';
 import { calm } from './calm.ts';
 import { smoothstep, vec } from './shapes.ts';
 
@@ -10,6 +11,9 @@ export type Moment = {
   show(camera: THREE.PerspectiveCamera, child: THREE.Vector3, since: number): number;
 };
 export const BLINK = 0.4; // seconds in which the picture gets dark before it is somewhere else, and light again after
+
+/** Whether the view is with the child at the bakery. It comes and goes while the picture is dark. `away`: what `show` gives, or 0 when it is over. */
+export const atBakery = ({ cut, arrives }: Errand, since: number, away: number): boolean => away > 0 && since >= (cut ?? arrives);
 
 const LEAVES = 1.5, SHOWS = 6;
 const LOOKS = 0.4, LETS_GO = 1; // how far the view turns after the child at most, and how far round the child is when it lets it go: a child that runs past below the eye leaves the picture, or the view would whip round

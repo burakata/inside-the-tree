@@ -8,7 +8,8 @@ export type Dare = {
 };
 
 export const TIPS = 1.9, HIDES = 2.4, PEEPS = 3.5, ASKS = 4.1; // when each part begins. It starts with wanting to
-const LASTS = 11, HEARD = ASKS + 1;
+export const HEARD = ASKS + 1; // and when they have seen that it asks
+const LASTS = 11;
 export const NEAR = 6.5; // metres from which all of it can be made out
 const GONE = 12; // metres to go away before it begins again
 const LONGEST = 0.05; // seconds in one step, as for the star, so that both take equally long on a slow computer

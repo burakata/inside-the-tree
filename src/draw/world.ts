@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Place } from '../places/place.ts';
 import type { Spot } from '../rules/ground.ts';
 import type { Errand } from '../rules/errand.ts';
+import type { Box } from '../rules/robin.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
 import { onGarland } from '../rules/ride.ts';
 import { canGive, points, type Progress } from '../rules/wishes.ts';
@@ -14,6 +15,7 @@ import { createTinsel } from './garland.ts';
 import { createHigh } from './high.ts';
 import { createLamps } from './lamps.ts';
 import { createLife } from './life.ts';
+import { atBakery } from './moment.ts';
 import { createNeedles, detail } from './needles.ts';
 import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
@@ -39,6 +41,7 @@ export type World = {
   roll(): number; // how far the shell is tilted to its right
   rush: { value: number }; // how much the picture streams past, from 0 to 1
   child: THREE.Vector3; // where the child is that the view may follow
+  asks(camera: THREE.PerspectiveCamera): Box | null; // where the child or the mouse is on the picture with its bubble, while it asks for something
   draw(camera: THREE.PerspectiveCamera): void;
   share(): number; // how much of the needles is drawn just now
 };
@@ -88,6 +91,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   scene.updateMatrixWorld();
   scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root, robin.root, sledge.root, roofs.root].some((root) => isInside(thing, root)); });
 
+  air.uAside.value.set(...place.oven.aside);
   const post = createPost(renderer);
   let wide = 1, high = 1, most = 1, first = true;
   const quality = createQuality(() => resize(wide, high));
@@ -105,6 +109,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     resize,
     share: () => detail.share,
     child: life.child,
+    asks: (camera) => life.asks(camera) ?? sledge.asks(camera), // never both: the mouse is far from the child
     robin,
     hat,
     roll: () => sledge.roll,
@@ -123,6 +128,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       smoke.power.value = clamp(front - place.oven.from, 0, 1);
       // Each of its points that glows makes the star's light reach further. While the view is with the child, the light is too.
       air.uStar.value.set(who.p.x, who.p.y + 0.95, who.p.z).lerp(life.child, away);
+      air.uStrung.value = atBakery(trip, since, away) ? 0 : 1;
       air.uPower.value = lerp(1 + glows * 0.35 + (riding ? 0.5 : 0) + Math.min(who.shine, 1) * 2.4, 0.45, away) + Math.sin(air.uTime.value * 3) * 0.03;
       if (work) {
         work.show(progress.rung, helper.wakes, dt);

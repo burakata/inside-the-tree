@@ -25,6 +25,7 @@ export type Place = {
   roofs: Roof[];
   residents: Resident[];
   // Where the child runs when it has its buttons back, and between which points the light then runs on from
-  // there through the rest of the neighbourhood.
-  oven: { at: Vec; from: number; to: number };
+  // there through the rest of the neighbourhood. aside: the stretch of the main way whose string of bulbs would hang before
+  // the faces there while the view is with them. It is not to be seen then.
+  oven: { at: Vec; from: number; to: number; aside: [number, number] };
 };

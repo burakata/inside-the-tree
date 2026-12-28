@@ -1,7 +1,8 @@
 // Where a piece of paper hangs beside the robin without hiding anything. All in half heights of the picture, from its middle.
+import type { Box } from '../rules/robin.ts';
 import { clamp } from './shapes.ts';
 
-export type Box = { left: number; right: number; low: number; high: number };
+export type { Box } from '../rules/robin.ts';
 export type Place = { name: string; x: number; low: number; below: boolean; cost: number; free: boolean }; // x: its middle. low: its lower edge. below: it hangs under the robin. cost: how far from where it would best be
 
 const GAP = 0.15; // from the middle of the robin to the paper
