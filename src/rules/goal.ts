@@ -14,22 +14,25 @@ function missing(p: Progress, place: Of) {
   return { wish, things: place.things.filter((t) => wish?.needs.includes(t.id) && !p.found.includes(t.id)) };
 }
 
+const KEPT = 0.5; // the thing that is the goal already counts as so much nearer than it is
+
 // What the one key would uncover for a star that stands at `from`.
 const uncovers = (p: Progress, things: Thing[], from: Vec) => things.filter((t) => t.cover && !p.open.includes(t.id) && within(from, t.at, GLOW));
 
 /**
  * What gives the one place to go to now, for a star that stands at `from`. Small wishes are passed over: nobody needs them to finish.
- * `wayTo`: ways to walk, see path.ts. The thing given is kept until it is found, so that the goal does not jump about while somebody
- * walks. Only where the key would uncover another it goes over to that one, or the map would lead away from what the key's picture is about.
+ * `wayTo`: ways to walk, see path.ts. The thing given is kept until another is less than half as far, so that the goal does not jump
+ * about while somebody walks to and fro, and nobody is sent a long way back. Where the key would uncover another it goes over to that
+ * one, or the map would lead away from what the key's picture is about. Not for every frame: it searches the ways each time.
  */
 export function createGoal(place: Of, wayTo: (from: Vec, to: Vec) => Vec[]): (p: Progress, from: Vec) => Goal {
   let given: string | null = null;
-  // How far it is on foot, and straight there within the star's light. A search costs a little, so it is only made when there is something to choose.
+  // How far it is on foot, and straight there within the star's light.
   const walk = (from: Vec, to: Vec) => (within(from, to, GLOW) ? [from, to] : wayTo(from, to)).reduce((sum, p, i, way) =>
     (i ? sum + Math.hypot(p.x - way[i - 1]!.x, p.y - way[i - 1]!.y, p.z - way[i - 1]!.z) : 0), 0);
   const nearest = (things: Thing[], from: Vec): Thing => {
     if (things.length === 1) return things[0]!;
-    const [first] = things.map((thing) => ({ thing, far: walk(from, thing.at) })).sort((a, b) => a.far - b.far);
+    const [first] = things.map((thing) => ({ thing, far: walk(from, thing.at) * (thing.id === given ? KEPT : 1) })).sort((a, b) => a.far - b.far);
     return first!.thing;
   };
   return (p, from) => {
@@ -39,8 +42,7 @@ export function createGoal(place: Of, wayTo: (from: Vec, to: Vec) => Vec[]): (p:
       const { id, at } = place.residents.find((r) => r.id === wish.from)!;
       return { id, at };
     }
-    const kept = things.find((t) => t.id === given), here = uncovers(p, things, from);
-    const { id, at } = kept && (!here.length || here.includes(kept)) ? kept : here[0] ?? nearest(things, from);
+    const here = uncovers(p, things, from), { id, at } = nearest(here.length ? here : things, from);
     given = id;
     return { id, at };
   };

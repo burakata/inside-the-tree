@@ -77,10 +77,10 @@ export function createCompanion({ place, star, progress, view, world, sound, way
       const at = landing(thing, progress), { x, y, deep } = whereabouts(camera, at);
       return { id: thing.id, x: deep > 0 || Math.abs(x) > 1 ? x : x < 0 ? -1 : 1, y, deep, far: Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z) };
     }), inSight = seen.filter(({ x, y, deep }) => deep > 1 && Math.abs(x) < 1 && Math.abs(y) < 1);
-    const { x, y } = hand.walk, child = world.asks(camera), busy = it.errand !== null || it.carries !== null;
+    const { x, y } = hand.walk, asking = world.asks(camera), busy = it.errand !== null || it.carries !== null;
     it.room = roomFor(camera, companion.corner);
     stepRobin(it, { x: x / camera.aspect, y }, dt); // as fast across as up
-    if (child && !x && !y) giveWay(it, child, dt);
+    if (asking && !x && !y) giveWay(it, asking, dt);
     if (hand.act && !busy) {
       it.errand = rides ? null : reach(it, inSight); // what is near is past before it could be fetched
       if (!it.errand) call(!watching && !rides);
@@ -96,7 +96,7 @@ export function createCompanion({ place, star, progress, view, world, sound, way
     bird.steered(camera, it, inSight.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
     const near = busy || rides ? null : reach(it, inSight);
     asks = shows(it, near, progress, things);
-    told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, asks, child ? [companion.corner, child] : [companion.corner], hand.pad, dt);
+    told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, asks, asking ? [companion.corner, asking] : [companion.corner], hand.pad, dt);
     return { reaches: near, carries: it.carries, wakes: wake(it) };
   }
 

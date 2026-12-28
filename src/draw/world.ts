@@ -41,7 +41,7 @@ export type World = {
   roll(): number; // how far the shell is tilted to its right
   rush: { value: number }; // how much the picture streams past, from 0 to 1
   child: THREE.Vector3; // where the child is that the view may follow
-  asks(camera: THREE.PerspectiveCamera): Box | null; // where it is on the picture with its bubble, while it asks for something
+  asks(camera: THREE.PerspectiveCamera): Box | null; // where the child or the mouse is on the picture with its bubble, while it asks for something
   draw(camera: THREE.PerspectiveCamera): void;
   share(): number; // how much of the needles is drawn just now
 };
@@ -109,7 +109,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     resize,
     share: () => detail.share,
     child: life.child,
-    asks: life.asks,
+    asks: (camera) => life.asks(camera) ?? sledge.asks(camera), // never both: the mouse is far from the child
     robin,
     hat,
     roll: () => sledge.roll,

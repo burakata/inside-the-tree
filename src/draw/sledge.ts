@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { ASKS, HIDES, PEEPS, TIPS, type Dare } from '../rules/dare.ts';
 import type { Pad } from '../rules/ground.ts';
 import { HOP, onGarland, shellAt, type Ride, type Riding } from '../rules/ride.ts';
+import type { Box } from '../rules/robin.ts';
 import type { Star } from '../rules/star.ts';
-import { company, createBubble } from './bubble.ts';
+import { boxOf, company, createBubble } from './bubble.ts';
 import { calm } from './calm.ts';
 import type { Lamps } from './lamps.ts';
 import { createShell, type Mood } from './mouse.ts';
@@ -13,6 +14,7 @@ import { air } from './shade.ts';
 import { clamp, lerp, smoothstep, vec } from './shapes.ts';
 import { dust } from './spark.ts';
 import type { Seat } from './star.ts';
+import { onPicture } from './view.ts';
 
 export type Ridden = {
   riding: Riding | null;
@@ -25,6 +27,7 @@ export type Sledge = {
   mounds: Pad[]; // the snow that the shell stands on at both ends
   roll: number; // how far it is tilted to its right
   seat: Seat | null; // how the star sits in it
+  asks(camera: THREE.PerspectiveCamera): Box | null; // where the mouse is on the picture with its bubble, from when it shows its fear until it is aboard
   show(now: Ridden, star: Star, eye: THREE.Vector3, dt: number): void;
 };
 
@@ -34,10 +37,10 @@ const REST: Mood = { fear: 0, joy: 0, smile: 0, shake: 0, out: 0, comes: 0, reac
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 
 export function createSledge(ride: Ride, lamps: Lamps): Sledge {
-  const root = new THREE.Group(), shell = createShell(), bubble = createBubble(company), press = createPress('lean'), gold = dust(), fast = vec(), lamp = vec(), over = vec(), p = vec(), along = vec();
+  const root = new THREE.Group(), shell = createShell(), bubble = createBubble(company), press = createPress('lean'), gold = dust(), fast = vec(), lamp = vec(), over = vec(), p = vec(), along = vec(), above = vec(); // above: where its bubble stands
   const mood = { ...REST };
   const ends = [0, ride.seconds].map((t) => onGarland(ride, t));
-  let rested = 0; // seconds since the end of the last ride
+  let shows = false, rested = 0; // rested: seconds since the end of the last ride
   root.add(shell.root, bubble.mesh, press.mesh, gold.points);
 
   const sledge: Sledge = {
@@ -45,6 +48,11 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
     mounds: ends.map(({ p: at }, i) => ({ id: `shell ${i}`, at: vec(at.x, at.y - 0.06, at.z), r: 2.1 })),
     roll: 0,
     seat: null,
+    asks(camera) {
+      if (!shows) return null;
+      const box = boxOf(camera, above, p);
+      return onPicture(camera, above).deep > 1 && box.right > -camera.aspect && box.left < camera.aspect ? box : null;
+    },
     show({ riding, foot, dare, asks, pad }, star, eye, dt) {
       const time = air.uTime.value, t = riding ? riding.t : foot ? ride.seconds : 0, now = onGarland(ride, t), at = riding ? shellAt(ride, riding) : now.p;
       const slides = riding !== null && riding.t > 0 && riding.t < ride.seconds, away = Math.hypot(star.p.x - at.x, star.p.y - at.y, star.p.z - at.z);
@@ -60,7 +68,8 @@ export function createSledge(ride: Ride, lamps: Lamps): Sledge {
       gold.show(over.copy(p).addScaledVector(along, -1.1), fast.copy(along).multiplyScalar(now.speed), slides ? smoothstep(now.speed, 9, 22) : 0, dt);
       lamps.now(over.copy(p).setY(p.y + 1), lamp);
       shell.show(p, along, sledge.roll, mood, lamp, time);
-      bubble.show(over.copy(p).add(vec(0, 2.05, 0)), eye, [false], !riding && dare !== null && dare.t > ASKS && away > 1.5, time, dt);
+      shows = !riding && dare !== null && dare.t > 0 && away > 1.5;
+      bubble.show(above.copy(p).setY(p.y + 2.05), eye, [false], shows && dare!.t > ASKS, time, dt);
       press.show(over.set(star.p.x, star.p.y + 2.1, star.p.z), eye, asks, pad, time, dt);
     },
   };

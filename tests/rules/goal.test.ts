@@ -137,9 +137,31 @@ for (const players of [1, 2] as const) {
     }
   });
 
-  test(`it stays while somebody walks the whole main way, ${players} playing`, () => {
-    const goal = createGoal(place, wayTo), { id } = goal(fresh(), onMain(0));
-    for (let s = 1; s <= mainLength; s++) assert.equal(goal(fresh(), onMain(s)).id, id, `${s} along`);
+  test(`the goal stays until another is less than half as far on foot, ${players} playing`, () => {
+    for (const kept of things) for (let s = 0; s <= mainLength; s += 12) {
+      const goal = createGoal(place, wayTo), from = onMain(s), others = things.filter((t) => t !== kept);
+      goal(having(others.map((t) => t.id)), from); // the only one left just then
+      const [near] = others.sort((a, b) => walk(from, a.at) - walk(from, b.at)), half = walk(from, near!.at) < walk(from, kept.at) / 2;
+      assert.equal(goal(fresh(), from).id, half ? near!.id : kept.id, `${kept.id} before, ${s} along`);
+    }
+  });
+
+  test(`on the main way it changes twice at most on the way up, and not again each time where somebody walks to and fro, ${players} playing`, () => {
+    const goal = createGoal(place, wayTo), changes: number[] = [];
+    let last = goal(fresh(), onMain(0)).id;
+    const goes = (s: number) => {
+      const { id } = goal(fresh(), onMain(s));
+      if (id !== last) changes.push(s);
+      last = id;
+    };
+    for (let s = 1; s <= mainLength; s++) goes(s);
+    assert.ok(changes.length > 0 && changes.length <= 2, changes.join());
+    for (const at of [...changes]) {
+      const again = createGoal(place, wayTo), ids: (string | null)[] = [];
+      for (let s = 0; s <= at; s++) again(fresh(), onMain(s));
+      for (let times = 0; times < 4; times++) for (const s of [at - 10, at - 5, at + 5, at + 10, at + 5, at - 5]) ids.push(again(fresh(), onMain(Math.min(s, mainLength))).id);
+      assert.equal(new Set(ids).size, 1, `at ${at}: ${ids.join()}`);
+    }
   });
 
   test(`when it is taken, the nearest on foot from there is next, ${players} playing`, () => {
@@ -151,26 +173,24 @@ for (const players of [1, 2] as const) {
     }
   });
 
-  test(`a star at the pine cone gets it as the goal, and it stays so, ${players} playing`, () => {
+  test(`a star at the pine cone gets it as the goal, whatever it was before, ${players} playing`, () => {
     const goal = createGoal(place, wayTo), cone = things.find(({ id }) => id === 'button-dark')!.at;
     assert.notEqual(goal(fresh(), onMain(0)).id, 'button-dark');
     const beside = onSnow({ x: cone.x, y: cone.y, z: cone.z + 3 });
     assert.equal(goal(fresh(), beside).id, 'button-dark');
     assert.equal(keyHelps(fresh(), place, beside), true);
-    assert.equal(goal(fresh(), onMain(0)).id, 'button-dark');
   });
 }
 
-test('no search runs while a goal is kept, nor when there is nothing to choose', () => {
+test('28 metres before the plain button nobody is sent back for another', () => {
+  const goal = createGoal(cookieBough, wayTo);
+  for (let s = 0; s < 260; s += 20) goal(fresh(), onMain(s));
+  assert.equal(goal(fresh(), onMain(260)).id, 'button-plain');
+});
+
+test('no search runs when there is nothing to choose', () => {
   let searches = 0;
-  const counted = (from: Vec, to: Vec) => (searches++, wayTo(from, to));
-  const goal = createGoal(cookieBough, counted), p = fresh(), { id } = goal(p, onMain(0));
-  assert.ok(searches > 0);
-  const before = searches;
-  assert.notEqual(id, null);
-  for (let s = 0; s <= mainLength; s++) goal(p, onMain(s));
-  assert.equal(searches, before);
-  p.found.push(...cookieBough.things.slice(1).map((t) => t.id));
-  createGoal(cookieBough, counted)(p, onMain(0));
-  assert.equal(searches, before);
+  const p = having(cookieBough.things.slice(1).map((t) => t.id));
+  createGoal(cookieBough, (from, to) => (searches++, wayTo(from, to)))(p, onMain(0));
+  assert.equal(searches, 0);
 });

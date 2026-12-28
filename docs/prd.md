@@ -156,8 +156,9 @@ Burak approves it.
 - **R35 A map for whoever wants to look.** A small button in the corner, or the
   M key, opens it large. The same again closes it. It has no words: a small star
   shows where you are and the place to go to glows. That place stays the same
-  until it is done with, and the robin leads to the same one. On the ride the
-  garland is on the map too. The game waits meanwhile.
+  until it is done with or another is less than half as far on foot, and the
+  robin leads to the same one. On the ride the garland is on the map too. The
+  game waits meanwhile.
 - **R37 A list of wishes, with pictures and words.** It opens and closes with a
   button, as the map does, and the game waits meanwhile. Each resident the star
   has met has a line: a picture and one short sentence that says what they wish

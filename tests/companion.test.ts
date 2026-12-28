@@ -1,4 +1,4 @@
-// The second player's robin as it is drawn, with the paper beside it and the child's bubble. Only the canvas is made up.
+// The second player's robin as it is drawn, with the paper beside it, and the bubbles of the child and the mouse. Only the canvas is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -8,11 +8,12 @@ import { air } from '../src/draw/shade.ts';
 import { landing } from '../src/draw/things.ts';
 import { createView, follow, onPicture, resize, settle } from '../src/draw/view.ts';
 import type { World } from '../src/draw/world.ts';
+import { ASKS, newDare, stepDare } from '../src/rules/dare.ts';
 import type { Hand } from '../src/hands.ts';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { errand } from '../src/rules/errand.ts';
 import { createGoal } from '../src/rules/goal.ts';
-import { beside, type Vec } from '../src/rules/ground.ts';
+import { beside, spotAt, type Vec } from '../src/rules/ground.ts';
 import { paths } from '../src/rules/path.ts';
 import type { Box } from '../src/rules/robin.ts';
 import { newStar } from '../src/rules/star.ts';
@@ -21,7 +22,7 @@ import type { Sound } from '../src/sound/notes.ts';
 
 const anything: unknown = new Proxy(() => anything, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything), set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => anything }) }, window: { matchMedia: () => ({ matches: false }) } });
-const [{ createCompanion }, { createFlight }, { createLife }] = await Promise.all([import('../src/companion.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts')]);
+const [{ createCompanion }, { createFlight }, { createLife }, { createSledge }] = await Promise.all([import('../src/companion.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts'), import('../src/draw/sledge.ts')]);
 
 const { ground, mainLength, oven, residents: [child] } = cookieBough, trip = errand(ground, mainLength, child!.at, oven.at), place = { ...cookieBough, things: lying(cookieBough.things, 2) }, wayTo = paths(ground);
 const lamps = { add: () => {}, now: (_: unknown, into?: THREE.Vector3) => into?.set(0, 0, 0) } as unknown as Lamps;
@@ -30,10 +31,10 @@ const STILL: Hand = { walk: { x: 0, y: 0 }, jump: false, floats: false, act: fal
 const PHONE = [390, 844], ACROSS = [736, 414], DESKTOP = [1280, 720], SIZES = [PHONE, ACROSS, DESKTOP] as const;
 
 function begin([wide, high]: readonly number[], p: Vec) {
-  const star = newStar(p), progress = fresh(), view = createView([], child!.at), robin = createFlight(lamps), life = createLife(place, trip, lamps);
+  const star = newStar(p), progress = fresh(), view = createView([], child!.at), robin = createFlight(lamps), life = createLife(place, trip, lamps), sledge = createSledge(place.ride, lamps), dare = newDare(), shell = place.ride.points[0]!;
   resize(view, wide!, high!);
   settle(view, ground, star);
-  const { camera } = view, world = { robin, hat: new THREE.Vector3(), asks: life.asks } as unknown as World;
+  const { camera } = view, world = { robin, hat: new THREE.Vector3(), asks: (at: THREE.PerspectiveCamera) => life.asks(at) ?? sledge.asks(at) } as unknown as World;
   const goal = createGoal(place, wayTo), companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, 2);
   // Where the map's button is: 48 large, 16 from the upper right corner.
   const button: Box = { left: (wide! - 128) / high!, right: (wide! - 32) / high!, low: 1 - 128 / high!, high: 1 - 32 / high! };
@@ -43,9 +44,11 @@ function begin([wide, high]: readonly number[], p: Vec) {
     camera.updateMatrixWorld();
     air.uEye.value.copy(camera.position);
     life.show(progress, -1, star, camera.position, false, STEP);
+    stepDare(dare, Math.hypot(star.p.x - shell.x, star.p.y - shell.y, star.p.z - shell.z), STEP);
+    sledge.show({ riding: null, foot: false, dare, asks: false, pad: false }, star, camera.position, STEP);
     companion.step({ star: STILL, robin: { ...STILL, ...hand }, lit: false, watching: false, rides: false, child: null }, STEP);
   };
-  return { star, goal, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, bubble: life.root.children.at(-1) as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
+  return { star, goal, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, dare, bubble: life.root.children.at(-1) as THREE.Mesh, mouse: sledge.root.children[1] as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
 }
 
 // In half heights of the picture, from its middle: all that is drawn of the bird, and a paper that faces the eye.
@@ -149,6 +152,31 @@ for (const size of [DESKTOP, PHONE]) for (const back of [false, true]) {
       if (keys! > 0.01 || own! > 0.01) bad.push(`${s} along, ${side} beside: ${(keys! * 100).toFixed(0)}% under the paper, ${(own! * 100).toFixed(0)}% under the robin`);
     }
     assert.ok(both > 12, `only ${both} times`);
+    assert.deepEqual(bad, []);
+  });
+}
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`the mouse's bubble and the paper with the robin's keys can both be read when nobody has flown the robin yet, ${size.join(' by ')}`, () => {
+    const { star, robin, view, camera, bird, mouse, paper, dare, during } = begin(size, beside(ground, 12, 0).p), own = { x: robin.x, y: robin.y }, bad: string[] = [];
+    let both = 0;
+    const shell = place.ride.points[0]!, { at } = ground.pads.find(({ id }) => id === 'clearing')!, from = Math.atan2(at.x - shell.x, at.z - shell.z);
+    for (const far of [2.5, 3.5, 4.5, 5.5, 6]) for (const round of [-0.5, 0, 0.5]) for (const turned of [-0.3, 0, 0.3]) for (const [x, y] of [[own.x, own.y], [0.1, 0.4], [0.5, 0.5], [-0.3, 0.3]] as const) {
+      const p = { x: shell.x + Math.sin(from + round) * far, y: at.y, z: shell.z + Math.cos(from + round) * far };
+      Object.assign(star.p, { ...p, y: spotAt(ground, p)?.y ?? at.y });
+      settle(view, ground, star);
+      view.yaw = Math.atan2(shell.x - p.x, shell.z - p.z) + turned;
+      Object.assign(robin, { x, y }); // where it began, or where it has gone to make room for the child before
+      Object.assign(dare, newDare());
+      during(ASKS + 1);
+      const asks = note(camera, mouse), all = (asks.right - asks.left) * (asks.high - asks.low);
+      if (!mouse.visible || onPicture(camera, mouse.position).deep < 1 || over(asks, { left: -camera.aspect, right: camera.aspect, low: -1, high: 1 }) < all / 2) continue;
+      assert.ok(paper.visible);
+      both++;
+      const [keys, itself] = [note(camera, paper), drawn(camera, bird)].map((it) => over(it, asks) / all);
+      if (keys! > 0.01 || itself! > 0.01) bad.push(`${far} m away, ${round} round it, turned ${turned}, robin from ${x.toFixed(1)}, ${y.toFixed(1)}: ${(keys! * 100).toFixed(0)}% under the paper, ${(itself! * 100).toFixed(0)}% under the robin`);
+    }
+    assert.ok(both > 5, `only ${both} times`);
     assert.deepEqual(bad, []);
   });
 }
