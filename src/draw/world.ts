@@ -51,7 +51,13 @@ const HERE = 24; // a bough this near to a way belongs to the neighbourhood. No 
 
 export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: Errand, players: 1 | 2): World {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.ts does the colour
-  const scene = new THREE.Scene(), lamps = createLamps(), centre = place.ground.pads.find(({ id }) => id === 'clearing')!.at;
+  // The graphics card prepares a shader beside our own work, but whoever draws with it has to wait until it is ready. So each is
+  // asked for as soon as something is made with it. Asked for one by one in the first picture they took half of the opening.
+  const scene = new THREE.Scene(), eye = new THREE.Camera(), put = (...things: THREE.Object3D[]) => {
+    for (const thing of things) renderer.compile(scene.add(thing) && thing, eye);
+    renderer.getContext().flush();
+  };
+  const post = createPost(renderer), lamps = createLamps(), centre = place.ground.pads.find(({ id }) => id === 'clearing')!.at;
 
   // First every light is put in its place, then the shapes are made and lit by them.
   const garland = createGarland(place, COLOURS);
@@ -71,16 +77,20 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), tinsel = createTinsel(ride, COLOURS, lamps, needles), hat = vec();
   roofs.build();
   life.build();
-  scene.add(ways.build(lamps), tree.build(lamps, needles), garland.build(lamps), town.build(), roofs.root, cookies.build(), baubles.build(lamps), star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
+  put(roofs.root, star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
+  put(ways.build(lamps));
+  put(tree.build(lamps, needles));
+  put(garland.build(lamps));
+  put(town.build(), cookies.build(), baubles.build(lamps));
   for (const twigs of ways.twigs()) {
     const group = needles.plant(twigs, 'close');
-    if (group) scene.add(group);
+    if (group) put(group);
   }
   const work = players === 2 ? createHigh(place, COLOURS, lamps, needles) : null; // the second player's
-  if (work) scene.add(work.root);
+  if (work) put(work.root);
   scene.add(needles.gather()); // before the room, whose own needles are only painted once
   scene.onBeforeRender = needles.choose;
-  scene.add(createRoom(renderer, needles), drawBulbs(garland.bulbs, 14), drawBulbs(tree.bulbs, 7), drawHalos([
+  put(createRoom(renderer, needles), drawBulbs(garland.bulbs, 14), drawBulbs(tree.bulbs, 7), drawHalos([
     ...garland.bulbs.map((bulb) => ({ ...bulb, size: 2.5, power: 0.40 })),
     ...tree.bulbs.map((bulb) => ({ ...bulb, size: 4.2 * bulb.size, power: 0.34 })),
     ...town.halos,
@@ -92,7 +102,6 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   scene.traverse((thing) => { thing.matrixAutoUpdate = [star.root, things.root, life.root, robin.root, sledge.root, roofs.root].some((root) => isInside(thing, root)); });
 
   air.uAside.value.set(...place.oven.aside);
-  const post = createPost(renderer);
   let wide = 1, high = 1, most = 1, first = true;
   const quality = createQuality(() => resize(wide, high));
   function resize(w: number, h: number) {
