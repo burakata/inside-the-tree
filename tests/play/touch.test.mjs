@@ -87,17 +87,31 @@ test('the second player rings a bauble with the robin, which sets nothing off be
   assert.deepEqual(errors, []);
 });
 
-test('for whoever wants less movement a bauble soon hangs still again', async (t) => {
+test('for whoever wants less movement a bauble comes straight back and hangs still, and does not swing', async (t) => {
+  // How far it swings to the other side once the star has passed, and how much it still moves two seconds later. By the game's own clock and noted in the
+  // page, because the game runs on while a test asks.
   const swings = async (calm) => {
-    const { page, errors, until, steps } = await open(t, '?test', { branch: 0, calm }), { keyboard } = page;
+    const { page, errors, until } = await open(t, '?test', { branch: 0, calm }), { keyboard } = page;
+    await page.evaluate(({ x, z }) => {
+      const { star, world } = window.GAME, { touched } = world;
+      let since = 0, out = null, beyond = 0;
+      world.touched = (now, dt) => {
+        touched(now, dt);
+        if (!window.MET.rung.some(({ i }) => i === 0) || Math.hypot(star.p.x - x, star.p.z - z) < 1.5) return;
+        const { x: x1, z: z1, vx, vz } = now.swings[0], far = Math.hypot(x1, z1);
+        out ??= { x: x1 / far, z: z1 / far };
+        beyond = Math.max(beyond, -(x1 * out.x + z1 * out.z));
+        since += dt;
+        if (since >= 2) window.SWINGS ??= { beyond, still: far + Math.hypot(vx, vz) * 0.3 };
+      };
+    }, branches[0].to);
     await keyboard.down('KeyW');
-    await until(() => window.MET.rung.length);
-    await until(({ x, z }) => Math.hypot(window.GAME.star.p.x - x, window.GAME.star.p.z - z) > 2.5, branches[0].to);
+    await until(() => window.SWINGS !== undefined);
     await keyboard.up('KeyW');
-    await steps(20); // a second
     assert.deepEqual(errors, []);
-    return page.evaluate(() => { const { x, z, vx, vz } = window.NOW.swings[0]; return Math.hypot(x, z) + Math.hypot(vx, vz) * 0.3; });
+    return page.evaluate(() => window.SWINGS);
   };
-  const [usual, calm] = await Promise.all([swings(false), swings(true)]);
-  assert.ok(calm < usual / 3, `${calm.toFixed(3)} beside ${usual.toFixed(3)}`);
+  const usual = await swings(false), calm = await swings(true), both = JSON.stringify({ usual, calm });
+  assert.ok(usual.beyond > 0.05 && usual.still > 0.02, both);
+  assert.ok(calm.beyond < 0.01 && calm.still < 0.01, both);
 });
