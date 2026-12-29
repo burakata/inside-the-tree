@@ -109,6 +109,14 @@ export const AIR = /* glsl */ `
     float t = clamp(dot(p - uEye, line) / dot(line, line), 0.0, 1.0);
     return min(mix(smoothstep(0.5, 1.3, distance(p, uEye + line * t)), 1.0, smoothstep(0.7, 0.82, t)), smoothstep(0.5, 1.5, distance(p, uEye)));
   }
+  // The same for what leans in over the way. Whatever of it covers the star is not drawn, also right in front of it. Nor is what the star has
+  // left behind, once the eye comes to it: it would fill the picture.
+  float clearOfLeaning(vec3 p) {
+    vec3 line = uStar - uEye, to = p - uEye;
+    float t = clamp(dot(to, line) / dot(line, line), 0.0, 1.0);
+    vec3 off = (to - line * t) * vec3(1.0, 0.6, 1.0); // the star is taller than wide
+    return mix(smoothstep(0.45, 0.9, length(off)), 1.0, smoothstep(0.93, 1.0, t)) * smoothstep(2.6, 4.4, length(to));
+  }
   float frontOf(float when) {
     return when < ${BY_RIDE.toFixed(1)} ? uFront : when < ${BY_ROOFS.toFixed(1)} ? uRide : when < ${(BY_ROOFS + 100).toFixed(1)} ? uRoofs.x : when < ${(BY_ROOFS + 200).toFixed(1)} ? uRoofs.y : uRoofs.z;
   }
@@ -132,9 +140,16 @@ const VERTEX = /* glsl */ `
     #ifdef MIXED
       vKind = aKind;
     #endif
-    vec4 w = modelMatrix * vec4(position, 1.0);
+    #ifdef USE_INSTANCING
+      // Many of one shape, each pressed flat or long in its own way.
+      mat3 own = mat3(instanceMatrix);
+      vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+      vN = mat3(modelMatrix) * own * (normal / vec3(dot(own[0], own[0]), dot(own[1], own[1]), dot(own[2], own[2])));
+    #else
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vN = mat3(modelMatrix) * normal;
+    #endif
     vP = w.xyz;
-    vN = mat3(modelMatrix) * normal;
     vLamps = aAlways + aLater * reached(aWhen); // here and not in the picture: between two corners that wait for different lights lies no time at all
     vUv = uv;
     vColour = color;
@@ -258,8 +273,8 @@ export const FIRE = 1, FREE = 2, GLOWS = 3;
 
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
-// How a thing gets out of the way: with a hole where the star is behind it, or whole, by `shown`.
-const FADES = { hole: 'clearOf(vP) * uShown', whole: 'uShown' };
+// How a thing gets out of the way: with a hole where the star is behind it, also right before the eye if it is `leaning` over the way, or whole, by `shown`.
+const FADES = { hole: 'clearOf(vP) * uShown', whole: 'uShown', leaning: 'clearOfLeaning(vP)' };
 
 export function solid(material: Material | 'mixed', { fades, bothSides = false, shown = { value: 1 } }: { fades?: keyof typeof FADES; bothSides?: boolean; shown?: { value: number } } = {}): THREE.ShaderMaterial {
   const mixed = material === 'mixed', is = (kind: (typeof KINDS)[number]) => `kind == ${KINDS.indexOf(kind)}`;

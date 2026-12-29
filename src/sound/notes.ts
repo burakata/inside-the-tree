@@ -23,6 +23,8 @@ export type Sound = {
   door(n: number): void; // a little door is opened: a knock, a hinge, and a few notes of its own
   sings(note: number): void; // the next note of the carol, by very small voices
   rings(which: number, string: number | undefined, whole: boolean): void; // something high has been lit: a bulb of a string, or a large bauble. whole: now all of its string are lit
+  chimes(r: number, hard: number): void; // a small bauble has been touched. r: how big it is, in metres. hard: from 0 to 1
+  rustles(hard: number, fell: number): void; // a fir branch has been shaken. fell: how much snow slid off it, from 0 to 1
   bulb(note: number, robin: boolean): void; // a bulb beside the garland, lit by the star or by the robin
   rides(speed: number): void; // the wind of a ride, in metres a second. 0: there is none
   squeak(how: 'afraid' | 'glad'): void; // the mouse
@@ -39,6 +41,7 @@ export function createSound(): Sound {
   } catch {
     // A computer without sound plays in silence.
   }
+  let tired = 0, rang = 0; // how much the small baubles have rung lately, and when they last did
   return {
     // Browsers allow sound only after the first key or click.
     wake() {
@@ -90,6 +93,20 @@ export function createSound(): Sound {
       const first = 5 + [0, 2, 1, 3][string % 4]!;
       box?.bell(note(first + (which % 5)), 0.13, 0, 2.6);
       if (whole) [0, 1, 2, 3, 4, 5].forEach((n) => box?.bell(note(first + n) + (n === 5 ? 12 : 0), 0.07, 0.22 + n * 0.075, 2.8));
+    },
+    // The smaller the higher, on the same five notes. Struck harder it is brighter, not only louder. One that has just rung rings more softly, so that
+    // walking to and fro under it stays pleasant.
+    chimes(r, hard) {
+      const n = Math.round(4 - 7 * Math.log2(r)), step = FIVE[((n % 5) + 5) % 5]! + 12 * Math.floor(n / 5), now = box?.context.currentTime ?? 0;
+      tired = Math.min(1, tired * Math.exp((rang - now) / 6) + 0.22);
+      rang = now;
+      const loud = (0.025 + 0.075 * hard) * (1.1 - 0.7 * tired);
+      box?.bell(step, loud, 0, 1.8 + r);
+      if (hard > 0.45) box?.bell(step + 12, loud * 0.3 * hard, 0.012, 1.2);
+    },
+    rustles(hard, fell) {
+      box?.brush(0.16 + 0.14 * hard, 0.03 + 0.05 * hard);
+      if (fell) [0, 0.09, 0.2].forEach((after, i) => box?.plop(after + 0.24, fell * [0.16, 0.12, 0.08][i]!));
     },
     // The tune, an octave higher when the robin plays it, so that both can be heard.
     bulb(note, robin) {
@@ -163,10 +180,10 @@ function openBox() {
     });
   }
 
-  function grains(long: number, pitch: number, loud: number, at = 0) {
+  function grains(long: number, pitch: number, loud: number, at = 0, type: BiquadFilterType = 'bandpass') {
     const source = context.createBufferSource(), band = context.createBiquadFilter(), volume = context.createGain();
     source.buffer = noise(long, 1, 2);
-    band.type = 'bandpass';
+    band.type = type;
     band.frequency.value = pitch;
     volume.gain.value = loud;
     source.connect(band).connect(volume).connect(out);
@@ -280,6 +297,14 @@ function openBox() {
     },
     soften(on: boolean) {
       out.gain.setTargetAtTime(on ? LOUD * 0.4 : LOUD, context.currentTime, 0.15);
+    },
+    // Needles that brush along something.
+    brush(long: number, loud: number) {
+      grains(long, 4200 + Math.random() * 1600, loud);
+    },
+    // A soft lump of snow that lands in snow.
+    plop(after: number, loud: number) {
+      grains(0.2, 300 + Math.random() * 120, loud * 2.2, context.currentTime + after, 'lowpass');
     },
     // A foot in the snow, or a lot of snow at once.
     crunch(loud: number, long = 0.07) {

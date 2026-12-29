@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import type { Lamps } from './lamps.ts';
 import { AIR, air } from './shade.ts';
 import { clamp, dice, UP, vec, type Dice } from './shapes.ts';
+import { DROOP, ROW, type Sway } from './sway.ts';
 
 // How much is drawn. quality.ts changes `share` to suit the computer; mirrors draw with a small one.
 export const detail = { share: 1 };
 
-export type Twig = { p: THREE.Vector3; way: THREE.Vector3; size: number; frost: number };
+export type Twig = { p: THREE.Vector3; way: THREE.Vector3; size: number; frost: number; lean?: number }; // lean: how far it is turned round itself, otherwise by chance
 type FrondPlan = { rows: number; sides: number; sideRows: number; wide: number; long: number; bits: number; full: number; least: number };
 type Frond = { corners: THREE.BufferAttribute; ball: THREE.Sphere; stems: number; needles: number; full: number; least: number };
 
@@ -33,8 +34,8 @@ function wayAndShade({ x, y, z }: THREE.Vector3, shade: number): number {
   return (bits(u) | (bits(v) << 12) | (Math.round(shade * 255) << 24)) >>> 0;
 }
 
+const DENSER = 3; // a branch that leans in stands alone, and with few needles only its snow would be seen from further off
 const CELL = 60; // metres: groups of twigs this close together are drawn as one from far away
-const DROOP = 0.26; // a frond is one long and bends down towards its end
 
 // Every needle is one thin triangle. Its width is kept apart (`off`), so that the shader can make it thinner or wider.
 function makeFrond(plan: FrondPlan, { roll }: Dice): Frond {
@@ -94,13 +95,16 @@ function makeFrond(plan: FrondPlan, { roll }: Dice): Frond {
 
 // Lit in each corner, because a needle is thinner than a pixel or two.
 const material = new THREE.ShaderMaterial({
-  uniforms: { ...air, uWide: { value: 1 } },
+  uniforms: { ...air, uWide: { value: 1 }, uBends: { value: null as THREE.Texture | null }, uFirst: { value: -1 }, uLeaning: { value: false } },
   side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
     ${AIR}
     vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
     attribute uvec4 aCorner, iPlace, iTurn, iLight;
     uniform float uWide;
+    uniform sampler2D uBends;
+    uniform int uFirst; // where its twigs begin in the picture of those that are bent, or -1
+    uniform bool uLeaning;
     varying vec3 vC;
     void main() {
       // Unpacked in the order in which they are packed below.
@@ -119,12 +123,17 @@ const material = new THREE.ShaderMaterial({
       float out1 = at.z, stem = step(tip, 0.1);
       vec3 root = middle + turned(turn, at) * size;
       // What stands before the star thins away instead of turning to dots.
-      float thin = clearOf(root);
+      float thin = uLeaning ? clearOfLeaning(root) : clearOf(root);
       // Never thinner than two pixels, or a needle far away breaks up into dots.
       float least = distance(root, uEye) / (uPixels * max(length(aside) * size, 0.00001));
       vec3 p = middle + turned(turn, at + aside * max(mix(uWide, min(uWide, 1.4), stem), least) * thin) * size, w = p;
       w += vec3(sin(uTime * 0.9 + chance * 6.3 + p.x * 0.2), 0.7 * sin(uTime * 0.7 + chance * 11.0), cos(uTime * 0.8 + chance * 8.0)) * 0.09 * out1 * out1;
-      vec3 push = p - uStar;
+      if (uFirst >= 0) {
+        int k = uFirst + gl_InstanceID;
+        vec4 bend = texelFetch(uBends, ivec2(k % ${ROW}, k / ${ROW}), 0);
+        w += bend.xyz * out1 * out1 + vec3(0.0, bend.w, 0.0);
+      }
+      vec3 push = w - uStar;
       w += normalize(push + vec3(0.0, 0.01, 0.0)) * 0.22 * smoothstep(3.2, 0.2, dot(push, push)) * out1;
       vec3 n = normalize(turned(turn, normal1));
       vec3 c = mix(vec3(0.010, 0.040, 0.030), mix(vec3(0.045, 0.165, 0.075), vec3(0.030, 0.140, 0.105), chance), tip);
@@ -141,26 +150,32 @@ const material = new THREE.ShaderMaterial({
 type Numbers = Record<'iPlace' | 'iTurn' | 'iLight', Uint32Array>;
 type Group = { frond: Frond; numbers: Numbers; ball: THREE.Sphere; mesh: THREE.Mesh };
 export type Needles = {
-  plant(twigs: Twig[], kind: FrondKind): THREE.Object3D | null;
+  plant(twigs: Twig[], kind: FrondKind, reach?: 'beside' | 'leaning'): THREE.Object3D | null; // reach: these can be brushed aside, because they grow beside a way or lean in over it
   gather(): THREE.Group; // everything planted so far once more, in few pieces for the view from far away
   choose(): void; // before every picture: what is drawn group by group from here, and what as one
 };
 
-export function createNeedles(lamps: Lamps): Needles {
+export function createNeedles(lamps: Lamps, sway: Sway): Needles {
+  material.uniforms.uBends!.value = sway.picture;
   const chance = dice(77), { roll } = chance;
   const fronds = Object.fromEntries(Object.entries(PLANS).map(([kind, plan]) => [kind, makeFrond(plan, chance)])) as Record<FrondKind, Frond>;
   const planted: Group[] = [], cells: { whole: THREE.Mesh; groups: Group[] }[] = [];
 
   // One group of twigs that lie close together. The further away it is, the fewer and the wider its needles.
-  const plant: Needles['plant'] = (twigs, kind) => {
+  const plant: Needles['plant'] = (twigs, kind, reach) => {
     if (!twigs.length) return null;
+    let first = -1;
     const frond = fronds[kind], places: number[] = [], turns: number[] = [], lights: number[] = [];
     const turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), lean = new THREE.Matrix4(), x = vec(), y = vec(), z = vec(), middle = vec(), one = new THREE.Sphere(), ball = new THREE.Sphere().makeEmpty();
-    for (const { p, way, size, frost } of twigs) {
+    for (const { p, way, size, frost, lean: turned = roll(-0.45, 0.45) } of twigs) {
       z.copy(way).normalize();
       x.crossVectors(UP, z).normalize();
       y.crossVectors(z, x);
-      turn.setFromRotationMatrix(basis.makeBasis(x, y, z).multiply(lean.makeRotationZ(roll(-0.45, 0.45))));
+      turn.setFromRotationMatrix(basis.makeBasis(x, y, z).multiply(lean.makeRotationZ(turned)));
+      if (reach) {
+        const rod = sway.add(p, z, y.applyAxisAngle(z, turned), size);
+        if (first < 0) first = rod;
+      }
       ball.union(one.copy(frond.ball).applyMatrix4(basis.compose(p, turn, middle.setScalar(size))));
       const { always, later, toward, when } = lamps.at(middle.copy(p).addScaledVector(z, size * 0.55));
       places.push(p.x, p.y, p.z, size);
@@ -168,7 +183,7 @@ export function createNeedles(lamps: Lamps): Needles {
       lights.push(halves(always[0], always[1]), halves(always[2], later[0]), halves(later[1], later[2]), halves(Math.min(when, 6e4), roll()));
     }
     const numbers = { iPlace: new Uint32Array(new Float32Array(places).buffer), iTurn: new Uint32Array(turns), iLight: new Uint32Array(lights) };
-    const mesh = drawn(frond, numbers, ball, () => partOf(frond, ball));
+    const mesh = drawn(frond, numbers, ball, () => Math.min(1, partOf(frond, ball) * (reach === 'leaning' ? DENSER : 1)), () => (first >= 0 && sway.bent(first, twigs.length) ? first : -1), reach === 'leaning');
     planted.push({ frond, numbers, ball, mesh });
     return mesh;
   };
@@ -205,7 +220,7 @@ function partOf(frond: Frond, { center, radius }: THREE.Sphere): number {
   return clamp(((frond.full * detail.share) / away) ** 1.4, frond.least, 1);
 }
 
-function drawn(frond: Frond, numbers: Numbers, ball: THREE.Sphere, partNow: () => number): THREE.Mesh {
+function drawn(frond: Frond, numbers: Numbers, ball: THREE.Sphere, partNow: () => number, bentNow: () => number = () => -1, leaning = false): THREE.Mesh {
   const shape = new THREE.InstancedBufferGeometry(), mesh = new THREE.Mesh(shape, material);
   shape.setAttribute('aCorner', frond.corners);
   for (const [name, list] of Object.entries(numbers)) shape.setAttribute(name, new THREE.InstancedBufferAttribute(list, 4));
@@ -214,6 +229,8 @@ function drawn(frond: Frond, numbers: Numbers, ball: THREE.Sphere, partNow: () =
   mesh.onBeforeRender = () => {
     const part = partNow() * (0.45 + 0.55 * detail.share);
     material.uniforms.uWide!.value = Math.min(3.4, part ** -0.72);
+    material.uniforms.uFirst!.value = bentNow();
+    material.uniforms.uLeaning!.value = leaning;
     material.uniformsNeedUpdate = true;
     const stems = part < 0.4 ? Math.round(frond.stems * 1.25 * part) : frond.stems;
     shape.setDrawRange(0, 3 * (stems + Math.round(frond.needles * part)));
