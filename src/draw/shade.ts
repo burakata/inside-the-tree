@@ -109,7 +109,14 @@ const VERTEX = /* glsl */ `
   attribute float aWhen;
   varying vec3 vP, vN, vLamps, vColour;
   varying vec2 vUv;
+  #ifdef MIXED
+    attribute float aKind;
+    varying float vKind;
+  #endif
   void main() {
+    #ifdef MIXED
+      vKind = aKind;
+    #endif
     vec4 w = modelMatrix * vec4(position, 1.0);
     vP = w.xyz;
     vN = mat3(modelMatrix) * normal;
@@ -192,6 +199,20 @@ const MATERIALS = {
 };
 export type Material = keyof typeof MATERIALS;
 
+// What houses are made of. All of it is one material, or every house would be drawn in seven pieces, and it is their number
+// that costs the time. Each corner says in `aKind` which of these it is. They are drawn in this order: walls and snow come last,
+// so that the windows and the icing on the far side can be seen through a house that has faded.
+export const KINDS = ['gold', 'candy', 'plain', 'icing', 'pane', 'biscuit', 'snow'] as const;
+
+// A window with a light behind it. Candlelight: brightest low down, and never quite still.
+const PANE = /* glsl */ `
+  vec3 pane() {
+    float awake = step(0.5, vColour.r), house = floor(vP.y * 0.4) + floor(atan(vP.z, vP.x) * 7.0);
+    float flicker = 0.86 + 0.08 * sin(uTime * 2.1 + house * 2.7) + 0.06 * sin(uTime * 7.3 + house * 5.1);
+    vec3 c = vColour * mix(0.5, flicker * mix(2.5, 1.15, smoothstep(0.1, 1.3, vUv.y)), awake);
+    return mix(throughAir(c, vP), c, 0.45 * awake);
+  }`;
+
 // Only snow: what lies on it and what shines in it.
 const SNOW_HELPERS = /* glsl */ `
   uniform sampler2D uTracks;
@@ -216,60 +237,68 @@ const SNOW_HELPERS = /* glsl */ `
     return light;
   }`;
 
-// What is see-through is drawn in this order: things that stand free after what may be seen behind them, light in the air after both.
-export const FREE = 1, GLOWS = 2;
+// What is see-through is drawn in this order: the fire after the window it lies upon, things that stand free after what may be seen
+// behind them, light in the air after all of these.
+export const FIRE = 1, FREE = 2, GLOWS = 3;
 
 export const TRACKS_WIDE = 36; // metres covered by the picture of footprints
 
 // How a thing gets out of the way: with a hole where the star is behind it, or whole, by `shown`.
 const FADES = { hole: 'clearOf(vP) * uShown', whole: 'uShown' };
 
-export function solid(material: Material, { fades, bothSides = false, shown = { value: 1 } }: { fades?: keyof typeof FADES; bothSides?: boolean; shown?: { value: number } } = {}): THREE.ShaderMaterial {
-  const snow = material === 'snow';
+export function solid(material: Material | 'mixed', { fades, bothSides = false, shown = { value: 1 } }: { fades?: keyof typeof FADES; bothSides?: boolean; shown?: { value: number } } = {}): THREE.ShaderMaterial {
+  const mixed = material === 'mixed', is = (kind: (typeof KINDS)[number]) => `kind == ${KINDS.indexOf(kind)}`;
+  // Code for one kind only: always there, never there, or asked for at every point.
+  const only = (kind: Material, code: string) => (mixed ? `if (${is(kind as (typeof KINDS)[number])}) {${code}}` : material === kind ? `{${code}}` : '');
+  const made = mixed ? KINDS.filter((kind) => kind !== 'pane').map((kind) => only(kind, MATERIALS[kind])).join(' else ') : `{${MATERIALS[material]}}`;
   return new THREE.ShaderMaterial({
     uniforms: { ...air, uNoise, uShown: shown },
-    defines: { TRACKS_WIDE: TRACKS_WIDE.toFixed(1) },
+    defines: { TRACKS_WIDE: TRACKS_WIDE.toFixed(1), ...(mixed && { MIXED: 1 }) },
     transparent: !!fades,
-    side: bothSides ? THREE.DoubleSide : THREE.FrontSide,
+    side: bothSides || mixed ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: VERTEX,
     fragmentShader: /* glsl */ `
-      ${AIR} ${COMMON} ${snow ? SNOW_HELPERS : ''}
+      ${AIR} ${COMMON} ${mixed || material === 'snow' ? SNOW_HELPERS : ''}
       uniform float uShown;
+      ${mixed ? `varying float vKind; ${PANE}` : ''}
       void main() {
+        ${mixed ? 'int kind = int(vKind + 0.5);' : ''}
         float alpha = ${fades ? FADES[fades] : '1.0'};
+        ${mixed ? `if (${is('pane')}) alpha = uShown;` : ''}
         ${fades ? 'if (alpha < 0.01) discard;' : ''}
         vec3 n = normalize(vN), v = normalize(uEye - vP), c = vColour;
-        ${bothSides ? 'if (!gl_FrontFacing) n = -n;' : ''}
-        float soft = 0.22, gloss = 0.0, keep = 0.0, away = distance(vP, uEye);
-        {${MATERIALS[material]}}
-        ${snow ? /* glsl */ `
-        vec2 from = abs(vP.xz - uStar.xz);
-        float shade = 1.0;
-        if (max(from.x, from.y) < TRACKS_WIDE * 0.45 && abs(vP.y - uGround) < 2.5) {
-          float e = 0.045, deep = track(vP.xz);
-          n = normalize(n + vec3(track(vP.xz + vec2(e, 0.0)) - track(vP.xz - vec2(e, 0.0)), 0.0, track(vP.xz + vec2(0.0, e)) - track(vP.xz - vec2(0.0, e))) * 1.5);
-          c *= mix(vec3(1.0), vec3(0.48, 0.55, 0.74), deep);
-          shade = shadows() * underStar();
-        }` : ''}
-        vec3 lamps = vLamps, light = night(n) + lamps;
+        ${mixed ? `if (!gl_FrontFacing && !(${is('snow')} || ${is('pane')})) discard;` : ''}
+        ${bothSides || mixed ? 'if (!gl_FrontFacing) n = -n;' : ''}
+        float soft = 0.22, gloss = 0.0, keep = 0.0, shade = 1.0, away = distance(vP, uEye);
+        ${made}
+        ${only('snow', /* glsl */ `
+          vec2 from = abs(vP.xz - uStar.xz);
+          if (max(from.x, from.y) < TRACKS_WIDE * 0.45 && abs(vP.y - uGround) < 2.5) {
+            float e = 0.045, deep = track(vP.xz);
+            n = normalize(n + vec3(track(vP.xz + vec2(e, 0.0)) - track(vP.xz - vec2(e, 0.0)), 0.0, track(vP.xz + vec2(0.0, e)) - track(vP.xz - vec2(0.0, e))) * 1.5);
+            c *= mix(vec3(1.0), vec3(0.48, 0.55, 0.74), deep);
+            shade = shadows() * underStar();
+          }`)}
+        vec3 lamps = vLamps, light = night(n) + lamps, own = starlight(vP, n, soft);
         if (keep > 0.0) light = gentle(light, keep);
-        light += starlight(vP, n, soft) ${snow ? '* 0.62 * shade' : ''};
-        ${snow ? 'light *= mix(1.0, shade, 0.35);' : ''}
-        ${material === 'biscuit' ? 'light *= underStar();' : ''}
+        ${only('snow', 'own *= 0.62 * shade;')}
+        light += own;
+        ${only('snow', 'light *= mix(1.0, shade, 0.35);')}
+        ${only('biscuit', 'light *= underStar();')}
         vec3 o = c * light;
-        ${snow ? /* glsl */ `
-        vec3 grain = vP * 26.0;
-        float r = hash(floor(grain));
-        float glint = pow(max(0.0, sin(r * 120.0 + dot(v, vec3(31.0, 17.0, 23.0)) * 2.2 + uTime * 0.25)), 24.0) * step(0.86, r);
-        o += glint * smoothstep(26.0, 3.0, away) * smoothstep(0.5, 0.12, distance(fract(grain), vec3(0.5))) * (light * 5.0 + 0.10);
-        o += lamps * vec3(0.10, 0.045, 0.02);` : ''}
+        ${only('snow', /* glsl */ `
+          vec3 grain = vP * 26.0;
+          float r = hash(floor(grain));
+          float glint = pow(max(0.0, sin(r * 120.0 + dot(v, vec3(31.0, 17.0, 23.0)) * 2.2 + uTime * 0.25)), 24.0) * step(0.86, r);
+          o += glint * smoothstep(26.0, 3.0, away) * smoothstep(0.5, 0.12, distance(fract(grain), vec3(0.5))) * (light * 5.0 + 0.10);
+          o += lamps * vec3(0.10, 0.045, 0.02);`)}
         if (gloss > 0.0) {
           vec3 d = uStar - vP;
           float q = dot(d, d);
           o += gloss * vec3(1.0, 0.75, 0.45) * pow(max(dot(n, normalize(normalize(d) + v)), 0.0), 60.0) * 6.0 / (1.0 + q * 0.25) * uPower;
           o += gloss * pow(1.0 - max(dot(n, v), 0.0), 4.0) * (lamps + night(n)) * 0.6;
         }
-        gl_FragColor = vec4(throughAir(o, vP), alpha);
+        gl_FragColor = vec4(${mixed ? `${is('pane')} ? pane() : ` : ''}throughAir(o, vP), alpha);
       }`,
   });
 }

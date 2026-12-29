@@ -15,7 +15,7 @@ const game = await openGame({ address: two ? '?test&players=2' : '?test', width:
 try {
   await game.page.evaluate(() => navigator.wakeLock.request('screen')); // the picture stands still for up to a second when Windows switches the screen off
   await game.page.waitForSelector('body[data-ready]', { timeout: 60000 });
-  const opened = (performance.now() - began) / 1000;
+  const opened = (performance.now() - began) / 1000, own = await game.page.evaluate(() => performance.now()) / 1000; // own: without the start of Chrome, which is not the game's
   if (two) await game.page.evaluate((all) => window.GAME.progress.rung.push(...all), cookieBough.high.map((_, i) => i));
   await game.page.waitForTimeout(3000); // the game finds out how much this computer can draw
   const seconds = [], { page } = game, { keyboard } = page;
@@ -68,7 +68,7 @@ try {
     console.log(`${on.padEnd(12)} ${String(list.length).padStart(2)} s   average ${Math.round(fps.reduce((a, b) => a + b) / fps.length)}   slowest ${slowest.fps} at ${slowest.s} ${on.startsWith('the ') ? 's' : 'm'}   longest frame ${Math.max(...list.map((second) => second.longest))} ms   drawn ${list.at(-1).wide} wide, needles ${list.at(-1).share}`);
   }
   const slowest = Math.min(...seconds.map((second) => second.fps));
-  console.log(`opened in ${opened.toFixed(1)} s, played ${seconds.length} s, slowest second ${slowest} frames`);
+  console.log(`opened in ${opened.toFixed(1)} s (${own.toFixed(1)} of them the game itself), played ${seconds.length} s, slowest second ${slowest} frames`);
   if (game.errors.length) console.log(game.errors.join('\n'));
   const early = wants('way') && !pieces.has('clearing');
   if (early) console.log('the walk ended before the clearing');

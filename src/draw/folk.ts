@@ -113,7 +113,7 @@ function tagged(g: THREE.BufferGeometry, ...tag: [number, number, number, number
   return g;
 }
 function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const values = parts.flatMap((g) => Array.from({ length: g.attributes.position!.count }, () => tags.get(g)!).flat()), whole = join(parts);
+  const whole = join(parts), values = parts.flatMap((g) => Array.from({ length: g.attributes.position!.count }, () => tags.get(g)!).flat()); // counted only now, because joining makes one of corners that are alike
   whole.setAttribute('aTag', new THREE.Float32BufferAttribute(values, TAG));
   return whole;
 }

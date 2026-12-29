@@ -106,6 +106,11 @@ export function createPost(renderer: THREE.WebGLRenderer): Post {
       gl_FragColor = vec4(c, 1.0);
     }`, { uHalf: { value: null }, uQuarter: { value: null }, uGlow: { value: null }, uDepth: { value: null }, uRush: rush, uTime: air.uTime, uNear: { value: 0.1 }, uFar: { value: 100 } });
 
+  for (const material of [shrink, grow, last]) { // asked for now, so that they are ready for the first picture
+    cover.material = material;
+    renderer.compile(scene, flat);
+  }
+
   const light = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' as const, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
   let down: THREE.WebGLRenderTarget[] = [], up: THREE.WebGLRenderTarget[] = [];
   const post: Post = {

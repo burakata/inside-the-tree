@@ -2,6 +2,7 @@
 // that hold it up and that the ride goes through.
 import * as THREE from 'three';
 import { onGarland, type Ride, type Riding } from '../rules/ride.ts';
+import { baked } from './baking.ts';
 import { bulbShape, drawHalos, hangBulbs, type Bulb } from './bulbs.ts';
 import type { Lamps } from './lamps.ts';
 import { detail, type Needles, type Twig } from './needles.ts';
@@ -37,9 +38,10 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
   }));
 
   const uLit = { value: new Float32Array(bulbs.length) }, uShell = { value: vec(0, -999, 0) }, uFar = { value: -999 }, uGold = { value: 0 }, uNear = { value: 11 }; // uNear: up to how many metres away every thread is drawn
-  const threads = threadMaterial({ uLit, uShell, uFar, uGold, uNear }, bulbs.length), thin: THREE.Mesh[] = [];
+  const threads = threadMaterial({ uLit, uShell, uFar, uGold, uNear }, bulbs.length), twine = solid('mixed'), thin: THREE.Mesh[] = [];
   for (let from = 0; from < steps.length - 1; from += PIECE) root.add(...piece(from, Math.min(from + PIECE, steps.length - 1)));
-  for (const hoop of hoops) root.add(...wreath(hoop));
+  const wreaths = hoops.map(wreath); // all hoops and all bows as one: they are small, and each piece more costs time
+  root.add(new THREE.Mesh(lamps.bake(join(wreaths.map(({ hoop }) => hoop))), solid('bark')), new THREE.Mesh(lamps.bake(join(wreaths.flatMap(({ bow }) => bow))), solid('icing', { bothSides: true })), ...wreaths.map(({ fir }) => fir));
 
   const hung = hangBulbs(bulbs, bulbShape(14), (i) => { const { along } = onGarland(ride, ride.bulbs[i]!.t); return Math.atan2(along.x, along.z); });
   const lights = hangBulbs(small, bulbShape(7), () => 0);
@@ -92,13 +94,10 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
   function piece(from: number, to: number): THREE.Object3D[] {
     const part = steps.slice(from, to + 1), rope = part.map(({ p, along, side }) => ({ p: p.clone().add(vec(0, -UNDER, 0)), along, side }));
     const mine = bulbs.flatMap((bulb, i) => (hangsAt[i]! >= metres[from]! && hangsAt[i]! < metres[to]! ? [{ bulb, i }] : []));
-    const under = [
-      new THREE.Mesh(lamps.bake(paint(branch(rope, () => [ROPE, ROPE], 7, 0), '#6b3f0e')), solid('plain')),
-      ...(mine.length ? [new THREE.Mesh(lamps.bake(join(mine.map(({ bulb, i }) => wire(i, bulb)))), solid('gold'))] : []),
-    ];
-    for (const { geometry } of under) geometry.computeBoundingSphere();
-    thin.push(...under);
-    return [...under, tinselOn(rope, from)];
+    const under = baked([{ plain: [paint(branch(rope, () => [ROPE, ROPE], 7, 0), '#6b3f0e')], gold: mine.map(({ bulb, i }) => wire(i, bulb)) }], twine, lamps);
+    under.geometry.computeBoundingSphere();
+    thin.push(under);
+    return [under, tinselOn(rope, from)];
   }
 
   // From the rope outwards and up, and over the bulb it holds.
@@ -148,7 +147,7 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
   }
 
   // A hoop of fir with small lights and a red bow, on a cord.
-  function wreath({ p, side, along }: Step): THREE.Object3D[] {
+  function wreath({ p, side, along }: Step): { hoop: THREE.BufferGeometry; bow: THREE.BufferGeometry[]; fir: THREE.Object3D } {
     const ring = Array.from({ length: 41 }, (_, i) => onHoop(p, side, (i / 40) * Math.PI * 2, 0)), top = onHoop(p, side, 0, 0), flat = vec(along.x, 0, along.z).normalize(), turn = Math.atan2(-flat.x, -flat.z);
     const twigs: Twig[] = Array.from({ length: 46 }, (_, i) => {
       const at = (i / 46) * Math.PI * 2, here = onHoop(p, side, at, 0), on1 = onHoop(p, side, at + 0.2, 0).sub(here).normalize(), out = here.clone().sub(p).add(vec(0, -RAISED, 0)).normalize();
@@ -161,11 +160,11 @@ export function createTinsel(ride: Ride, colours: string[], lamps: Lamps, needle
       ]),
       new THREE.SphereGeometry(0.24, 12, 9),
     ].map((g) => paint(g.rotateY(turn).translate(top.x - flat.x * 0.35, top.y - 0.05, top.z - flat.z * 0.35), '#c23b32'));
-    return [
-      new THREE.Mesh(lamps.bake(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring.slice(0, -1), true), 60, 0.13, 7, true), '#fff')), solid('bark')),
-      new THREE.Mesh(lamps.bake(join([...bow, paint(new THREE.CylinderGeometry(0.035, 0.035, CORD, 5).translate(top.x, top.y + CORD / 2, top.z), '#6b5230')])), solid('icing', { bothSides: true })),
-      needles.plant(twigs, 'close')!,
-    ];
+    return {
+      hoop: paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring.slice(0, -1), true), 60, 0.13, 7, true), '#fff'),
+      bow: [...bow, paint(new THREE.CylinderGeometry(0.035, 0.035, CORD, 5).translate(top.x, top.y + CORD / 2, top.z), '#6b5230')],
+      fir: needles.plant(twigs, 'close')!,
+    };
   }
 }
 

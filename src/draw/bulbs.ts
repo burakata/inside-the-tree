@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { beside } from '../rules/ground.ts';
 import type { Place } from '../places/place.ts';
+import { baked, oven } from './baking.ts';
 import type { Lamps } from './lamps.ts';
 import { AIR, air, GLOWS, solid } from './shade.ts';
 import { dice, join, lerp, paint, vec } from './shapes.ts';
@@ -41,16 +42,15 @@ export function createGarland(place: Place, colours: string[]): Garland {
     posts: posts.map((post) => post.p),
     wires,
     build(lamps) {
-      const root = new THREE.Group(), add = (parts: THREE.BufferGeometry[], material: THREE.Material) => root.add(new THREE.Mesh(lamps.bake(join(parts)), material));
-      const strung = (some: Wire[], shown?: { value: number }) => { if (some.length) add(some.map(({ points }) => cable(points)), solid('plain', { fades: 'hole', shown })); };
+      const root = new THREE.Group(), material = oven(), strung = (some: Wire[]) => some.map(({ points }) => cable(points));
       // In a few pieces, so that what is out of view is not drawn.
       const PIECE = 8;
       for (let i = 0; i < posts.length; i += PIECE) {
-        const part = posts.slice(i, i + PIECE);
-        add(part.map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z)), solid('candy', { fades: 'hole' }));
-        strung(wires.slice(i, i + PIECE).filter(({ aside }) => !aside));
+        const canes = posts.slice(i, i + PIECE).map(({ p, out }) => candyCane().rotateY(Math.atan2(out.z, -out.x)).translate(p.x, p.y, p.z));
+        root.add(baked([{ candy: canes, plain: strung(wires.slice(i, i + PIECE).filter(({ aside }) => !aside)) }], material, lamps));
       }
-      strung(wires.filter(({ aside }) => aside), air.uStrung);
+      const aside = strung(wires.filter((wire) => wire.aside));
+      if (aside.length) root.add(new THREE.Mesh(lamps.bake(join(aside)), solid('plain', { fades: 'hole', shown: air.uStrung })));
       return root;
     },
   };
