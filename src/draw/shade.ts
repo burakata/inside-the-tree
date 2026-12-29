@@ -18,12 +18,27 @@ export const air = {
   uPosts: { value: Array.from({ length: MARKS }, () => new THREE.Vector3(0, -999, 0)) },
   uTracks: { value: null as THREE.Texture | null },
   uGround: { value: 0 }, // height of the ground under the star
-  uHigh: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // the nearest two lights the robin has lit, and how they shine
+  uHigh: { value: [new THREE.Vector3(), new THREE.Vector3()] }, // the nearest two lights the robin has lit or that fall out of a door, and how they shine
   uHighColour: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uAside: { value: new THREE.Vector2() }, // the stretch of the main way whose string of bulbs is taken down while the view is with those who celebrate there
   uStrung: { value: 1 }, // and how much of it is there
   uPixels: { value: 800 }, // how many pixels high something one metre tall is, seen from one metre away
 };
+
+// A light that has come on by itself, and not with the neighbourhood. colour: of length 1.
+export type Light = { p: THREE.Vector3; colour: THREE.Vector3; power: number };
+
+/** The two of them that are strongest where the star is shine on everything round them, each only by as much as it is brighter than the third. So none of them comes on or goes out at once when another becomes one of the two. */
+export function shineRound(lights: Light[]): void {
+  const near = lights.map((light) => ({ ...light, power: light.power * THREE.MathUtils.smoothstep(-light.p.distanceTo(air.uStar.value), -24, 0) }))
+    .filter(({ power }) => power > 0).sort((a, b) => b.power - a.power);
+  air.uHigh.value.forEach((p, i) => {
+    const one = near[i], colour = air.uHighColour.value[i]!.setScalar(0);
+    if (!one) return;
+    p.copy(one.p);
+    colour.copy(one.colour).multiplyScalar(one.power - (near[2]?.power ?? 0));
+  });
+}
 
 // Four layers of noise in one picture that repeats: r broad, g middle, b fine, a finest.
 const noise = (() => {
@@ -75,7 +90,7 @@ export const AIR = /* glsl */ `
   vec3 night(vec3 n) {
     return mix(vec3(0.020, 0.034, 0.060), vec3(0.070, 0.118, 0.205), n.y * 0.5 + 0.5) + vec3(0.115, 0.185, 0.325) * pow(max(dot(n, MOON), 0.0), 1.5);
   }
-  // Light from the star itself, and from what the robin has lit. soft: how much of it goes round corners.
+  // Light from the star itself, and from what the robin has lit or a door lets out. soft: how much of it goes round corners.
   vec3 starlight(vec3 p, vec3 n, float soft) {
     vec3 d = uStar - p;
     float q = dot(d, d) + 0.35;
