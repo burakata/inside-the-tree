@@ -5,13 +5,13 @@ import type { Vec } from './ground.ts';
 export type Thing = { id: string; at: Vec; cover?: 'snow' | 'dark'; high?: Vec }; // something small to be found. high: where it lies instead with two players, for the robin alone to fetch
 export type Wish = { id: string; from: string; needs: string[]; small?: true }; // from: id of the resident, needs: ids of things, or of roofs whose chimneys are to be cleared. small: it comes true by itself, and nobody needs it to finish
 export type Resident = { id: string; at: Vec };
-export type Progress = { front: number; open: string[]; found: string[]; granted: string[]; rung: number[]; garland: number[] }; // open: ids of things whose cover is off, and of roofs whose chimney is clear. rung: which of the place's `high` the robin has lit, by number. garland: which of the ride's bulbs have ever been lit, by number: they stay lit for good
+export type Progress = { front: number; open: string[]; found: string[]; granted: string[]; rung: number[]; garland: number[]; doors: number[] }; // open: ids of things whose cover is off, and of roofs whose chimney is clear. rung: which of the place's `high` the robin has lit, by number. garland: which of the ride's bulbs have ever been lit, by number: they stay lit for good. doors: the numbers of the little doors that are open
 
 export const NEAR = 3.2, TOUCH = 1.4, GLOW = 5; // distances from the star's feet
 export const HAND = 5.5; // from how far it gives: from anywhere on the way beside a resident
 
 export function fresh(): Progress {
-  return { front: 0, open: [], found: [], granted: [], rung: [], garland: [] };
+  return { front: 0, open: [], found: [], granted: [], rung: [], garland: [], doors: [] };
 }
 
 /** The things where they lie for so many players: with two, one that has a high place lies there. */
