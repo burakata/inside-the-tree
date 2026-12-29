@@ -216,15 +216,15 @@ const doors: Door[] = [
 // Fir branches that lean in over a way from its rim: on which way, how far along it, how far to the left of its middle the tip is and how
 // high, and what it carries: snow, or a bauble of this size. They stand on the side without lights, between the cookies, and leave the
 // gate, the child, the doors and the third button free. Whoever only holds forward runs into the first of each kind, and into every
-// second or third after that. The others are a step aside, and those at 3.3 a jump.
+// second or third after that. The others are a step aside, and those at 3.75 a jump.
 type Leaning = [way: string, far: number, left: number, high: number, carries: 'snow' | number | null];
 const LEANING: Leaning[] = [
   [MAIN_WAY, 6.4, -0.55, 2.3, 0.42], [MAIN_WAY, 13.2, -0.35, 1.95, 'snow'],
   [MAIN_WAY, 32.5, -0.6, 1.7, null], [MAIN_WAY, 37, -0.85, 2.4, 0.5], [MAIN_WAY, 50.5, -1.1, 1.95, 'snow'], [MAIN_WAY, 55.5, -1.3, 2.2, 0.36],
-  [MAIN_WAY, 66, -1.2, 1.95, 'snow'], [MAIN_WAY, 71, -1.1, 3.3, 0.46], [MAIN_WAY, 80.5, -0.6, 1.7, null], [MAIN_WAY, 86, -0.75, 2.3, 0.4],
+  [MAIN_WAY, 66, -1.2, 1.95, 'snow'], [MAIN_WAY, 71, -1.1, 3.75, 0.46], [MAIN_WAY, 80.5, -0.6, 1.7, null], [MAIN_WAY, 86, -0.75, 2.3, 0.4],
   [MAIN_WAY, 109, -1.1, 1.95, 'snow'], [MAIN_WAY, 113.5, -1.2, 2.4, 0.48],
   [MAIN_WAY, 248, -0.65, 2.3, 0.4], [MAIN_WAY, 258.5, -1.1, 1.95, 'snow'], [MAIN_WAY, 263.5, -1.2, 2.2, 0.5], [MAIN_WAY, 274, -0.55, 1.95, 'snow'],
-  [MAIN_WAY, 278.5, -1.2, 3.3, 0.44], [MAIN_WAY, 293, -1, 1.95, 'snow'], [MAIN_WAY, 307, -1.1, 2.3, 0.38], [MAIN_WAY, 332.5, -0.5, 1.95, 'snow'], [MAIN_WAY, 337, -1.1, 2.4, 0.5],
+  [MAIN_WAY, 278.5, -1.2, 3.75, 0.44], [MAIN_WAY, 293, -1, 1.95, 'snow'], [MAIN_WAY, 307, -1.1, 2.3, 0.38], [MAIN_WAY, 332.5, -0.5, 1.95, 'snow'], [MAIN_WAY, 337, -1.1, 2.4, 0.5],
   ['snow-twig', 9, 0.4, 1.95, 'snow'], ['snow-twig', 17, -0.4, 2.3, 0.4],
   ['hollow', 9, -0.5, 1.95, 'snow'], ['hollow', 20, 0.5, 2.3, 0.44], ['hollow', 60, -0.5, 1.7, null],
   ['roof-twig', 12, 0.4, 2.3, 0.4], ['quiet-twig', 9, -0.4, 1.95, 'snow'], ['quiet-twig', 17, 0.4, 2.3, 0.46],

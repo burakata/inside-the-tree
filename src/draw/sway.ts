@@ -14,15 +14,17 @@ const MOST = 0.42; // how far a tip is bent, as a part of its length
 const LONGEST = 0.05; // seconds in one step
 const MOVES = 1, BENT = 2; // what a twig does that does not simply lie as it grew: BENT, it is still, but something heavy hangs on it
 
-type Rod = { p: THREE.Vector3; way: THREE.Vector3; up: THREE.Vector3; size: number; bend: THREE.Vector3; v: THREE.Vector3; rest: number };
+type Rod = { p: THREE.Vector3; way: THREE.Vector3; up: THREE.Vector3; size: number; bend: THREE.Vector3; v: THREE.Vector3; rest: number; on: number; down: number; riders: { rod: number; k: number }[] }; // on: the twig it grows out of, or -1. down: how far its root has sunk with that one
 export type Sway = {
   picture: THREE.DataTexture;
   count(): number;
   add(p: THREE.Vector3, way: THREE.Vector3, up: THREE.Vector3, size: number): number;
   at(rod: number, part: number, into: THREE.Vector3): THREE.Vector3; // where it is now, `part` from its root to its tip
+  grows(rod: number, on: number, part: number): void; // out of another one, `part` along it: it goes down and up with that
   hangs(rod: number, down: number): void; // something heavy bends its tip down by so many metres, from now on
   knock(rod: number, x: number, y: number, z: number): void; // metres a second at its tip
   bent(first: number, count: number): boolean; // whether any of these lies otherwise than it grew
+  moves(rod: number): boolean; // whether it did so just now
   show(star: { p: Vec; v: Vec } | null, dt: number): void; // null: it is not walking
 };
 
@@ -32,13 +34,22 @@ export function createSway(calm = { matches: false }): Sway {
   const q = vec(), off = vec();
   picture.needsUpdate = true;
   const at: Sway['at'] = (i, part, into) => {
-    const { p, way, up, size, bend } = rods[i]!;
-    return into.copy(p).addScaledVector(way, size * part).addScaledVector(up, -DROOP * size * part * part).addScaledVector(bend, part * part);
+    const { p, way, up, size, bend, down } = rods[i]!;
+    into.copy(p).addScaledVector(way, size * part).addScaledVector(up, -DROOP * size * part * part).addScaledVector(bend, part * part);
+    into.y += down;
+    return into;
   };
+  // Into the picture: how far the tip is bent, and how far the root has sunk.
+  function write(i: number): void {
+    const { bend, riders } = rods[i]!;
+    bend.toArray(bends, i * FLOATS);
+    for (const { rod, k } of riders) bends[rod * FLOATS + 3] = rods[rod]!.down = bend.y * k;
+    picture.needsUpdate = true;
+  }
 
   // Out of the star's way at once, and along with it.
   function brush(i: number, rod: Rod, star: { p: Vec; v: Vec }, dt: number): boolean {
-    const { bend, v, size } = rod, speed = Math.hypot(star.v.x, star.v.z);
+    const { bend, v, size, way } = rod, speed = Math.hypot(star.v.x, star.v.z);
     let near = Infinity, part = 1;
     for (const t of AT) {
       at(i, t, q);
@@ -48,9 +59,12 @@ export function createSway(calm = { matches: false }): Sway {
     if (near > BODY + DRAUGHT) return false;
     at(i, part, q);
     off.set(q.x - star.p.x, 0, q.z - star.p.z);
-    const flat = off.length(), k = part * part;
-    if (flat > 0.01) off.multiplyScalar(1 / flat);
-    else off.set(star.v.x, 0, star.v.z).multiplyScalar(1 / (speed || 1));
+    if (off.length() < 0.01) off.set(star.v.x, 0, star.v.z);
+    // Only across the twig. Along it no bending gets it out of the way, and it would be pushed again with every step.
+    const along1 = (off.x * way.x + off.z * way.z) / (way.x ** 2 + way.z ** 2 || 1), k = part * part;
+    off.x -= way.x * along1;
+    off.z -= way.z * along1;
+    off.normalize();
     const stirs = speed * smoothstep(-near, -BODY - DRAUGHT, -BODY) * (calm.matches ? 0.4 : 1.5) * dt;
     v.x += (star.v.x / (speed || 1) + off.x * 0.6) * stirs;
     v.z += (star.v.z / (speed || 1) + off.z * 0.6) * stirs;
@@ -70,13 +84,20 @@ export function createSway(calm = { matches: false }): Sway {
     at,
     add(p, way, up, size) {
       if (rods.length === awake.length) throw new Error('more twigs than the picture has room for');
-      return rods.push({ p: p.clone(), way: way.clone(), up: up.clone(), size, bend: vec(), v: vec(), rest: 0 }) - 1;
+      return rods.push({ p: p.clone(), way: way.clone(), up: up.clone(), size, bend: vec(), v: vec(), rest: 0, on: -1, down: 0, riders: [] }) - 1;
+    },
+    grows(i, on, part) {
+      rods[i]!.on = on;
+      rods[on]!.riders.push({ rod: i, k: part * part });
     },
     hangs(i, down) {
       const rod = rods[i]!;
       if (Math.abs(rod.rest + down) < 0.001) return;
       rod.rest = -down;
-      awake[i] = MOVES;
+      if (awake[i] === MOVES) return;
+      rod.bend.y = rod.rest; // as slowly as snow gathers there is nothing to swing
+      awake[i] = down ? BENT : 0;
+      write(i);
     },
     knock(i, x, y, z) {
       const k = calm.matches ? 0.35 : 1;
@@ -87,9 +108,9 @@ export function createSway(calm = { matches: false }): Sway {
       for (let i = first; i < first + count; i++) if (awake[i]) return true;
       return false;
     },
+    moves: (i) => awake[i] === MOVES || (rods[i]!.on >= 0 && awake[rods[i]!.on] === MOVES),
     show(star, dt) {
       dt = Math.min(dt, LONGEST);
-      let changed = false;
       for (let i = 0; i < rods.length; i++) {
         const rod = rods[i]!, { p, size, bend, v } = rod, far = size + BODY + DRAUGHT;
         const close = star !== null && Math.abs(p.x - star.p.x) < far && Math.abs(p.z - star.p.z) < far && Math.abs(p.y - star.p.y) < far + HIGH && brush(i, rod, star, dt);
@@ -105,10 +126,8 @@ export function createSway(calm = { matches: false }): Sway {
           v.setScalar(0);
           bend.set(0, rod.rest, 0);
         }
-        bend.toArray(bends, i * FLOATS);
-        changed = true;
+        write(i);
       }
-      if (changed) picture.needsUpdate = true;
     },
   };
 }

@@ -17,7 +17,7 @@ const LONGEST = 0.05; // seconds in one step, as for the star
 const GRAVITY = 9.8, DAMP = 1.3; // a swing keeps e^-DAMP of its width each second
 const OUT = 0.9; // of the cord: no further out than this
 const STILL = 0.006, SLOW = 0.03; // nearer and slower than this is at rest
-const APART = 0.1, AGAIN = 0.25, SOFTEST = 0.15, FAINT = 0.12; // for a ring
+const APART = 0.1, AGAIN = 0.25, SOFTEST = 0.15, FAINT = 0.12, KNOCK = 2; // for a ring. KNOCK: so much faster than the bauble, whoever touches it already strikes it again
 const DRAUGHT = 0.6, QUICK = 2.5, WIND = 0.1; // how near and how fast a body passes to stir the air, and what part of its speed that gives
 
 const BRUSH = BODY + 0.25, LEFT = 0.15;
@@ -114,15 +114,12 @@ function meet(bauble: Bauble, s: Swing, body: Body): number {
   const speed = Math.hypot(v.x, v.z);
   const ux = flat > 1e-6 ? dx / flat : speed > 0 ? v.x / speed : 1;
   const uz = flat > 1e-6 ? dz / flat : speed > 0 ? v.z / speed : 0;
-  let hard = 0;
-  if (!s.near) {
-    const rising = (s.x * s.vx + s.z * s.vz) / root; // root is never 0: the cord is never level
-    const closing = far > 1e-6
-      ? ((v.x - s.vx) * dx + (v.y - rising) * dy + (v.z - s.vz) * dz) / far
-      : (v.x - s.vx) * ux + (v.z - s.vz) * uz;
-    hard = ring(s, closing);
-    s.near = true;
-  }
+  const rising = (s.x * s.vx + s.z * s.vz) / root; // root is never 0: the cord is never level
+  const closing = far > 1e-6
+    ? ((v.x - s.vx) * dx + (v.y - rising) * dy + (v.z - s.vz) * dz) / far
+    : (v.x - s.vx) * ux + (v.z - s.vz) * uz;
+  const hard = !s.near || closing > KNOCK ? ring(s, closing) : 0;
+  s.near = true;
   shove(bauble, s, body, ux, uz, flat);
   hasten(s, ux, uz, v.x * ux + v.z * uz);
   return hard;

@@ -48,6 +48,7 @@ export function createTouch({ branches, ground }: Place, baubles: Baubles, needl
         const twigs = fan(branch), first = sway.count(), own = twigs.map((_, i) => first + i);
         root.add(needles.plant(twigs, 'close', 'leaning')!);
         rods.push(own);
+        own.slice(1).forEach((rod, i) => sway.grows(rod, own[0]!, FAN[i]![0]));
         if (!branch.snow) continue;
         const on = [...ON_MAIN.map((part) => ({ rod: own[0]!, part, r: lerp(0.4, 0.2, part) })), ...own.slice(1).flatMap((rod, i) => ON_SIDE.slice(i < 4 ? 0 : 1).map((part) => ({ rod, part, r: 0.23 - 0.012 * i })))].sort((a, b) => a.part - b.part);
         on.forEach((it, k) => cushions.push({ ...it, branch: rods.length - 1, r: it.r * roll(0.9, 1.15), order: k / (on.length - 1), size: 1, turn: roll(-0.4, 0.4), fall: null }));
@@ -71,7 +72,7 @@ export function createTouch({ branches, ground }: Place, baubles: Baubles, needl
       cushions.forEach((it, k) => {
         const load = loads[it.branch]!;
         if (it.fall) drop(it, it.fall, step);
-        else if (load.snow < 1 || sway.bent(it.rod, 1)) it.size = sizeAt(it, load.snow);
+        else if (load.snow < 1 || sway.moves(it.rod)) it.size = sizeAt(it, load.snow);
         else return;
         lay(it, k);
       });
@@ -79,7 +80,7 @@ export function createTouch({ branches, ground }: Place, baubles: Baubles, needl
       fine.show(step);
       swings.forEach((swing, i) => {
         const rod = i < hooks.length ? rods[hooks[i]!]![0]! : null;
-        if (swing.x || swing.z || swing.vx || swing.vz || (rod !== null && sway.bent(rod, 1))) baubles.hang(i, swing, rod === null ? baubles.small[i]!.hook : sway.at(rod, 1, p));
+        if (swing.x || swing.z || swing.vx || swing.vz || (rod !== null && sway.moves(rod))) baubles.hang(i, swing, rod === null ? baubles.small[i]!.hook : sway.at(rod, 1, p));
       });
     },
   };

@@ -134,7 +134,7 @@ export function steam(p: THREE.Vector3): { points: THREE.Points; power: { value:
   };
 }
 
-// Specks that are thrown one by one and fly on by themselves. slows: how much of its speed each loses in a second.
+// Specks that are thrown one by one and fly on by themselves. slows: each keeps e^-slows of its speed in a second.
 function specks(count: number, lasts: number, falls: number, slows: number, vertexShader: string, fragmentShader: string): { points: THREE.Points; throws(p: Vec, way: Vec): void; show(dt: number): void } {
   const at = new Float32Array(count * 3), age = new Float32Array(count).fill(lasts), ways = Array.from({ length: count }, () => vec()), made = points(count, {}, `attribute float aAge; ${vertexShader}`, fragmentShader), { geometry } = made;
   geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));

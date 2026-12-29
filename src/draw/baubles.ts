@@ -5,7 +5,7 @@ import type { Vec } from '../rules/ground.ts';
 import type { Bauble as Hung, Swing } from '../rules/touch.ts';
 import type { Lamps } from './lamps.ts';
 import { detail } from './needles.ts';
-import { AIR, air, solid } from './shade.ts';
+import { AIR, air, FREE, solid } from './shade.ts';
 import { dice, join, paint, UP, vec } from './shapes.ts';
 import { trunkRadius, type Tree } from './tree.ts';
 
@@ -63,6 +63,7 @@ export function createBaubles({ ground, high, ride, branches }: Place, tree: Tre
       swinging = drawGlass(small, join([ball, ...ringOf(1), cord]), glassMaterial(picture.texture, true));
       swinging.geometry.setAttribute('iCord', new THREE.InstancedBufferAttribute(Float32Array.from(small.flatMap(({ long, r }) => [long / r - RING, 0.025 / r])), 2));
       swinging.frustumCulled = false;
+      swinging.renderOrder = FREE; // they fade
       const still = drawGlass(large, paint(new THREE.SphereGeometry(1, 56, 39), GLASS), glassMaterial(picture.texture, false));
       still.geometry.setAttribute('iGlow', inside);
       large.forEach(({ p, r }, i) => still.setMatrixAt(i, place.compose(p, turn.setFromEuler(new THREE.Euler(roll(-0.15, 0.15), roll(0, 6), roll(-0.15, 0.15))), vec(r, r, r))));

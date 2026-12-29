@@ -360,3 +360,22 @@ test('the draught never turns a stronger swing round', () => {
   stepSwings([ball], [swing], body(0, 0, REACH + 0.2, WALK), DT);
   assert.ok(swing.vx < -1.5, `vx ${swing.vx}`);
 });
+
+test('whoever stands against a bauble and then jumps or runs into it hears it, and whoever only stands there does not', () => {
+  for (const [hook, v] of [[3.4, at(0, 8.6)], [2.3, at(6.4)]] as const) { // above the head, and as high as the head
+    const bauble: Bauble = { hook: at(0, hook), long: 0.8, r: 0.45 };
+    const swings = [newSwing()], body: Body = { p: { x: -0.15, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
+    let rung = 0;
+    for (let time = 0; time < 2; time += 1 / 60) rung += stepSwings([bauble], swings, body, 1 / 60).length;
+    assert.equal(swings[0]!.near, true, 'they do not touch');
+    rung = 0; // the first touch may ring
+    for (let time = 0; time < 2; time += 1 / 60) rung += stepSwings([bauble], swings, body, 1 / 60).length;
+    assert.equal(rung, 0, 'it rings by itself');
+    body.v = v;
+    for (let i = 0; i < 6; i++) {
+      for (const k of ['x', 'y', 'z'] as const) body.p[k] += v[k] / 60;
+      rung += stepSwings([bauble], swings, body, 1 / 60).length;
+    }
+    assert.equal(rung, 1, `${rung} rings at ${JSON.stringify(v)}`);
+  }
+});

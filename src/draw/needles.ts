@@ -130,7 +130,8 @@ const material = new THREE.ShaderMaterial({
       w += vec3(sin(uTime * 0.9 + chance * 6.3 + p.x * 0.2), 0.7 * sin(uTime * 0.7 + chance * 11.0), cos(uTime * 0.8 + chance * 8.0)) * 0.09 * out1 * out1;
       if (uFirst >= 0) {
         int k = uFirst + gl_InstanceID;
-        w += texelFetch(uBends, ivec2(k % ${ROW}, k / ${ROW}), 0).xyz * out1 * out1;
+        vec4 bend = texelFetch(uBends, ivec2(k % ${ROW}, k / ${ROW}), 0);
+        w += bend.xyz * out1 * out1 + vec3(0.0, bend.w, 0.0);
       }
       vec3 push = w - uStar;
       w += normalize(push + vec3(0.0, 0.01, 0.0)) * 0.22 * smoothstep(3.2, 0.2, dot(push, push)) * out1;

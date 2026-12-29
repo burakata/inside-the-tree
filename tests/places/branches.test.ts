@@ -41,7 +41,7 @@ test('whoever only holds forward soon runs into one of each kind', () => {
 test('everything that leans in can be touched, and only what hangs high needs a jump', () => {
   branches.forEach(({ from, to, bauble }, i) => {
     // Straight at the tip, along the way: across the line from the root to it.
-    const x = to.x - from.x, z = to.z - from.z, long = Math.hypot(x, z), needs = to.y - (bauble ? bauble.long + bauble.r : 0) > spotAt(ground, to)!.y + 1.8;
+    const x = to.x - from.x, z = to.z - from.z, long = Math.hypot(x, z), needs = to.y > spotAt(ground, to)!.y + 3.5;
     const by = [-1, 1].map((side) => {
       const p = { x: to.x + (z / long) * side * 2.5, y: to.y, z: to.z - (x / long) * side * 2.5 }, spot = spotAt(ground, p);
       if (!spot) return [];
@@ -51,7 +51,7 @@ test('everything that leans in can be touched, and only what hangs high needs a 
       }).some((it) => it.i === i && it.by === (bauble ? 'rung' : 'shaken')));
     }).flat();
     assert.ok(by.includes(true), `${kind(i)} ${i} cannot be touched`);
-    if (!needs) assert.ok(by.some((yes, k) => k % 2 === 0 && yes), `${kind(i)} ${i} needs a jump`);
+    assert.equal(by.some((yes, k) => k % 2 === 0 && yes), !needs, `${kind(i)} ${i} ${needs ? 'does not need' : 'needs'} a jump`);
   });
 });
 
@@ -59,7 +59,7 @@ test('it grows beside the ways and not out of them, and its tip is above one', (
   for (const [i, { from, to }] of branches.entries()) {
     const under = spotAt(ground, from), spot = spotAt(ground, to)!;
     assert.ok(!under || from.y - under.y > 3, `the root of ${i} is on the way ${under?.id}`);
-    assert.ok(spot && to.y - spot.y > 1.4 && to.y - spot.y < 3.6, `the tip of ${i} is ${spot && to.y - spot.y} above the way`);
+    assert.ok(spot && to.y - spot.y > 1.4 && to.y - spot.y < 4, `the tip of ${i} is ${spot && to.y - spot.y} above the way`);
   }
 });
 
