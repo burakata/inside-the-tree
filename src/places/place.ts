@@ -1,6 +1,7 @@
 // What a neighbourhood is made of. A new one is a new file with one of these in it.
 import type { Ground, Vec } from '../rules/ground.ts';
 import type { Ride } from '../rules/ride.ts';
+import type { Branch as Reaching } from '../rules/touch.ts';
 import type { Resident, Thing, Wish } from '../rules/wishes.ts';
 
 export type High = { at: Vec; r: number; string?: number }; // r: half as tall as it is. string: the string of bulbs it is on, none for a large bauble
@@ -8,6 +9,8 @@ export type High = { at: Vec; r: number; string?: number }; // r: half as tall a
 export type Roof = { id: string; at: Vec; back: Vec }; // one with a blocked chimney. id: also that of its pad. at: the middle of the snow cushion on it. back: the foot of the part of the house behind it, with the window and the chimney
 
 export type Door = { n: number; at: Vec; faces: number; high?: true }; // n: the number on it. at: the middle of its foot. faces: which way it looks, as the star's `face`: towards (sin, cos). high: it hangs above everything, for a bounce or the robin
+
+export type Branch = Reaching & { bauble?: { long: number; r: number } }; // a fir branch that leans in over a way from its rim, to be touched. Some carry snow, some a bauble at their tip: how far down it hangs, and how big it is
 
 export type Place = {
   id: string;
@@ -26,6 +29,7 @@ export type Place = {
   wishes: Wish[];
   roofs: Roof[];
   residents: Resident[];
+  branches: Branch[]; // nothing needs them, and nothing leads to them
   doors: Door[]; // little numbered doors, never needed
   // Where the child runs when it has its buttons back, and between which points the light then runs on from
   // there through the rest of the neighbourhood. aside: the stretch of the main way whose string of bulbs would hang before

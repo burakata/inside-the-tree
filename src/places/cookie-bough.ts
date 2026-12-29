@@ -3,7 +3,7 @@
 import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
 import type { Ride, RideBulb } from '../rules/ride.ts';
 import type { Thing } from '../rules/wishes.ts';
-import type { Door, High, Place, Roof } from './place.ts';
+import type { Branch, Door, High, Place, Roof } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
 // A place seen from the trunk: which way, how far, how high.
@@ -213,6 +213,33 @@ const doors: Door[] = [
   { n: 21, at: at(COURT.x + aloft.x, aloft.y, COURT.z + aloft.z), faces: Math.atan2(0.8, 0.6), high: true },
 ];
 
+// Fir branches that lean in over a way from its rim: on which way, how far along it, how far to the left of its middle the tip is and how
+// high, and what it carries: snow, or a bauble of this size. They stand on the side without lights, between the cookies, and leave the
+// gate, the child, the doors and the third button free. Whoever only holds forward runs into the first of each kind, and into every
+// second or third after that. The others are a step aside, and those at 3.3 a jump.
+type Leaning = [way: string, far: number, left: number, high: number, carries: 'snow' | number | null];
+const LEANING: Leaning[] = [
+  [MAIN_WAY, 6.4, -0.55, 2.3, 0.42], [MAIN_WAY, 13.2, -0.35, 1.95, 'snow'],
+  [MAIN_WAY, 32.5, -0.6, 1.7, null], [MAIN_WAY, 37, -0.85, 2.4, 0.5], [MAIN_WAY, 50.5, -1.1, 1.95, 'snow'], [MAIN_WAY, 55.5, -1.3, 2.2, 0.36],
+  [MAIN_WAY, 66, -1.2, 1.95, 'snow'], [MAIN_WAY, 71, -1.1, 3.3, 0.46], [MAIN_WAY, 80.5, -0.6, 1.7, null], [MAIN_WAY, 86, -0.75, 2.3, 0.4],
+  [MAIN_WAY, 109, -1.1, 1.95, 'snow'], [MAIN_WAY, 113.5, -1.2, 2.4, 0.48],
+  [MAIN_WAY, 248, -0.65, 2.3, 0.4], [MAIN_WAY, 258.5, -1.1, 1.95, 'snow'], [MAIN_WAY, 263.5, -1.2, 2.2, 0.5], [MAIN_WAY, 274, -0.55, 1.95, 'snow'],
+  [MAIN_WAY, 278.5, -1.2, 3.3, 0.44], [MAIN_WAY, 293, -1, 1.95, 'snow'], [MAIN_WAY, 307, -1.1, 2.3, 0.38], [MAIN_WAY, 332.5, -0.5, 1.95, 'snow'], [MAIN_WAY, 337, -1.1, 2.4, 0.5],
+  ['snow-twig', 9, 0.4, 1.95, 'snow'], ['snow-twig', 17, -0.4, 2.3, 0.4],
+  ['hollow', 9, -0.5, 1.95, 'snow'], ['hollow', 20, 0.5, 2.3, 0.44], ['hollow', 60, -0.5, 1.7, null],
+  ['roof-twig', 12, 0.4, 2.3, 0.4], ['quiet-twig', 9, -0.4, 1.95, 'snow'], ['quiet-twig', 17, 0.4, 2.3, 0.46],
+];
+const CORD = 0.24, SLANTS = { snow: -1.3, other: 0.9 }; // how long the cord of a bauble is, and how much further along the root of a branch is than its tip: snow is seen on its upper side by whoever comes
+const branches: Branch[] = LEANING.map(([way, far, left, high, carries]) => {
+  const wide = land.ways.find(({ id }) => id === way)!.half[0]!, side = Math.sign(way === MAIN_WAY ? -1 : left);
+  return {
+    from: over(way, far + (carries === 'snow' ? SLANTS.snow : SLANTS.other), side * (wide + 0.15), -0.25),
+    to: over(way, far, left, high),
+    ...(carries === 'snow' && { snow: true as const }),
+    ...(typeof carries === 'number' && { bauble: { r: carries, long: carries * 1.36 + CORD } }),
+  };
+});
+
 export const cookieBough: Place = {
   id: 'cookie-bough',
   start: at(70, 1.4, 1.2),
@@ -229,6 +256,7 @@ export const cookieBough: Place = {
   things,
   ride,
   oven,
+  branches,
   doors,
   residents: [{ id: 'ginger', at: ginger }, { id: 'mouse', at: GARLAND[0]! },
     { id: 'neighbours', at: { ...roofs[1]!.back, y: roofs[1]!.back.y + 1 } }],

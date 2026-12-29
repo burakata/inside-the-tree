@@ -1,5 +1,6 @@
 // Small loose things made of light and dust: the haze round something, a burst that flies apart, steam that rises.
 import * as THREE from 'three';
+import type { Vec } from '../rules/ground.ts';
 import { AIR, air, GLOWS } from './shade.ts';
 import { dice, vec } from './shapes.ts';
 
@@ -133,11 +134,43 @@ export function steam(p: THREE.Vector3): { points: THREE.Points; power: { value:
   };
 }
 
+// Specks that are thrown one by one and fly on by themselves. slows: how much of its speed each loses in a second.
+function specks(count: number, lasts: number, falls: number, slows: number, vertexShader: string, fragmentShader: string): { points: THREE.Points; throws(p: Vec, way: Vec): void; show(dt: number): void } {
+  const at = new Float32Array(count * 3), age = new Float32Array(count).fill(lasts), ways = Array.from({ length: count }, () => vec()), made = points(count, {}, `attribute float aAge; ${vertexShader}`, fragmentShader), { geometry } = made;
+  geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
+  geometry.setAttribute('aAge', new THREE.BufferAttribute(age, 1));
+  let next = 0;
+  made.visible = false;
+  return {
+    points: made,
+    throws({ x, y, z }, way) {
+      const i = next++ % count;
+      age[i] = 0;
+      at.set([x, y, z], i * 3);
+      ways[i]!.set(way.x, way.y, way.z);
+    },
+    show(dt) {
+      made.visible = false;
+      for (let i = 0; i < count; i++) {
+        if (age[i]! >= lasts) continue;
+        made.visible = true;
+        age[i]! += dt;
+        const way = ways[i]!;
+        way.y -= falls * dt;
+        way.multiplyScalar(Math.exp(-slows * dt));
+        at[i * 3]! += way.x * dt;
+        at[i * 3 + 1]! += way.y * dt;
+        at[i * 3 + 2]! += way.z * dt;
+      }
+      if (made.visible) geometry.attributes.position!.needsUpdate = geometry.attributes.aAge!.needsUpdate = true;
+    },
+  };
+}
+
 /** Golden dust that flies up behind something fast. `much`: from 0 to 1. */
 export function dust(): { points: THREE.Points; show(from: THREE.Vector3, v: THREE.Vector3, much: number, dt: number): void } {
-  const COUNT = 130, LASTS = 1.1, { roll } = dice(7), at = new Float32Array(COUNT * 3), age = new Float32Array(COUNT).fill(LASTS), way = Array.from({ length: COUNT }, () => vec());
-  const made = points(COUNT, {}, /* glsl */ `
-    attribute float aAge;
+  const COUNT = 130, LASTS = 1.1, { roll } = dice(7);
+  const { points: made, throws, show } = specks(COUNT, LASTS, 5, 0, /* glsl */ `
     void main() {
       vec4 e = viewMatrix * vec4(position, 1.0);
       float left = 1.0 - aAge / ${LASTS};
@@ -145,32 +178,30 @@ export function dust(): { points: THREE.Points; show(from: THREE.Vector3, v: THR
       gl_Position = projectionMatrix * e;
       gl_PointSize = left <= 0.0 ? 0.0 : min((0.04 + 0.07 * aChance.w) * uPixels / -e.z, uPixels * 0.012); // one close to the eye would be a disc
     }`, 'void main() { gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(1.0, 0.35, length(gl_PointCoord - 0.5) * 2.0)); }');
-  const { geometry } = made;
-  geometry.setAttribute('position', new THREE.BufferAttribute(at, 3));
-  geometry.setAttribute('aAge', new THREE.BufferAttribute(age, 1));
-  let next = 0, due = 0;
-  made.visible = false;
+  let due = 0;
   return {
     points: made,
     show(from, v, much, dt) {
       due = Math.min(due + (much * COUNT * dt) / LASTS, COUNT);
       for (; due >= 1; due--) {
-        const i = next++ % COUNT, back = roll(0, dt); // spread over what the shell has come since the last picture, or it would lie in heaps
-        age[i] = 0;
-        at.set([from.x - v.x * back + roll(-0.7, 0.7), from.y - v.y * back + roll(-0.2, 0.2), from.z - v.z * back + roll(-0.7, 0.7)], i * 3);
-        way[i]!.set(v.x * 0.25 + roll(-1.8, 1.8), roll(1, 4.4), v.z * 0.25 + roll(-1.8, 1.8));
+        const back = roll(0, dt); // spread over what the shell has come since the last picture, or it would lie in heaps
+        throws({ x: from.x - v.x * back + roll(-0.7, 0.7), y: from.y - v.y * back + roll(-0.2, 0.2), z: from.z - v.z * back + roll(-0.7, 0.7) }, { x: v.x * 0.25 + roll(-1.8, 1.8), y: roll(1, 4.4), z: v.z * 0.25 + roll(-1.8, 1.8) });
       }
-      made.visible = false;
-      for (let i = 0; i < COUNT; i++) {
-        if (age[i]! >= LASTS) continue;
-        made.visible = true;
-        age[i]! += dt;
-        way[i]!.y -= 5 * dt;
-        at[i * 3]! += way[i]!.x * dt;
-        at[i * 3 + 1]! += way[i]!.y * dt;
-        at[i * 3 + 2]! += way[i]!.z * dt;
-      }
-      if (made.visible) geometry.attributes.position!.needsUpdate = geometry.attributes.aAge!.needsUpdate = true;
+      show(dt);
     },
   };
+}
+
+/** Fine snow in the air: it hangs there for a moment, spreads, and is gone. It lets through what is behind it, and none is drawn right before the eye. */
+export function powder() {
+  const LASTS = 1.3;
+  return specks(220, LASTS, 3.2, 1.9, /* glsl */ `
+    void main() {
+      vec4 e = viewMatrix * vec4(position, 1.0);
+      float old = aAge / ${LASTS};
+      vec3 light = (night(vec3(0.0, 1.0, 0.0)) * 1.5 + starlight(position, vec3(0.0, 1.0, 0.0), 0.8) * 0.75 + 0.05) * vec3(0.90, 0.96, 1.05);
+      vC = vec4(min(light, vec3(1.1)), (1.0 - old) * (0.28 + 0.40 * aChance.x) * smoothstep(1.2, 3.0, -e.z) * clearOf(position));
+      gl_Position = projectionMatrix * e;
+      gl_PointSize = old >= 1.0 ? 0.0 : (0.10 + 0.24 * aChance.w * aChance.w + 0.40 * old) * uPixels / -e.z;
+    }`, 'void main() { float k = max(1.0 - length(gl_PointCoord - 0.5) * 2.0, 0.0); gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.0, 0.7, k)); }');
 }

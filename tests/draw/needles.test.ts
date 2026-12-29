@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createLamps } from '../../src/draw/lamps.ts';
 import { createNeedles, detail, type FrondKind } from '../../src/draw/needles.ts';
+import { createSway } from '../../src/draw/sway.ts';
 import { air } from '../../src/draw/shade.ts';
 import { vec } from '../../src/draw/shapes.ts';
 
 // Forty groups of three twigs in a row, 6 metres apart, and what is drawn of them from one point.
 function forest() {
-  const needles = createNeedles(createLamps()), root = new THREE.Group();
+  const needles = createNeedles(createLamps(), createSway()), root = new THREE.Group();
   for (let i = 0; i < 40; i++) {
     const kind: FrondKind = i % 2 ? 'near' : 'far';
     root.add(needles.plant([0, 1, 2].map((k) => ({ p: vec(i * 6, k, 0), way: vec(0, 0, 1), size: 4, frost: 0 })), kind)!);

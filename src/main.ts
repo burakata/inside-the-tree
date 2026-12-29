@@ -19,6 +19,7 @@ import { languageOf, words } from './screens/language.ts';
 import { createMap } from './screens/map.ts';
 import { createSledge } from './sledge.ts';
 import { createSound } from './sound/notes.ts';
+import { createTouch } from './touch.ts';
 
 const language = languageOf(navigator.language);
 document.documentElement.lang = language;
@@ -49,7 +50,7 @@ function start(renderer: THREE.WebGLRenderer) {
   const map = createMap(place, words(language).map, turnMap);
   const wayTo = paths(ground), goal = createGoal(place, wayTo); // one for all, so that the map, the robin and the key never point to different places
   const doors = createKeeper({ place, star, progress, view, sound });
-  const companion = createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
+  const companion = createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }, players), sledge = createSledge({ place, star, progress, view, world, sound }), touch = createTouch({ place, star, view, world, sound }), awake = createAwake();
   view.waits.push(row(place.roofs[1]!, ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-10)!));
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
@@ -113,6 +114,7 @@ function start(renderer: THREE.WebGLRenderer) {
     }
     sound.moves(events);
     const helper = companion.step({ ...does, lit, watching: since < ends, rides: riding, child: away ? world.child : null }, dt);
+    touch.step({ events, rides: riding, robin: companion.robin }, dt);
     world.show(star, spot, progress, since, away, events, helper, sledge.now, dt);
     world.draw(view.camera);
     document.body.dataset.ready = '';

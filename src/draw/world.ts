@@ -7,8 +7,9 @@ import type { Box } from '../rules/robin.ts';
 import type { Star, StarEvent } from '../rules/star.ts';
 import { onGarland } from '../rules/ride.ts';
 import { canGive, points, type Progress } from '../rules/wishes.ts';
-import { createBaubles } from './baubles.ts';
+import { createBaubles, type Baubles } from './baubles.ts';
 import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
+import { calm } from './calm.ts';
 import { createCookies } from './cookies.ts';
 import { createDoors } from './doors.ts';
 import { createFlight, type Flight } from './flight.ts';
@@ -28,6 +29,8 @@ import { createSledge, type Ridden } from './sledge.ts';
 import { steam } from './spark.ts';
 import { createStar } from './star.ts';
 import { createThings, type Helper } from './things.ts';
+import { createSway } from './sway.ts';
+import { createTouch, type Now } from './touch.ts';
 import { createTown } from './town.ts';
 import { createTracks } from './tracks.ts';
 import { COLOURS, createTree } from './tree.ts';
@@ -39,6 +42,8 @@ export type World = {
   hat: THREE.Vector3; // the top of the star's hat
   // `since`: seconds since the big wish came true. `away`: how far the view has left the star for the child, from 0 to 1.
   show(star: Star, spot: Spot | null, progress: Progress, since: number, away: number, events: StarEvent[], helper: Helper, ridden: Ridden, dt: number): void;
+  baubles: Baubles['small']; // those that can be touched
+  touched(now: Now, dt: number): void; // what the star and the robin have touched, and how all of it swings
   roll(): number; // how far the shell is tilted to its right
   rush: { value: number }; // how much the picture streams past, from 0 to 1
   child: THREE.Vector3; // where the child is that the view may follow
@@ -75,7 +80,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), doors = createDoors(place, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds, ...doors.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
+  const life = createLife(place, trip, lamps), sway = createSway(calm), needles = createNeedles(lamps, sway), sledge = createSledge(ride, lamps), doors = createDoors(place, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds, ...doors.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree), touch = createTouch(place, baubles, needles, sway, lamps);
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), tinsel = createTinsel(ride, COLOURS, lamps, needles), hat = vec();
   roofs.build();
   life.build();
@@ -86,9 +91,11 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   put(garland.build(lamps));
   put(town.build(), cookies.build(), baubles.build(lamps));
   for (const twigs of ways.twigs()) {
-    const group = needles.plant(twigs, 'close');
+    const group = needles.plant(twigs, 'close', 'beside');
     if (group) put(group);
   }
+  touch.build();
+  put(touch.root);
   const work = players === 2 ? createHigh(place, COLOURS, lamps, needles) : null; // the second player's
   if (work) put(work.root);
   scene.add(needles.gather()); // before the room, whose own needles are only painted once
@@ -124,6 +131,8 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
     asks: (camera) => life.asks(camera) ?? sledge.asks(camera), // never both: the mouse is far from the child
     robin,
     hat,
+    baubles: baubles.small,
+    touched: touch.show,
     roll: () => sledge.roll,
     rush: post.rush,
     show(who, spot, progress, since, away, events, helper, ridden, dt) {
@@ -164,7 +173,7 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
       town.hide(camera.position, air.uStar.value);
       roofs.hide(camera.position, air.uStar.value);
       cookies.hide(camera.position, air.uStar.value);
-      baubles.reflect(renderer, scene, camera, [star.root, robin.root]);
+      baubles.reflect(renderer, scene, camera, [star.root, robin.root, touch.root]);
       renderer.setRenderTarget(post.target);
       if (first) paintHidden(renderer, scene, camera);
       first = false;
