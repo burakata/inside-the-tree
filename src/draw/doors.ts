@@ -22,7 +22,7 @@ export type Doors = {
   show(progress: Progress, star: Star, dt: number): void;
 };
 
-type One = { door: Door; scene: Scene; room: Puppets; frame: THREE.Matrix4; middle: THREE.Vector3; light: Light; since: number; open: number; near: number }; // since: seconds since it was opened, less than 0 before. open: how far, 1 is all the way. near: whether the star is, eased
+type One = { door: Door; scene: Scene; room: Puppets; frame: THREE.Matrix4; middle: THREE.Vector3; light: Light; since: number; open: number; near: number; posed: boolean }; // since: seconds since it was opened, less than 0 before. open: how far, 1 is all the way. near: whether the star is, eased. posed: whether everybody in it is in their place
 
 const R = 1.25, FRONT = 0.9, TALL = 2.5, WIDE = 1.3, HIGH = 1.6; // the log, how far in front of its middle the door is, and the hole for the door
 const COLOURS = ['#a9322a', '#2f6f4e', '#2c4f86', '#7d3a5c', '#b3541e']; // of the doors
@@ -36,7 +36,7 @@ export function createDoors(place: Place, lamps: Lamps): Doors {
     const room = createPuppets([leaf(door.n, COLOURS[i % COLOURS.length]!), seam(), walls(scene), ...scene.parts], vec(0, FLOOR + 1.3, 0.42));
     room.mesh.applyMatrix4(frame);
     root.add(room.mesh);
-    return { door, scene, room, frame, middle: vec(0, FLOOR + 0.8, FRONT).applyMatrix4(frame), light: { p: vec(0, 1.5, FRONT + 1.5).applyMatrix4(frame), colour: vec(), power: 0 }, since: -1, open: 0, near: 0 };
+    return { door, scene, room, frame, middle: vec(0, FLOOR + 0.8, FRONT).applyMatrix4(frame), light: { p: vec(0, 1.5, FRONT + 1.5).applyMatrix4(frame), colour: vec(), power: 0 }, since: -1, open: 0, near: 0, posed: false };
   });
 
   return {
@@ -69,10 +69,12 @@ export function createDoors(place: Place, lamps: Lamps): Doors {
         if (!room.mesh.visible) continue;
         lamps.now(middle, room.lamp);
         room.on.value = isOpen ? lerp(0.45, 1.15, smoothstep(it.since, 0, 0.6)) : 0.4 + 0.12 * Math.sin(time * 2 + door.n) + 0.3 * peeps;
-        room.pose(0, [-WIDE / 2 + 0.03, FLOOR, FRONT - 0.03], [0, -it.open * OPENS, 0]);
+        const clears = smoothstep(it.open, 0.25, 0.8); // its hinges take it out past the cane, or it would cut the cane in two
+        room.pose(0, [-WIDE / 2 + 0.03 - 0.2 * clears, FLOOR, FRONT - 0.03 + 0.12 * clears], [0, -it.open * OPENS, 0]);
         room.pose(1, [0, FLOOR, FRONT - 0.09], [0, 0, 0], isOpen || peeps > 0.02 ? 0 : 1);
         room.pose(2, [0, 0, 0]);
-        if (away < MOVES || first) scene.move((i, ...more) => room.pose(3 + i, ...more), time, it.since);
+        if (away < MOVES || !it.posed) scene.move((i, ...more) => room.pose(3 + i, ...more), time, it.since);
+        it.posed = true;
       }
     },
   };
@@ -90,7 +92,7 @@ function log({ high, n }: Door): THREE.BufferGeometry {
     const ridge = 0.1 * (noise3(s * 4 + n, y * 0.7, c * 4 + 9) - 0.5) + (wide > 1 ? (wide - 1) * 0.5 * Math.sin(turn * 5 + n) : 0), edge = j === 0 || j === ROUND;
     const r = R * (edge ? 1 : wide + ridge);
     position.push(s * r, y, high && wide < 1 ? Math.min(c * r, FRONT - 0.04) : c * r);
-    uv.push((j / ROUND) * 9, y * 3);
+    uv.push((j / ROUND) * 5, y * 1.6);
   }
   return paint(shape(position, uv, gridIndex(rings.length, ROUND)), '#fff');
 }
@@ -101,7 +103,7 @@ function outside(high: boolean): Parts {
   const front = new THREE.Shape([[-half, foot], [half, foot], [half, TALL], [-half, TALL]].map(([x, y]) => new THREE.Vector2(x, y)));
   front.holes.push(new THREE.Path(arch(WIDE, HIGH).getPoints(12).map((p) => p.add(new THREE.Vector2(0, FLOOR)))));
   const g = new THREE.ExtrudeGeometry(front, { depth: 0.1, bevelEnabled: false }).translate(0, 0, FRONT - 0.1);
-  const cane = new THREE.CatmullRomCurve3(archLine(WIDE + 0.14, HIGH + 0.07));
+  const cane = new THREE.CatmullRomCurve3([...archLine(WIDE + 0.14, HIGH + 0.07), vec(-WIDE / 2 - 0.07, 0, 0)], false, 'catmullrom', 0.2);
   const snow = [cap(), pillow(WIDE + 0.42, 0.15, 0.36, 0, FLOOR - 0.02, FRONT + 0.17)];
   const drops = Array.from({ length: 11 }, (_, i) => {
     const turn = -1.25 + (i / 10) * 2.5, long = 0.12 + 0.22 * Math.abs(Math.sin(i * 2.3 + 1));

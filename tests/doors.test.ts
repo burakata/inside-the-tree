@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createKeeper } from '../src/doors.ts';
-import { createView, follow, inTheWorld, onPicture, rejoin, resize, settle } from '../src/draw/view.ts';
+import { createView, follow, inTheWorld, lookAround, onPicture, rejoin, resize, settle } from '../src/draw/view.ts';
 import { cookieBough } from '../src/places/cookie-bough.ts';
 import { doorAt } from '../src/rules/doors.ts';
 import { spotAt, type Vec } from '../src/rules/ground.ts';
@@ -74,16 +74,16 @@ test('the high door is seen from in front, wherever the star is', () => {
 
 test('a door opens once, and then the key is free again', () => {
   const { keeper, progress, heard, during } = begin(places(8)[0]!);
-  assert.equal(keeper.helps(), true);
+  assert.ok(keeper.closed());
   assert.equal(keeper.unlock(), true);
-  assert.equal(keeper.helps(), false);
+  assert.equal(keeper.closed(), null);
   assert.equal(keeper.unlock(), false);
   keeper.open(8);
   during(1);
   assert.deepEqual(progress, { ...fresh(), doors: [8] });
   assert.deepEqual(heard, ['door 8']);
   const elsewhere = begin(cookieBough.start);
-  assert.equal(elsewhere.keeper.helps() || elsewhere.keeper.unlock(), false);
+  assert.equal(elsewhere.keeper.closed() || elsewhere.keeper.unlock(), false);
 });
 
 test('whoever walks on has the usual view back, and whoever turns to the door again looks in again', () => {
@@ -106,12 +106,63 @@ test('whoever walks on has the usual view back, and whoever turns to the door ag
 });
 
 test('a door that is opened on the way is looked into only when the star stands still', () => {
-  const { view, keeper, during } = begin(places(17)[0]!);
+  const all = places(17), { star, view, keeper, during } = begin(all[Math.floor(all.length / 2)]!);
   keeper.unlock();
   during(0.4, FORWARD);
+  assert.equal(doorAt(doors, star.p)?.n, 17, 'it is still there');
   assert.equal(view.looksIn, false);
   during(0.1);
   assert.equal(view.looksIn, true);
+});
+
+// Found in review: for three seconds after it had opened, the view flew back to a door that the star had left.
+test('whoever has walked on from a door is not called back to it, however soon they stop', () => {
+  for (const { n } of doors.filter(({ high }) => !high)) for (const waits of [0, 0.7]) for (const walks of [1, 1.5, 2, 2.5]) for (const size of SIZES) {
+    const { view, keeper, star, during } = begin(places(n)[0]!, size);
+    keeper.unlock();
+    if (waits) during(waits);
+    during(walks, FORWARD);
+    const left = doorAt(doors, star.p)?.n !== n;
+    during(0.3);
+    if (left || waits) assert.equal(view.looksIn, false, `door ${n}, ${walks} s on after ${waits} s`);
+  }
+});
+
+test('whoever has walked on from the high door is not called back to it either', () => {
+  const high = doors.find((it) => it.high)!, { view, keeper, during } = begin(cookieBough.ground.ways.find(({ id }) => id === 'roof-twig')!.points.at(-10)!);
+  keeper.open(high.n);
+  during(0.5);
+  assert.equal(view.looksIn, true);
+  during(0.5, FORWARD);
+  during(0.5);
+  assert.equal(view.looksIn, false);
+});
+
+// Found in review: it did nothing that could be seen, and then the star walked off to where the view had been turned.
+test('looking round by hand while the view looks in changes nothing for later', () => {
+  const { view, keeper, during } = begin(places(3)[0]!), before = { ...view.look };
+  keeper.unlock();
+  during(1);
+  lookAround(view, 500, 120);
+  assert.deepEqual(view.look, before);
+  during(1, FORWARD);
+  lookAround(view, 500, 0);
+  assert.notDeepEqual(view.look, before);
+});
+
+// Found in review: it turned its back on the door while it stepped away from it.
+test('the star keeps its eyes on the door while it steps back', () => {
+  for (const { n, at } of doors.filter(({ high }) => !high)) {
+    const near = by(door(n), 0, 0, 1.6), far = (p: Vec) => Math.hypot(p.x - near.x, p.z - near.z), p = places(n).sort((a, b) => far(a) - far(b))[0]!, { star, keeper, during } = begin(p);
+    star.face = Math.atan2(at.x - p.x, at.z - p.z);
+    keeper.unlock();
+    for (let i = 0; i < 60; i++) {
+      during(STEP);
+      const off = Math.atan2(at.x - star.p.x, at.z - star.p.z) - star.face;
+      assert.ok(Math.cos(off) > 0.8, `door ${n}: turned ${((Math.acos(Math.cos(off)) * 180) / Math.PI).toFixed(0)} degrees away`);
+    }
+    assert.ok(Math.hypot(star.p.x - p.x, star.p.z - p.z) > 0.5, 'it steps back');
+  }
 });
 
 test('the view leaves the door at once when it is needed elsewhere, and a new size of the window does no harm', () => {

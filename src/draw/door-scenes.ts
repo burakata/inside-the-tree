@@ -106,10 +106,10 @@ function snail(): Scene {
   const body = join([
     ...coil.map((g) => g.translate(-0.27, FLOOR + 0.44, 0.02)),
     curve(SKIN, [[-0.66, FLOOR + 0.03, 0.05], [-0.4, FLOOR + 0.08, 0.05], [-0.1, FLOOR + 0.09, 0.06], [0.02, FLOOR + 0.2, 0.08]], 0.085),
-    ball(SKIN, [0.42, 0.06, 0.13], [-0.27, FLOOR + 0.05, 0.05]),
+    ball(SKIN, [0.42, 0.06, 0.13], [-0.27, FLOOR + 0.05, 0.05]), ball(SKIN, [0.1, 0.1, 0.1], [0.03, FLOOR + 0.2, 0.09]), // where its neck grows out of it
   ]);
   const R = 0.135, neck = curve(SKIN, [[0, -0.36, -0.02], [0.03, -0.2, 0], [0, 0, 0]], 0.088);
-  const head = join([neck, ball(SKIN, [R, R, R], [0, 0, 0]), ...face(R).map((g) => g.rotateY(0.45)), ...[-1, 1].flatMap((side) => [
+  const head = join([neck, ball(SKIN, [0.088, 0.088, 0.088], [0, -0.36, -0.02]), ball(SKIN, [R, R, R], [0, 0, 0]), ...face(R).map((g) => g.rotateY(0.45)), ...[-1, 1].flatMap((side) => [
     curve(SKIN, [[side * 0.05, 0.1, 0], [side * 0.075, 0.2, 0], [side * 0.1, 0.27, 0.03]], 0.02), ball(CREAM, [0.036, 0.036, 0.036], [side * 0.1, 0.29, 0.03], 0.3), ball(INK, [0.019, 0.022, 0.012], [side * 0.1 + 0.008, 0.292, 0.063], 1),
   ]), curve(RED, [[-0.09, -0.16, 0.07], [0, -0.19, 0.11], [0.1, -0.16, 0.06], [0.03, -0.17, -0.09], [-0.09, -0.16, -0.02], [-0.09, -0.16, 0.07]], 0.036)]);
   const box = join([

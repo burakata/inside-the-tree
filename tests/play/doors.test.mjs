@@ -101,7 +101,7 @@ const TWIG = ground.ways.find((way) => way.id === 'roof-twig').points.at(-10);
 test('the second player opens the high door with the robin, and the star may press its key at the same time', async (t) => {
   const g = await open(t, '?test&players=2', TWIG, roofs[1].at), { page, errors, frames, until, now } = g, { keyboard } = page, held = new Set();
   await frames(30);
-  assert.deepEqual((await now()).doors, [], 'it opens only when it is flown there');
+  assert.deepEqual((await now()).doors, [], 'it is shut');
   await fly(g, async (x, y) => {
     const want = new Set([...(x ? [x > 0 ? 'ArrowRight' : 'ArrowLeft'] : []), ...(y ? [y > 0 ? 'ArrowUp' : 'ArrowDown'] : [])]);
     for (const key of [...held]) if (!want.has(key)) { await keyboard.up(key); held.delete(key); }

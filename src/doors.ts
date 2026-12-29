@@ -11,7 +11,7 @@ type Game = { place: Place; star: Star; progress: Progress; view: View; sound: S
 export type Keeper = {
   /** The star takes the one button. True if that has opened a door. */
   unlock(): boolean;
-  helps(): boolean; // whether it would
+  closed(): Door | null; // the one it would open
   open(n: number): void; // somebody opens this one from wherever they are
   backs(): { x: number; z: number } | null; // where the star steps back to while it looks in from too near: a door swings outwards
   /** `walks`: a direction is held. `busy`: the view is needed elsewhere. */
@@ -26,7 +26,7 @@ const MIDDLE = 1.08, FRONT = 0.9; // where what is behind a door is seen: above 
 const BEAT = 0.5; // seconds from one note of the carol to the next
 
 export function createKeeper({ place: { doors }, star, progress, view, sound }: Game): Keeper {
-  let looks: Door | null = null, side: 1 | -1 = 1, last: Door | null = null, since = LATELY, still = 0, sung = 0; // last: the one that was opened last, `since` seconds ago
+  let looks: Door | null = null, side: 1 | -1 = 1, last: Door | null = null, since = LATELY, still = 0, sung = 0, face = 0; // last: the one that was opened last, `since` seconds ago, until somebody walks on from it. face: where the star looks meanwhile
   const closed = () => {
     const door = doorAt(doors, star.p);
     return door && !progress.doors.includes(door.n) ? door : null;
@@ -36,14 +36,15 @@ export function createKeeper({ place: { doors }, star, progress, view, sound }: 
     [last, since] = [doors.find((door) => door.n === n)!, 0];
     sound.door(n);
   };
-  const turnFor = ({ at }: Door) => Math.atan2(at.x - star.p.x, at.z - star.p.z) - star.face;
+  const turnFor = ({ at }: Door, from: number) => Math.atan2(at.x - star.p.x, at.z - star.p.z) - from;
   const away = ({ at }: Door) => Math.hypot(star.p.x - at.x, star.p.y - at.y, star.p.z - at.z);
 
   // What the star would like to see now: the door that has just been opened, or an open one it stands at.
   function wanted(): Door | null {
-    if (last && since < LATELY && away(last) < LEAVES) return last;
-    const door = still > STANDS ? doorAt(doors, star.p) ?? bumps(doors, star) : null;
-    return door && progress.doors.includes(door.n) && Math.cos(turnFor(door)) > TOWARDS ? door : null;
+    const here = doorAt(doors, star.p);
+    if (last && since < LATELY && (last.high ? away(last) < LEAVES : here === last)) return last;
+    const door = still > STANDS ? here ?? bumps(doors, star) : null;
+    return door && progress.doors.includes(door.n) && Math.cos(turnFor(door, star.face)) > TOWARDS ? door : null;
   }
 
   return {
@@ -52,7 +53,7 @@ export function createKeeper({ place: { doors }, star, progress, view, sound }: 
       if (door) open(door.n);
       return !!door;
     },
-    helps: () => closed() !== null,
+    closed,
     open,
     backs() {
       if (!looks || looks.high) return null;
@@ -64,20 +65,23 @@ export function createKeeper({ place: { doors }, star, progress, view, sound }: 
       still = walks ? 0 : still + dt;
       const touched = busy ? null : bumps(doors, star);
       if (touched) open(touched.n);
-      if (walks || busy || (looks && away(looks) > LEAVES)) looks = null;
-      else if (!looks) {
+      if (walks || busy || (looks && away(looks) > LEAVES)) {
+        if (looks) last = null;
+        looks = null;
+      } else if (!looks) {
         looks = wanted();
-        sung = 0;
+        [sung, face] = [0, star.face];
         if (looks) side = Math.sin(Math.atan2(star.p.x - looks.at.x, star.p.z - looks.at.z) - looks.faces) < 0 ? -1 : 1;
       }
       if (!looks) {
         view.looksIn = false;
         return;
       }
-      const { at, faces, n, high } = looks, off = turnFor(looks);
+      const { at, faces, n, high } = looks, off = turnFor(looks, face);
       view.looksIn = true;
       view.peep = { at: { x: at.x + Math.sin(faces) * FRONT, y: at.y + MIDDLE, z: at.z + Math.cos(faces) * FRONT }, faces, side, ...(high && { high }) };
-      if (!high) star.face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-6 * dt)); // the star looks in as well
+      face += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-6 * dt));
+      if (!high) star.face = face; // the star looks in as well, also while it steps back
       const before = Math.floor(sung / BEAT);
       sung += dt;
       if (n === CHOIR && Math.floor(sung / BEAT) > before) sound.sings(before);

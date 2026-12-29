@@ -225,6 +225,7 @@ export function fromPicture(camera: THREE.PerspectiveCamera, x: number, y: numbe
 }
 
 export function lookAround(view: View, x: number, y: number): void {
+  if (view.looksIn) return; // nothing of it would be seen, and then the star would walk off to where the view had been turned
   view.look.x = turnTo(0, view.look.x - x * 0.005, 1); // at most half a turn, so that it never unwinds in circles
   view.look.y = clamp(view.look.y + y * 0.004, -0.24, 0.95); // any lower and the eye would be under the snow
 }

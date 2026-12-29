@@ -29,7 +29,7 @@ export type Companion = {
 };
 type Game = {
   place: Place; star: Star; progress: Progress; view: View; world: World; sound: Sound;
-  doors: Pick<Keeper, 'open' | 'helps'>; // the little doors: the robin opens the high one, and the star's key those below
+  doors: Pick<Keeper, 'open' | 'closed'>; // the little doors: the robin opens the high one, and the star's key those below
   wayTo(from: Vec, to: Vec): Vec[]; goal(progress: Progress, from: Vec): Goal; // ways to walk, and the one place to go to now
 };
 
@@ -58,13 +58,14 @@ export function createCompanion({ place, star, progress, view, world, sound, doo
       if (forward || now.rides) bird.enough(); // on a ride it does not go on showing the way from before
       // Whoever stands where the key helps and does not press it is shown it. With two players the robin stays where it is flown.
       // A little door is nobody's goal: there the key is shown and nothing else.
-      const wished = helps(), opens = () => asks !== 'enter' && doors.helps();
-      const lingers = stepLinger(linger, (wished || opens()) && !now.watching && !now.rides, dt) && !bird.asks;
-      if (lingers && (robin || !wished)) bird.ask(wished ? helps : opens);
+      const wished = helps(), door = doors.closed(), opens = () => asks !== 'enter' && doors.closed() !== null;
+      const lingers = stepLinger(linger, (wished || (opens() && !bird.leads)) && !now.watching && !now.rides, dt) && !bird.asks;
+      if (lingers && (robin || !wished)) bird.ask(wished ? helps : opens, wished ? null : door!.at);
       if (!robin) {
         if (lingers && wished) call(true);
         if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides || view.looksIn }, dt) && !been) call(true);
-        if (bird.beside(view.camera, star, world.hat, now.child, dt)) sound.chirp();
+        const { peep, looksIn } = view;
+        if (bird.beside(view.camera, star, world.hat, now.child ?? (looksIn && peep?.high ? peep.at : null), dt)) sound.chirp(); // beside the high door it would hover in front of who lives there
       }
       return { ...helper, beak: bird.beak, near: bird.near };
     },
