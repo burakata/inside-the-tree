@@ -16,16 +16,17 @@ export type Flight = {
   root: THREE.Group;
   beak: THREE.Vector3; // where it holds what it carries
   near: number; // how much smaller it is drawn than it is, see `Pose`
-  asks: boolean; // whether it shows the key just now
+  asks: boolean; leads: boolean; // whether it shows the key just now, or the way
   pad: boolean; // the star's player holds a controller, so the key shown is one of its buttons
   /** With two players. `deep`: how deep in the picture the thing is that it has been sent to, or null. */
   steered(camera: THREE.PerspectiveCamera, robin: Robin, deep: number | null, star: Star, dt: number): void;
-  /** With one player. `child`: whom it goes along with instead while the view does. True when it has come to where it shows the way. */
-  beside(camera: THREE.PerspectiveCamera, star: Star, hat: THREE.Vector3, child: THREE.Vector3 | null, dt: number): boolean;
+  /** With one player. `child`: whom, or which door, it stays beside instead while the view does. True when it has come to where it shows the way. */
+  beside(camera: THREE.PerspectiveCamera, star: Star, hat: THREE.Vector3, child: Vec | null, dt: number): boolean;
   sing(): void;
   /** Shows the way along `path`. `helps` says whether the one key helps where the star is just then: while it does, the robin stays and shows it. */
   lead(path: THREE.Vector3[], helps: () => boolean): void;
-  ask(helps: () => boolean): void; // shows the key alone, and leads nowhere
+  /** Shows the key alone, on the side of the star where `at` is not, and leads nowhere. */
+  ask(helps: () => boolean, at: Vec | null): void;
   enough(): void; // that has been done
 };
 
@@ -37,6 +38,9 @@ const BESIDE = 0.45; // half heights of the picture between it and the star whil
 const PATIENCE = 0.9, LOST = 14; // seconds the star stands still before it sits down, and metres after which it no longer flies back but is there
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
+
+/** How much larger than usual it is on the picture: at a door the view narrows. */
+export const largeAt = ({ fov }: THREE.PerspectiveCamera): number => Math.max(1, Math.tan((55 * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360));
 
 /** How far out on the picture it may be flown, so that all of it is seen, and not behind the button in the `corner`. */
 export function roomFor({ aspect, fov }: THREE.PerspectiveCamera, corner: Box): Room {
@@ -50,7 +54,7 @@ export function createFlight(lamps: Lamps): Flight {
   const pose: Pose = { p, eye: air.uEye.value, near: 1, turn: 0, dive: 0, look: 0, wing: 0, fold: 0, sing: 0, lamp };
   let before: { x: number; y: number } | null = null; // where it was on the picture
   let beat = 0, song = 9, side = -1, depth = HERE, far = HERE; // side: 1 when it flies to the right on the picture. far: how deep in the picture it is, on its way to `depth`
-  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps = () => false;
+  let path: THREE.Vector3[] = [], shown = SHOWS, arrived = true, helps = () => false, about: Vec | null = null; // about: what the key is for, when it is shown alone
   let still = 0, sits = false, rest = 0, wants = 0, hop = 9, beside = 1; // beside: on which side of the star it shows something, 1 for the right
   root.add(bird.root, sparks.points, press.mesh, glow.mesh);
 
@@ -59,6 +63,7 @@ export function createFlight(lamps: Lamps): Flight {
     beak: bird.beak,
     near: 1,
     asks: false,
+    leads: false,
     pad: false,
 
     steered(camera, robin, deep, star, dt) {
@@ -80,10 +85,11 @@ export function createFlight(lamps: Lamps): Flight {
     },
 
     beside(camera, star, hat, child, dt) {
-      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS;
+      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS && path.length > 0;
       still = speed > 0.4 || star.air ? 0 : still + dt;
       const f = camera.getWorldDirection(way).setY(0).normalize(), ahead = Math.atan2(f.x, f.z);
-      const goal = over.set(star.p.x - f.z * 1.25 + f.x * 0.4, star.p.y + 1.95, star.p.z + f.x * 1.25 + f.z * 0.4), sit = still > PATIENCE && !leads && !child;
+      const right = flight.asks && about && (about.z - star.p.z) * f.x > (about.x - star.p.x) * f.z ? -1.25 : 1.25; // metres to the right of the star, or it would hide what the key is for
+      const goal = over.set(star.p.x - f.z * right + f.x * 0.4, star.p.y + 1.95, star.p.z + f.x * right + f.z * 0.4), sit = still > PATIENCE && !leads && !child && !flight.asks;
       if (child) goal.set(child.x - f.z * 1.6, child.y + 1.5, child.z + f.x * 1.6);
       else if (leads) goal.copy(spot(star, f));
       else if (sit) goal.copy(hat).setY(hat.y + bird.feet);
@@ -120,10 +126,10 @@ export function createFlight(lamps: Lamps): Flight {
 
     sing: () => { song = 0; },
     lead(along, key) {
-      [path, helps, shown, arrived] = [along, key, 0, false];
+      [path, helps, about, shown, arrived] = [along, key, null, 0, false];
       sparks.along([p.clone(), ...cut(along, 1.5, SEEN)], lengthOf(along) <= SEEN);
     },
-    ask(key) { [helps, shown, arrived] = [key, 0, true]; },
+    ask(key, at) { [path, helps, about, shown, arrived] = [[], key, at, 0, true]; },
     enough: () => { shown = SHOWS; },
   };
   return flight;
@@ -186,6 +192,7 @@ export function createFlight(lamps: Lamps): Flight {
     const near = deep > IN_FRONT ? IN_FRONT / deep : 1;
     song += dt;
     flight.asks = shown < SHOWS && helps();
+    flight.leads = shown < SHOWS && path.length > 0;
     shown = flight.asks ? Math.min(shown + dt, SHOWS / 2) : shown + dt;
     pose.sing = song < SONG ? Math.abs(Math.sin((song / SONG) * Math.PI * 3)) : 0;
     pose.near = flight.near = near;

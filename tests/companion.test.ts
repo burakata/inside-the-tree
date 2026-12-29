@@ -22,7 +22,7 @@ import type { Sound } from '../src/sound/notes.ts';
 
 const anything: unknown = new Proxy(() => anything, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything), set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => anything }) }, window: { matchMedia: () => ({ matches: false }) } });
-const [{ createCompanion }, { createFlight }, { createLife }, { createSledge }] = await Promise.all([import('../src/companion.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts'), import('../src/draw/sledge.ts')]);
+const [{ createCompanion }, { createKeeper }, { createFlight }, { createLife }, { createSledge }] = await Promise.all([import('../src/companion.ts'), import('../src/doors.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts'), import('../src/draw/sledge.ts')]);
 
 const { ground, mainLength, oven, residents: [child] } = cookieBough, trip = errand(ground, mainLength, child!.at, oven.at), place = { ...cookieBough, things: lying(cookieBough.things, 2) }, wayTo = paths(ground);
 const lamps = { add: () => {}, now: (_: unknown, into?: THREE.Vector3) => into?.set(0, 0, 0) } as unknown as Lamps;
@@ -30,12 +30,12 @@ const sound = anything as Sound, STEP = 1 / 30;
 const STILL: Hand = { walk: { x: 0, y: 0 }, jump: false, floats: false, act: false, pad: false };
 const PHONE = [390, 844], ACROSS = [736, 414], DESKTOP = [1280, 720], SIZES = [PHONE, ACROSS, DESKTOP] as const;
 
-function begin([wide, high]: readonly number[], p: Vec) {
-  const star = newStar(p), progress = fresh(), view = createView([], child!.at), robin = createFlight(lamps), life = createLife(place, trip, lamps), sledge = createSledge(place.ride, lamps), dare = newDare(), shell = place.ride.points[0]!;
+function begin([wide, high]: readonly number[], p: Vec, players: 1 | 2 = 2, face = 0) {
+  const star = { ...newStar(p), face }, progress = fresh(), view = createView([], child!.at), robin = createFlight(lamps), life = createLife(place, trip, lamps), sledge = createSledge(place.ride, lamps), dare = newDare(), shell = place.ride.points[0]!;
   resize(view, wide!, high!);
   settle(view, ground, star);
   const { camera } = view, world = { robin, hat: new THREE.Vector3(), asks: (at: THREE.PerspectiveCamera) => life.asks(at) ?? sledge.asks(at) } as unknown as World;
-  const goal = createGoal(place, wayTo), companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, 2);
+  const goal = createGoal(place, wayTo), doors = createKeeper({ place, star, progress, view, sound }), companion = createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }, players);
   // Where the map's button is: 48 large, 16 from the upper right corner.
   const button: Box = { left: (wide! - 128) / high!, right: (wide! - 32) / high!, low: 1 - 128 / high!, high: 1 - 32 / high! };
   companion.corner = { ...button, right: wide! / high!, high: 1 };
@@ -48,7 +48,7 @@ function begin([wide, high]: readonly number[], p: Vec) {
     sledge.show({ riding: null, foot: false, dare, asks: false, pad: false }, star, camera.position, STEP);
     companion.step({ star: STILL, robin: { ...STILL, ...hand }, lit: false, watching: false, rides: false, child: null }, STEP);
   };
-  return { star, goal, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, dare, bubble: life.root.children.at(-1) as THREE.Mesh, mouse: sledge.root.children[1] as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
+  return { star, goal, doors, flight: robin, robin: companion.robin!, progress, view, camera, button, bird: robin.root.children[0]!, dare, bubble: life.root.children.at(-1) as THREE.Mesh, mouse: sledge.root.children[1] as THREE.Mesh, paper: robin.root.getObjectByName('arrows')!, step, during: (seconds: number, hand?: Partial<Hand>) => { for (let t = 0; t < seconds; t += STEP) step(hand); } };
 }
 
 // In half heights of the picture, from its middle: all that is drawn of the bird, and a paper that faces the eye.
@@ -87,6 +87,136 @@ for (const size of SIZES) {
     assert.ok(nearest < 0.3, `it is kept ${nearest.toFixed(2)} away from the corner`);
   });
 }
+
+// Seen while playing: it hovered in front of the number while it showed the key.
+test('with one player the robin leaves the door free while it shows the key that opens it', () => {
+  const stood = new Set<number>();
+  for (const size of SIZES) for (const { n, at, faces, high } of place.doors) {
+    if (high) continue;
+    const by = (across: number, up: number, out: number): Vec => ({ x: at.x + Math.sin(faces) * out + Math.cos(faces) * across, y: at.y + up, z: at.z + Math.cos(faces) * out - Math.sin(faces) * across });
+    for (const across of [-1.5, 0, 1.5]) for (const turned of [-0.8, 0.8]) {
+      const spot = by(across, 0, 3.6), snow = spotAt(ground, spot);
+      if (!snow) continue;
+      stood.add(n);
+      const { robin, view, camera, bird, during } = begin(size, { ...spot, y: snow.y }, 1, Math.atan2(at.x - spot.x, at.z - spot.z) + turned);
+      during(4);
+      assert.equal(robin, null);
+      const corners = [by(-0.6, 0.1, 0.9), by(0.6, 0.1, 0.9), by(-0.6, 1.9, 0.9), by(0.6, 1.9, 0.9)].map((p) => onPicture(camera, p)), xs = corners.map(({ x }) => x * view.camera.aspect), ys = corners.map(({ y }) => y);
+      const door = { left: Math.min(...xs), right: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) }, hides = over(drawn(camera, bird), door) / ((door.right - door.left) * (door.high - door.low));
+      assert.ok(hides < 0.1, `it hides ${(hides * 100).toFixed(0)} % of door ${n}, ${size.join(' by ')}, ${across} m to the side, turned by ${turned}`);
+    }
+  }
+  assert.equal(stood.size, 4);
+});
+
+// Found in review: the picture of the key took the place of the way after a single step.
+test('whoever stands at a shut door for long is still shown the way to go on', () => {
+  const { at, faces } = place.doors.find(({ n }) => n === 3)!, spot = { x: at.x + Math.sin(faces) * 3.6, y: at.y, z: at.z + Math.cos(faces) * 3.6 };
+  const { flight, step } = begin(DESKTOP, { ...spot, y: spotAt(ground, spot)!.y }, 1);
+  let asks = 0, leads = 0;
+  for (let t = 0; t < 30; t += STEP) {
+    step();
+    asks += flight.asks ? STEP : 0;
+    leads += flight.leads ? STEP : 0;
+  }
+  assert.ok(leads > 4.5, `the way for ${leads.toFixed(1)} s`);
+  assert.ok(asks > 15, `the key for ${asks.toFixed(1)} s`);
+});
+
+test('the high door opens when the robin is flown into it, and not when it only hovers there', () => {
+  const door = place.doors.find(({ high }) => high)!, twig = ground.ways.find(({ id }) => id === 'roof-twig')!.points.at(-10)!;
+  const { robin, progress, camera, step, during } = begin(DESKTOP, twig, 2, Math.atan2(door.at.x - twig.x, door.at.z - twig.z));
+  during(1);
+  const there = () => {
+    const { x, y } = onPicture(camera, { ...door.at, y: door.at.y + 1.2 });
+    assert.ok(Math.abs(x) < 0.8 && Math.abs(y) < 0.8, 'the door is in the picture');
+    Object.assign(robin, { x, y });
+  };
+  for (let t = 0; t < 1; t += STEP) {
+    there();
+    step();
+  }
+  assert.deepEqual(progress.doors, [], 'it only hovers');
+  there();
+  step({ walk: { x: 0, y: 0.1 } });
+  assert.deepEqual(progress.doors, [door.n]);
+});
+
+// Seen while playing with two: the robin and the paper with its keys stood before the room, and the beetles could not be seen.
+for (const size of [[1920, 1080], PHONE]) for (const { n, at, faces, high } of place.doors) {
+  test(`with two players nothing stands before what is behind door ${n}, ${size.join(' by ')}`, () => {
+    const by = (across: number, up: number, out: number): Vec => ({ x: at.x + Math.sin(faces) * out + Math.cos(faces) * across, y: at.y + up, z: at.z + Math.cos(faces) * out - Math.sin(faces) * across });
+    const twig = ground.ways.find(({ id }) => id === 'roof-twig')!.points.at(-10)!, spots = high ? [twig] : [-1.5, 0, 1.5].flatMap((across) => { const p = by(across, 0, 3.4), snow = spotAt(ground, p); return snow ? [{ ...p, y: snow.y }] : []; });
+    assert.ok(spots.length, 'nowhere to stand');
+    // Never flown, and flown to different places before it is let go: in front of the opening, over the star and beside both.
+    for (const spot of spots) for (const flown of [null, [0, 0], [0.1, 0.35], [-0.2, -0.3], [0.6, 0.1], [0.4, 0.5]] as const) {
+      const { doors, view, star, robin, camera, bird, paper, step, during } = begin(size, spot, 2, Math.atan2(at.x - spot.x, at.z - spot.z)), say = flown ? `flown to ${flown} and let go` : 'never flown';
+      const looks = (seconds: number, hand?: Partial<Hand>) => {
+        for (let t = 0; t < seconds; t += STEP) {
+          doors.step({ walks: false, busy: false }, STEP);
+          step(hand);
+        }
+      };
+      during(0.5);
+      assert.equal(paper.visible, true, 'its keys are shown until it has been flown');
+      doors.open(n);
+      looks(0.4);
+      assert.equal(paper.visible, false, 'its keys stay before the room');
+      if (flown) {
+        looks(1, { walk: { x: 0.01, y: 0 } });
+        [robin.x, robin.y] = flown;
+      }
+      looks(3);
+      assert.equal(view.looksIn, true);
+      assert.equal(paper.visible, false);
+      const box = (points: Vec[]): Box => { const all = points.map((p) => onPicture(camera, p)); return { left: Math.min(...all.map(({ x }) => x)) * camera.aspect, right: Math.max(...all.map(({ x }) => x)) * camera.aspect, low: Math.min(...all.map(({ y }) => y)), high: Math.max(...all.map(({ y }) => y)) }; };
+      const share = (it: Box, of: Box) => over(it, of) / ((of.right - of.left) * (of.high - of.low)), own = drawn(camera, bird);
+      // As far as its wings reach in a whole second.
+      for (let t = 0; t < 1; t += STEP) {
+        looks(STEP / 2);
+        const next = drawn(camera, bird);
+        Object.assign(own, { left: Math.min(own.left, next.left), right: Math.max(own.right, next.right), low: Math.min(own.low, next.low), high: Math.max(own.high, next.high) });
+      }
+      const opening = box([by(-0.65, 0.28, 0.9), by(0.65, 0.28, 0.9), by(-0.65, 1.88, 0.9), by(0.65, 1.88, 0.9)]);
+      assert.ok(share(own, opening) < 0.01, `it hides ${(share(own, opening) * 100).toFixed(0)} % of the room, ${say}, at ${robin.x.toFixed(2)}, ${robin.y.toFixed(2)}`);
+      const feet = onPicture(camera, star.p), hat = onPicture(camera, { ...star.p, y: star.p.y + 2.4 }), arm = (hat.y - feet.y) * 0.27, body = { left: feet.x * camera.aspect - arm, right: feet.x * camera.aspect + arm, low: feet.y, high: hat.y };
+      if (feet.deep > 1) assert.ok(share(own, body) < 0.05, `it hides ${(share(own, body) * 100).toFixed(0)} % of the star, ${say}`);
+      assert.ok(own.left > -camera.aspect && own.right < camera.aspect && own.low > -1 && own.high < 1, `it is not all in the picture, ${say}`);
+      // Whoever flies it is free to.
+      const middle = { x: (opening.left + opening.right) / 2 / camera.aspect, y: (opening.low + opening.high) / 2 };
+      for (let t = 0; t < 2; t += STEP) looks(STEP / 2, { walk: { x: Math.sign(middle.x - robin.x) * Math.min(1, Math.abs(middle.x - robin.x) * 8) || 0.001, y: Math.sign(middle.y - robin.y) * Math.min(1, Math.abs(middle.y - robin.y) * 8) } });
+      assert.ok(Math.hypot(robin.x - middle.x, robin.y - middle.y) < 0.15, `it cannot be flown there, ${say}`);
+    }
+  });
+}
+
+// Seen while playing: with every bounce it changed its mind, and hung about before the ladybird.
+test('beside a star that goes on bouncing at the high door the robin makes up its mind once', () => {
+  const { n, at, faces } = place.doors.find(({ high }) => high)!, { at: cushion } = place.roofs![2]!, side = { x: (cushion.x + at.x) / 2, y: cushion.y, z: (cushion.z + at.z) / 2 };
+  for (const size of [DESKTOP, PHONE]) for (const [x, y] of [[-0.38, 0.54], [-0.5, 0.1], [-0.3, 0.3], [0.4, 0]] as const) {
+    const { doors, star, robin, camera, step } = begin(size, side, 2);
+    let time = 0, before = 0, moving = 0, last = x as number;
+    const looks = (seconds: number, each = () => {}) => {
+      for (const end = time + seconds; time < end; time += STEP) {
+        star.p.y = side.y + 3.3 * Math.abs(Math.sin(time * 2.6));
+        doors.step({ walks: false, busy: false }, STEP);
+        step();
+        each();
+      }
+    };
+    doors.open(n);
+    looks(2);
+    Object.assign(robin, { x, y });
+    looks(6, () => {
+      const middle = onPicture(camera, { x: at.x + Math.sin(faces) * 0.9, y: at.y + 1.08, z: at.z + Math.cos(faces) * 0.9 }), half = 0.65 / (middle.deep * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+      if (Math.abs(robin.x - middle.x) < half && Math.abs(robin.y - middle.y) < half * camera.aspect * 1.2) before += STEP;
+      if (Math.abs(robin.x - last) > 1e-4) moving += STEP;
+      last = robin.x;
+    });
+    assert.ok(before < 1.4, `${before.toFixed(1)} s before the room, from ${x}, ${y}, ${size.join(' by ')}`);
+    assert.ok(moving < 2.4, `under way for ${moving.toFixed(1)} s, from ${x}, ${y}, ${size.join(' by ')}`);
+  }
+});
 
 test('sent to a button it brings it, also when the view is turned away meanwhile', () => {
   const thing = place.things.find(({ high }) => high)!, side = beside(ground, 288, 0).p;

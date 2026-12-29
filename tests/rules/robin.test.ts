@@ -495,7 +495,7 @@ const box = (left: number, right: number, low: number, high: number): Box => ({ 
 function yields(r: Robin, over: Box, seconds: number): void {
   for (let i = 0; i < Math.round(seconds / FRAME); i++) {
     const { x, y } = r;
-    giveWay(r, over, FRAME);
+    giveWay(r, [over], FRAME);
     inRoom(r);
     assert.ok(Math.hypot((r.x - x) * r.room.aspect, r.y - y) <= 0.8 * FRAME + 1e-9, `from ${x}, ${y} to ${r.x}, ${r.y}`);
   }
@@ -530,9 +530,27 @@ test('a way out of its room is not taken', () => {
   near(cornered, -0.15 / 0.46, 0.1);
 });
 
+test('it goes to where it hides nothing else instead', () => {
+  const r = { ...newRobin(), x: 0.1, y: 0 };
+  for (let i = 0; i < 200; i++) giveWay(r, [box(-0.4, 0.3, -0.5, 0.75), box(0.5, 0.9, -1, 0.3)], FRAME);
+  near(r, -0.55, 0); // to the right is shorter, but there is not enough room between the two
+});
+
+test('at a door it makes way also once it has been flown, and further the larger it is drawn', () => {
+  const r = { ...newRobin(), flown: 9 };
+  for (let i = 0; i < 200; i++) giveWay(r, [box(0.2, 0.6, 0, 0.3)], FRAME, { flown: true, large: 1.5 });
+  near(r, 0.3, 0.48);
+});
+
+test('where the button is above it, it goes up beside the button', () => {
+  const r = narrow({ x: 0.4, y: 0.1, room: { ...NARROW, corner: 0.66 } });
+  yields(r, box(-0.4, 0.4, -0.55, 0.4), 3);
+  near(r, 0.14 / 0.46, 0.52);
+});
+
 test('one frame of a minute takes it no further than a short one', () => {
   const r = newRobin();
-  giveWay(r, box(0.2, 0.6, 0, 0.3), 60);
+  giveWay(r, [box(0.2, 0.6, 0, 0.3)], 60);
   near(r, 0.3, 0.29);
 });
 
@@ -546,7 +564,7 @@ test('it does not tremble before what moves slowly', () => {
   const r = newRobin();
   let { y } = r;
   for (let i = 0; i < 200; i++) {
-    giveWay(r, box(0, 0.6, -0.3, 0.2 + i * 0.001), FRAME);
+    giveWay(r, [box(0, 0.6, -0.3, 0.2 + i * 0.001)], FRAME);
     assert.ok(r.y >= y - 1e-9 && r.y - y <= 0.016 + 1e-9, `from ${y} to ${r.y}`);
     y = r.y;
   }
@@ -556,7 +574,7 @@ test('it does not tremble before what moves slowly', () => {
 test('once it has been flown, or while it is busy, it makes no way', () => {
   for (const busy of [{ flown: 1 }, { errand: 'open' }, { carries: 'open' }]) {
     const r = { ...newRobin(), ...busy };
-    giveWay(r, box(0.2, 0.6, 0, 0.3), FRAME);
+    giveWay(r, [box(0.2, 0.6, 0, 0.3)], FRAME);
     near(r, 0.3, 0.25);
   }
 });

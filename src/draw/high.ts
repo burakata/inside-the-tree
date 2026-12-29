@@ -7,14 +7,15 @@ import { LARGE } from './baubles.ts';
 import { bulbShape, drawHalos, hangBulbs, type Bulb } from './bulbs.ts';
 import type { Lamps } from './lamps.ts';
 import type { Needles } from './needles.ts';
-import { air, solid } from './shade.ts';
-import { branch, dice, join, paint, shape, smoothstep, stepsAlong, vec } from './shapes.ts';
+import { air, solid, type Light } from './shade.ts';
+import { branch, dice, join, paint, shape, stepsAlong, vec } from './shapes.ts';
 import { burst } from './spark.ts';
 import { PARTS, snowOn, trunkRadius, twigsOn, type Bough } from './tree.ts';
 
 export type High = {
   root: THREE.Group;
   glows: number[]; // how brightly each of `place.high` shines just now
+  lights: Light[]; // what those that are lit throw on the snow
   /** `rung`: which the robin has touched. `near`: the dark one it would touch next. */
   show(rung: number[], near: number | null, dt: number): void;
 };
@@ -24,7 +25,7 @@ const UP = 13; // metres of cord above a string, up into the dark
 const WAITS = 14; // seconds without a touch after which they call again
 const SEEN = 34; // metres: from further away nobody can see which one calls
 
-type Group = { p: THREE.Vector3; members: number[]; power: number }; // what lights the snow together
+type Group = Light & { members: number[]; most: number }; // what lights the snow together. most: its power when all of it is lit
 
 export function createHigh(place: Place, colours: string[], lamps: Lamps, needles: Needles): High {
   const root = new THREE.Group(), count = place.high.length, at = place.high.map(({ at: p }) => vec(p.x, p.y, p.z));
@@ -45,8 +46,8 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
   root.add(...puffs.map((puff) => puff.points));
 
   const groups: Group[] = [
-    ...strings.map((list) => ({ p: at[list[list.length >> 1]!]!, members: list, power: 1 })),
-    ...balls.map((i) => ({ p: at[i]!, members: [i], power: 0.8 })),
+    ...strings.map((list) => ({ p: at[list[list.length >> 1]!]!, members: list, most: 1, power: 0, colour: vec() })),
+    ...balls.map((i) => ({ p: at[i]!, members: [i], most: 0.8, power: 0, colour: vec() })),
   ];
   // `since`: seconds since it was touched. `again`: since the whole of its string flared up, less than 0 before.
   const on = new Float32Array(count), since = new Float32Array(count).fill(99), again = new Float32Array(count).fill(99), glows = new Array<number>(count).fill(0), lit = new Set<number>();
@@ -55,6 +56,7 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
   return {
     root,
     glows,
+    lights: groups,
     show(rung, near, dt) {
       const time = air.uTime.value;
       idle += dt;
@@ -83,25 +85,15 @@ export function createHigh(place: Place, colours: string[], lamps: Lamps, needle
       shining.needsUpdate = true;
       for (const { state } of hung) state.needsUpdate = true;
       for (const puff of puffs) puff.show(dt);
-      shineBelow();
+      for (const group of groups) {
+        const bright = group.members.filter((i) => lit.has(i));
+        group.power = (group.most * bright.reduce((sum, i) => sum + glows[i]!, 0)) / group.members.length;
+        group.colour.setScalar(0);
+        for (const i of bright) group.colour.add(vec(paints[i]!.r, paints[i]!.g, paints[i]!.b).lerp(vec(1, 0.62, 0.28), 0.45));
+        group.colour.normalize();
+      }
     },
   };
-
-  // The two nearest that are lit shine on everything round them, each only by as much as it is brighter than the third. So none of
-  // them comes on or goes out at once when another becomes one of the two.
-  function shineBelow(): void {
-    const near = groups.map((group) => {
-      const share = group.members.reduce((sum, i) => sum + glows[i]! * Number(lit.has(i)), 0) / group.members.length;
-      return { group, power: share * group.power * smoothstep(-group.p.distanceTo(air.uStar.value), -24, 0) };
-    }).filter(({ power }) => power > 0).sort((a, b) => b.power - a.power);
-    air.uHigh.value.forEach((p, k) => {
-      const one = near[k], colour = air.uHighColour.value[k]!.setScalar(0);
-      if (!one) return;
-      p.copy(one.group.p);
-      for (const i of one.group.members) if (lit.has(i)) colour.add(vec(paints[i]!.r, paints[i]!.g, paints[i]!.b).lerp(vec(1, 0.62, 0.28), 0.45).multiplyScalar(1 / one.group.members.length));
-      colour.normalize().multiplyScalar(one.power - (near[2]?.power ?? 0));
-    });
-  }
 
   // A bough of its own that comes from the trunk over everything and bends down to the way, with a cushion of snow near its end for what lies there.
   function holding(p: THREE.Vector3): THREE.Object3D[] {

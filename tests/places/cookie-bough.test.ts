@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cookieBough } from '../../src/places/cookie-bough.ts';
-import { beside, BODY, hidden, hold, spotAt, spotsAt } from '../../src/rules/ground.ts';
+import { ahead, beside, BODY, hidden, hold, lengthOf, spotAt, spotsAt, type Spot } from '../../src/rules/ground.ts';
+import { bumps, doorAt } from '../../src/rules/doors.ts';
 import { stepsIn } from '../../src/rules/ride.ts';
 import { newStar, stepStar, type Star } from '../../src/rules/star.ts';
 import { canGive, fresh, HAND, lying, uncover } from '../../src/rules/wishes.ts';
@@ -339,6 +340,127 @@ test('nothing that hangs high is in the way of a bounce', () => {
     for (const [i, it] of high.entries()) {
       const aside = Math.max(0, flat(it.at, at) - cushion(id).r), off = Math.max(0, at.y - it.at.y, it.at.y - at.y - 7);
       assert.ok(Math.hypot(aside, off) > 1 + it.r, `${i}${it.string === undefined ? '' : ` on string ${it.string}`} is in the way above ${id}`);
+    }
+  }
+});
+
+// The five little doors.
+const { doors } = cookieBough, door = (n: number) => doors.find((d) => d.n === n)!;
+const wayOf = (id: string) => ground.ways.find((way) => way.id === id)!;
+// Where one stands `s` along a way and `part` of its half width to the left.
+function standing(id: string, s: number, part: number) {
+  const at = (more: number) => ahead(ground, { id, s: s + more } as Spot, 0), p = at(0), a = at(-0.3), b = at(0.3);
+  const long = Math.hypot(b.x - a.x, b.z - a.z), off = part * (wayOf(id).half[0]! - 0.01); // each of these ways is as wide all along
+  const q = { x: p.x + ((b.z - a.z) / long) * off, y: p.y + 0.4, z: p.z + ((a.x - b.x) / long) * off };
+  return { ...q, y: spotAt(ground, q)!.y };
+}
+// Where one stands beside each door that is not high: on the half of the way towards it and on its middle. along: how far along the way the door is.
+const BY_DOORS = ([[3, 'main-bough', 98, -1], [8, 'upper-bough', 320, -1], [17, 'hollow', 50, -1], [12, 'quiet-twig', lengthOf(wayOf('quiet-twig')), -1]] as const)
+  .map(([n, id, along, side]) => {
+    // 12 stands past the end of its twig: the last metre of the twig is before it, and its round end is beside it.
+    const end = lengthOf(wayOf(id)), at = along - (wayOf(id).main ?? 0);
+    const spots = [0, 0.5, 1].flatMap((part) => Array.from({ length: 13 }, (_, i) => 3 - i * 0.25)
+      .map((before) => standing(id, n === 12 ? end - before / 3 : at - before, side * part)));
+    if (n === 12) for (let far = 0.25; far < 1.7; far += 0.25) {
+      const tip = wayOf(id).points.at(-1)!, back = ahead(ground, { id, s: end - 0.5 } as Spot, 0), long = Math.hypot(tip.x - back.x, tip.z - back.z);
+      const p = { x: tip.x + ((tip.x - back.x) / long) * far, y: tip.y + 0.4, z: tip.z + ((tip.z - back.z) / long) * far };
+      spots.push({ ...p, y: spotAt(ground, p)!.y });
+    }
+    return { n, spots };
+  });
+
+test('there are five little doors, and only number 21 hangs high', () => {
+  assert.deepEqual(doors.map((d) => d.n).sort((a, b) => a - b), [3, 8, 12, 17, 21]);
+  assert.deepEqual(doors.filter((d) => d.high).map((d) => d.n), [21]);
+});
+
+test('nobody can walk into the log a door stands in', () => {
+  for (const { n, at } of doors) {
+    for (let far = 0; far < 1.6; far += 0.1) {
+      for (let turn = 0; turn < 6.3; turn += 0.05) {
+        const p = { x: at.x + Math.sin(turn) * far, y: at.y + 2, z: at.z + Math.cos(turn) * far };
+        const spot = spotsAt(ground, p).find((it) => Math.abs(it.y - at.y) <= 2);
+        assert.equal(spot, undefined, `${far.toFixed(1)} from door ${n}, on ${spot?.id}`);
+      }
+    }
+  }
+});
+
+test('whoever stands beside a door is at it', () => {
+  for (const { n, spots } of BY_DOORS) {
+    for (const p of spots) assert.equal(doorAt(doors, p)?.n, n, `not from ${Math.hypot(p.x - door(n).at.x, p.z - door(n).at.z).toFixed(2)} of door ${n}`);
+  }
+});
+
+test('where the key opens a door it does nothing else', () => {
+  const all = { ...fresh(), found: things.map((thing) => thing.id) };
+  for (const { n, spots } of BY_DOORS) {
+    for (const p of spots) {
+      assert.equal(canGive(all, cookieBough, p), null, `door ${n}`);
+      for (const players of [1, 2] as const) assert.deepEqual(uncover(fresh(), lying(things, players), p, 'shine'), [], `door ${n}`);
+    }
+  }
+});
+
+test('no door is crowded by anything', () => {
+  const posts = cookieBough.posts.map((far) => beside(ground, far).p);
+  const towers = [-1, 1].map((m) => beside(ground, gate.main, m * gate.tower).p);
+  const kept = [
+    ...[...residents.filter((r) => r.id !== 'neighbours'), ...things, ...lying(things, 2)].map(({ id, at }) => ({ id, at, far: 12 })),
+    ...[...cookies, ...posts, ...towers, ...high.filter((it) => it.string === undefined).map((it) => it.at)].map((at) => ({ id: 'what stands or hangs', at, far: 5 })),
+  ];
+  for (const { n, at } of doors) {
+    for (const it of kept) assert.ok(flat(at, it.at) >= it.far, `door ${n} is ${flat(at, it.at).toFixed(2)} from ${it.id}`);
+  }
+  for (const { id, back } of roofs) assert.ok(flat(door(21).at, back) >= 3, `door 21 is ${flat(door(21).at, back).toFixed(2)} from the back of ${id}`);
+});
+
+test('a bounce on the right roof towards door 21 touches it, and it need not be exact', () => {
+  const { at } = door(21), from = cushion('roof-right').at;
+  for (const off of [0, -35, 35]) {
+    const star = bouncing(from, 1 / 50), turn = Math.atan2(at.x - star.p.x, at.z - star.p.z) + (off * Math.PI) / 180;
+    let touched = false;
+    for (let time = 0; time < 6 && !touched; time += 1 / 50) {
+      stepStar(star, { x: Math.sin(turn), z: Math.cos(turn), jump: false }, ground, 1 / 50);
+      touched = bumps(doors, star) === door(21);
+    }
+    assert.ok(touched, `not ${off} degrees off`);
+  }
+});
+
+test('a bounce in the middle of a roof with no direction never touches a door', () => {
+  for (const { id } of roofs) {
+    const star = bouncing(cushion(id).at, 1 / 50);
+    for (let time = 0; time < 10; time += 1 / 50) {
+      stepStar(star, still, ground, 1 / 50);
+      assert.equal(bumps(doors, star), null, `from ${id}`);
+    }
+  }
+});
+
+test('no jump or float from the ground touches door 21', () => {
+  const { at } = door(21);
+  const starts = [court.at];
+  for (let turn = 0; turn < 6.28; turn += 0.25) {
+    for (let far = 1; far <= court.r; far++) starts.push({ x: court.at.x + Math.cos(turn) * far, y: court.at.y, z: court.at.z + Math.sin(turn) * far });
+  }
+  for (const id of ['roof-twig', 'stair', 'upper-bough']) {
+    for (let s = 0; s <= lengthOf(wayOf(id)); s++) {
+      for (const part of [-1, 0, 1]) starts.push(standing(id, s, part));
+    }
+  }
+  // Further off than this no float reaches. Nobody stands on a cushion: whoever comes onto one bounces.
+  const onFoot = starts.filter((p) => flat(p, at) < 30).map((p) => ({ ...p, y: p.y + 0.4 }))
+    .filter((p) => !roofs.some((roof) => roof.id === spotAt(ground, p)!.id));
+  assert.ok(onFoot.length > 100, `${onFoot.length} places`);
+  for (const start of onFoot) {
+    for (const floating of [false, true]) {
+      const star = newStar({ ...start, y: spotAt(ground, start)!.y });
+      for (let time = 0; time < 8; time += 1 / 50) {
+        const events = stepStar(star, towards(star, at, floating || time === 0), ground, 1 / 50);
+        assert.equal(bumps(doors, star), null, `from ${start.x.toFixed(1)}, ${start.y.toFixed(1)}, ${start.z.toFixed(1)}`);
+        if (events.includes('land') || events.includes('bounce')) break; // a bounce is how it is meant to be reached
+      }
     }
   }
 });

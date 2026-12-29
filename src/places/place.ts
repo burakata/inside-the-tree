@@ -7,6 +7,8 @@ export type High = { at: Vec; r: number; string?: number }; // r: half as tall a
 
 export type Roof = { id: string; at: Vec; back: Vec }; // one with a blocked chimney. id: also that of its pad. at: the middle of the snow cushion on it. back: the foot of the part of the house behind it, with the window and the chimney
 
+export type Door = { n: number; at: Vec; faces: number; high?: true }; // n: the number on it. at: the middle of its foot. faces: which way it looks, as the star's `face`: towards (sin, cos). high: it hangs above everything, for a bounce or the robin
+
 export type Place = {
   id: string;
   ground: Ground;
@@ -24,6 +26,7 @@ export type Place = {
   wishes: Wish[];
   roofs: Roof[];
   residents: Resident[];
+  doors: Door[]; // little numbered doors, never needed
   // Where the child runs when it has its buttons back, and between which points the light then runs on from
   // there through the rest of the neighbourhood. aside: the stretch of the main way whose string of bulbs would hang before
   // the faces there while the view is with them. It is not to be seen then.

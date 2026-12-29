@@ -22,11 +22,16 @@ const ON_PAD = { arrows: 'stick', enter: 'round' } as const;
 
 const round = (x: number, y: number, half: number): Box => ({ left: x - half, right: x + half, low: y - half, high: y + half });
 
+/** Where the star is on the picture, in half heights of it. */
+export function starOn(camera: THREE.PerspectiveCamera, star: Vec): Box {
+  const feet = onPicture(camera, star), hat = onPicture(camera, { ...star, y: star.y + STAR }), arm = (hat.y - feet.y) * 0.27;
+  return { left: feet.x * camera.aspect - arm, right: feet.x * camera.aspect + arm, low: feet.y, high: hat.y };
+}
+
 /** Every place for the paper, and how large it is, in half heights of the picture. */
 export function placesFor(camera: THREE.PerspectiveCamera, robin: Spot, star: Vec, thing: Seen | null, more: Box[] = []): { all: Place[]; wide: number; tall: number } {
   const { aspect } = camera, slope = Math.tan((camera.fov * Math.PI) / 360), wide = LARGE / (DEEP * slope), tall = (wide * HIGH) / WIDE;
-  const at = { x: robin.x * aspect, y: robin.y }, feet = onPicture(camera, star), hat = onPicture(camera, { ...star, y: star.y + STAR }), arm = (hat.y - feet.y) * 0.27;
-  const keep = [round(at.x, at.y, BIRD), { left: feet.x * aspect - arm, right: feet.x * aspect + arm, low: feet.y, high: hat.y }, ...more];
+  const at = { x: robin.x * aspect, y: robin.y }, keep = [round(at.x, at.y, BIRD), starOn(camera, star), ...more];
   if (thing) keep.push(round(thing.x * aspect, thing.y - UNDER / (thing.deep * slope), THING / (thing.deep * slope)));
   return { all: places(at, { wide, tall }, { x: EDGE * aspect, y: EDGE }, keep), wide, tall };
 }

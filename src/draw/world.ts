@@ -10,6 +10,7 @@ import { canGive, points, type Progress } from '../rules/wishes.ts';
 import { createBaubles } from './baubles.ts';
 import { createGarland, drawBulbs, drawHalos } from './bulbs.ts';
 import { createCookies } from './cookies.ts';
+import { createDoors } from './doors.ts';
 import { createFlight, type Flight } from './flight.ts';
 import { createTinsel } from './garland.ts';
 import { createHigh } from './high.ts';
@@ -21,7 +22,7 @@ import { createPost } from './post.ts';
 import { createQuality } from './quality.ts';
 import { createRoofs } from './roofs.ts';
 import { createRoom } from './room.ts';
-import { air, BY_RIDE, LATER } from './shade.ts';
+import { air, BY_RIDE, LATER, shineRound } from './shade.ts';
 import { clamp, lerp, vec } from './shapes.ts';
 import { createSledge, type Ridden } from './sledge.ts';
 import { steam } from './spark.ts';
@@ -74,11 +75,12 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
   for (const { p, colour, when } of garland.bulbs) lamps.add(p, colour, 1.7, when);
   for (const { p, colour, when, size } of tree.bulbs) lamps.add(p, colour, 3 * size, when);
 
-  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
+  const life = createLife(place, trip, lamps), needles = createNeedles(lamps), sledge = createSledge(ride, lamps), doors = createDoors(place, lamps), ways = createWays(place.ground, [...town.mounds, ...roofs.mounds, ...life.mounds, ...sledge.mounds, ...doors.mounds]), star = createStar(), tracks = createTracks(), baubles = createBaubles(place, tree);
   const things = createThings(place, lamps), smoke = steam(town.chimney), robin = createFlight(lamps), tinsel = createTinsel(ride, COLOURS, lamps, needles), hat = vec();
   roofs.build();
   life.build();
-  put(roofs.root, star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root);
+  doors.build();
+  put(roofs.root, star.root, things.root, life.root, robin.root, smoke.points, tinsel.root, sledge.root, doors.root);
   put(ways.build(lamps));
   put(tree.build(lamps, needles));
   put(garland.build(lamps));
@@ -144,6 +146,8 @@ export function createWorld(renderer: THREE.WebGLRenderer, place: Place, trip: E
         work.show(progress.rung, helper.wakes, dt);
         baubles.glow(work.glows);
       }
+      doors.show(progress, who, dt);
+      shineRound([...doors.lights, ...(work?.lights ?? [])]);
       air.uGround.value = lerp(spot?.y ?? who.p.y, life.child.y - 0.7, away);
       const near = [...garland.posts].sort((a, b) => a.distanceToSquared(air.uStar.value) - b.distanceToSquared(air.uStar.value));
       air.uPosts.value.forEach((post1, i) => post1.copy(near[i]!));

@@ -3,7 +3,7 @@
 import { ahead, beside, lengthOf, spotAt, trace, type Ground, type Solid, type Spot, type Vec, type Way } from '../rules/ground.ts';
 import type { Ride, RideBulb } from '../rules/ride.ts';
 import type { Thing } from '../rules/wishes.ts';
-import type { High, Place, Roof } from './place.ts';
+import type { Door, High, Place, Roof } from './place.ts';
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z });
 // A place seen from the trunk: which way, how far, how high.
@@ -196,6 +196,23 @@ const solids = [
   { x: 0, z: 0, r: 9.55, y: -50, high: 150 }, // the trunk, with the doors and windows on it
 ];
 
+// Little numbered doors in hollow logs, for whoever looks into corners. Each stands off the rim, on a mound of snow, so that nobody walks into it.
+const door = (n: number, from: Vec, towards: Vec): Door => ({ n, at: from, faces: Math.atan2(towards.x - from.x, towards.z - from.z) });
+// Beside a way, facing its middle a little before it, so that whoever comes along sees it.
+const byWay = (n: number, way: string, far: number, left: number): Door => door(n, over(way, far, left, 0), over(way, far - 4, 0, 0));
+// One past the end of the quiet twig, turned aside, so that whoever turns round there does not have it right behind them.
+const quiet = land.ways.find((way) => way.id === 'quiet-twig')!, TIP = quiet.points.at(-1)!, BEFORE_TIP = over(quiet.id, lengthOf(quiet) - 0.7, 0, 0);
+const PAST = 3.35, ASIDE = Math.atan2(TIP.x - BEFORE_TIP.x, TIP.z - BEFORE_TIP.z) - (35 * Math.PI) / 180;
+// And one as high as the roofs, just past the right one, for a bounce or the robin. There it hides neither the chimney nor its bubble.
+const aloft = round(TOWARDS + 78, 8, COURT.y + 3.5);
+const doors: Door[] = [
+  byWay(3, MAIN_WAY, 98, -4.2),
+  byWay(8, MAIN_WAY, 320, -4.2),
+  byWay(17, 'hollow', 50, -3.4),
+  door(12, at(TIP.x + Math.sin(ASIDE) * PAST, TIP.y, TIP.z + Math.cos(ASIDE) * PAST), over(quiet.id, lengthOf(quiet) - 4, 0, 0)),
+  { n: 21, at: at(COURT.x + aloft.x, aloft.y, COURT.z + aloft.z), faces: Math.atan2(0.8, 0.6), high: true },
+];
+
 export const cookieBough: Place = {
   id: 'cookie-bough',
   start: at(70, 1.4, 1.2),
@@ -212,6 +229,7 @@ export const cookieBough: Place = {
   things,
   ride,
   oven,
+  doors,
   residents: [{ id: 'ginger', at: ginger }, { id: 'mouse', at: GARLAND[0]! },
     { id: 'neighbours', at: { ...roofs[1]!.back, y: roofs[1]!.back.y + 1 } }],
   wishes: [{ id: 'buttons', from: 'ginger', needs: things.map((thing) => thing.id) }, { id: 'mouse', from: 'mouse', needs: [], small: true },

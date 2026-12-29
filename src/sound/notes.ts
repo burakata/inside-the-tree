@@ -20,6 +20,8 @@ export type Sound = {
   opens(cover: 'snow' | 'dark'): void; // snow slides off, or a cone lights up
   found(count: number): void; // the first, second or third thing for a wish
   chirp(): void; // the robin
+  door(n: number): void; // a little door is opened: a knock, a hinge, and a few notes of its own
+  sings(note: number): void; // the next note of the carol, by very small voices
   rings(which: number, string: number | undefined, whole: boolean): void; // something high has been lit: a bulb of a string, or a large bauble. whole: now all of its string are lit
   bulb(note: number, robin: boolean): void; // a bulb beside the garland, lit by the star or by the robin
   rides(speed: number): void; // the wind of a ride, in metres a second. 0: there is none
@@ -72,6 +74,15 @@ export function createSound(): Sound {
     },
     found: (count) => [0, 4, 7, 12].slice(0, count + 1).forEach((step, i) => box?.ping(step + 12, 0.15, i * 0.1, 2)),
     chirp: () => [[0, 31, 38], [0.13, 36, 29], [0.24, 33, 40], [0.36, 38, 34]].forEach(([after, from, to], i) => box?.tweet(from! + Math.random(), to!, i === 1 ? 0.05 : 0.038, after!)),
+    door(n) {
+      [0, 0.09].forEach((after) => box?.knock(after));
+      box?.creak(0.12);
+      [0, 4, 7, 12, 16].forEach((step, i) => box?.ping(step + 7 + (n % 3) * 2, 0.1, 0.3 + i * 0.09, 2));
+    },
+    sings(note) {
+      const step = CAROL[note % CAROL.length]!;
+      [24, 24.12, 31].forEach((more, i) => box?.tweet(step + more, step + more, [0.02, 0.018, 0.006][i]!, i * 0.02));
+    },
     // Flying along a string plays a run. Every string begins on another note of the same five, so whatever is touched, in whatever order, sounds good together.
     rings(which, string, whole) {
       const note = (n: number) => FIVE[n % 5]! + 12 * Math.floor(n / 5);
@@ -219,6 +230,27 @@ function openBox() {
     // A small bell of glass: its upper tones lie further apart than those of the music box, and it rings for longer.
     bell(step: number, loud: number, after: number, long: number) {
       strike(step, loud, context.currentTime + after, long, [[1, 1], [2.76, 0.36], [5.4, 0.16], [8.93, 0.05]], 'sine');
+    },
+    // Knuckles on wood.
+    knock(after: number) {
+      strike(-14, 0.32, context.currentTime + after, 0.16, [[1, 1], [2.7, 0.4]], 'triangle');
+    },
+    // A small dry hinge.
+    creak(after: number) {
+      const start = context.currentTime + after, tone = context.createOscillator(), band = context.createBiquadFilter(), volume = context.createGain();
+      tone.type = 'sawtooth';
+      tone.frequency.setValueAtTime(95, start);
+      tone.frequency.linearRampToValueAtTime(150, start + 0.16);
+      tone.frequency.linearRampToValueAtTime(110, start + 0.34);
+      band.type = 'bandpass';
+      band.frequency.value = 1250;
+      band.Q.value = 7;
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(0.09, start + 0.05);
+      volume.gain.linearRampToValueAtTime(0, start + 0.36);
+      tone.connect(band).connect(volume).connect(out);
+      tone.start(start);
+      tone.stop(start + 0.37);
     },
     // A small bird: a note that slides to another, and trembles.
     tweet(from: number, to: number, loud: number, after: number) {
