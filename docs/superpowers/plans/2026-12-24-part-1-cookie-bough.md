@@ -54,6 +54,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/companion.ts` | What the robin does, for one player and for two |
 | `src/sledge.ts` | The ride: stepping in, sliding, arriving |
 | `src/doors.ts` | The little doors: who opens one, and when the view looks in |
+| `src/touch.ts` | What is nice to touch: tells the rules, the picture and the sound of it |
 | `src/rules/ground.ts` | Where the star may stand |
 | `src/rules/star.ts` | How it moves |
 | `src/rules/lights.ts` | Which bulbs are on |
@@ -65,6 +66,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/ride.ts` | The ride down the garland, and later the one up in the bauble |
 | `src/rules/dare.ts` | What the mouse goes through before its first ride |
 | `src/rules/doors.ts` | Which little door is at hand, and which are open |
+| `src/rules/touch.ts` | Which bauble or branch is touched, how hard, and how it swings or loses its snow |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
 | `src/places/cookie-bough.ts` | This neighbourhood as data |
@@ -72,6 +74,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/draw/garland.ts`, `src/draw/sledge.ts`, `src/draw/mouse.ts` | What is seen of the ride: tinsel, bulbs and wreaths; how shell and mouse move; how they are shaped |
 | `src/draw/felt.ts` | Soft shapes of felt, for the robin, the mouse and who lives behind the doors |
 | `src/draw/doors.ts`, `src/draw/door-scenes.ts`, `src/draw/puppets.ts` | What is seen of the doors: logs and doors; who lives behind them; how a whole room moves in one piece |
+| `src/draw/touch.ts`, `src/draw/sway.ts` | The branches that lean in and their snow; how every twig bends and springs back |
 | `tests/rules/`, `tests/acceptance/`, `tests/play/` | Rules, points A1 to A9, real keys in a real browser |
 | `tools/` | Build, play through, measure the speed |
 
@@ -595,9 +598,10 @@ export function openDoor(p: Progress, n: number): boolean; // true the first tim
       knitting, ants singing carols, a caterpillar asleep in a matchbox.
 
 ### Step 4d: things to touch
-Create `src/draw/touch.ts` (lead).
+Create `src/draw/touch.ts`, `src/draw/sway.ts` and `src/touch.ts` (lead),
+`src/rules/touch.ts` and `tests/rules/touch.test.ts` (implementer).
 
-- [ ] R18: baubles bounce and ring, boughs drop their snow, needles brush aside.
+- [x] R18: baubles bounce and ring, boughs drop their snow, needles brush aside.
 
 ---
 

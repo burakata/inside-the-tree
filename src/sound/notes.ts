@@ -97,7 +97,7 @@ export function createSound(): Sound {
     // The smaller the higher, on the same five notes. Struck harder it is brighter, not only louder. One that has just rung rings more softly, so that
     // walking to and fro under it stays pleasant.
     chimes(r, hard) {
-      const n = Math.max(0, Math.round(3 - 7.5 * Math.log2(r))), step = FIVE[n % 5]! + 12 * Math.floor(n / 5), now = box?.context.currentTime ?? 0;
+      const n = Math.round(4 - 7 * Math.log2(r)), step = FIVE[((n % 5) + 5) % 5]! + 12 * Math.floor(n / 5), now = box?.context.currentTime ?? 0;
       tired = Math.min(1, tired * Math.exp((rang - now) / 6) + 0.22);
       rang = now;
       const loud = (0.025 + 0.075 * hard) * (1.1 - 0.7 * tired);

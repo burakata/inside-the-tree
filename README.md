@@ -32,9 +32,10 @@ in a walnut shell.
 | **Three chimneys** are full of snow, and the people below them sit in the cold and dark. The houses stand at the end of a twig that leaves the stair above the bakery. | **Bounce** in front of a window, and the snow flies off: smoke rises, the light goes on and somebody waves. Go on bouncing for as long as you like. |
 | ![A small red door with the number 3 in a hollow log beside the way, open a crack](docs/mockups/cookie-bough/28-door.jpg) | ![Behind the open door three beetles play cards at a cotton reel](docs/mockups/cookie-bough/29-door-open.jpg) |
 | **Five little doors** with numbers are hidden beside the ways, like those of an Advent calendar. Light shows round the edges, and somebody inside peeps out. | **Look in:** behind each somebody else is busy. Nobody needs the doors to go on, and one that is open stays open. |
+| ![The star pushes a blue bauble aside in front of the gate](docs/mockups/cookie-bough/33-bauble.jpg) | ![Snow flies off a fir branch that the star has run into](docs/mockups/cookie-bough/34-snow.jpg) |
+| **Things to touch** hang and lean in along the whole way. A bauble swings and rings, a large one lower than a small one, and the needles bend aside. | **Shake a branch,** and its snow comes down in soft lumps. It is just for fun: it gives nothing, and a little later there is snow on it again. |
 
-**Still to come in Part 1:** things to touch along the way; the star's fall and the
-ending; title and pause screens in English and Turkish; saving; phones. Four more neighbourhoods follow in later
+**Still to come in Part 1:** the star's fall and the ending; title and pause screens in English and Turkish; saving; phones. Four more neighbourhoods follow in later
 parts: [what the game is](docs/prd.md).
 
 ## Play it

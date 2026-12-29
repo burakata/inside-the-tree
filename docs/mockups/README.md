@@ -47,6 +47,10 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [30-door-high.jpg](cookie-bough/30-door-high.jpg) | Door 21 hangs beside the three small houses, for a bounce or the robin |
 | [31-ladybird.jpg](cookie-bough/31-ladybird.jpg) | Behind it a ladybird knits, and the scarf hangs out |
 | [32-door-phone.jpg](cookie-bough/32-door-phone.jpg) | The choir behind door 12 at 390 px wide |
+| [33-bauble.jpg](cookie-bough/33-bauble.jpg) | The first bauble that can be touched: the star has just walked into it, right before the gate |
+| [34-snow.jpg](cookie-bough/34-snow.jpg) | The star has run into a branch with snow on it: the lumps come down and the branch springs up |
+| [35-snow-two.jpg](cookie-bough/35-snow-two.jpg) | Two players: the same place, with the robin's lights above it |
+| [36-bauble-phone.jpg](cookie-bough/36-bauble-phone.jpg) | The first bauble at 390 px wide |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept
