@@ -25,7 +25,7 @@ export type Flight = {
   sing(): void;
   /** Shows the way along `path`. `helps` says whether the one key helps where the star is just then: while it does, the robin stays and shows it. */
   lead(path: THREE.Vector3[], helps: () => boolean): void;
-  ask(helps: () => boolean): void; // shows the key alone, and leads nowhere
+  ask(helps: () => boolean): void; // shows the key alone, beside the star, and leads nowhere
   enough(): void; // that has been done
 };
 
@@ -80,10 +80,10 @@ export function createFlight(lamps: Lamps): Flight {
     },
 
     beside(camera, star, hat, child, dt) {
-      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS;
+      const speed = Math.hypot(star.v.x, star.v.z), leads = shown < SHOWS && path.length > 0;
       still = speed > 0.4 || star.air ? 0 : still + dt;
       const f = camera.getWorldDirection(way).setY(0).normalize(), ahead = Math.atan2(f.x, f.z);
-      const goal = over.set(star.p.x - f.z * 1.25 + f.x * 0.4, star.p.y + 1.95, star.p.z + f.x * 1.25 + f.z * 0.4), sit = still > PATIENCE && !leads && !child;
+      const goal = over.set(star.p.x - f.z * 1.25 + f.x * 0.4, star.p.y + 1.95, star.p.z + f.x * 1.25 + f.z * 0.4), sit = still > PATIENCE && !leads && !child && !flight.asks;
       if (child) goal.set(child.x - f.z * 1.6, child.y + 1.5, child.z + f.x * 1.6);
       else if (leads) goal.copy(spot(star, f));
       else if (sit) goal.copy(hat).setY(hat.y + bird.feet);
@@ -123,7 +123,7 @@ export function createFlight(lamps: Lamps): Flight {
       [path, helps, shown, arrived] = [along, key, 0, false];
       sparks.along([p.clone(), ...cut(along, 1.5, SEEN)], lengthOf(along) <= SEEN);
     },
-    ask(key) { [helps, shown, arrived] = [key, 0, true]; },
+    ask(key) { [path, helps, shown, arrived] = [[], key, 0, true]; },
     enough: () => { shown = SHOWS; },
   };
   return flight;

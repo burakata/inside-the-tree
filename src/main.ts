@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createAwake } from './awake.ts';
 import { createCompanion } from './companion.ts';
+import { createKeeper } from './doors.ts';
 import { calm } from './draw/calm.ts';
 import { BLINK, createMoment } from './draw/moment.ts';
 import { follow, createView, inTheWorld, lookAround, rejoin, resize as resizeView, row, settle } from './draw/view.ts';
@@ -47,7 +48,8 @@ function start(renderer: THREE.WebGLRenderer) {
   const star = newStar(from), hands = createHands(window, players), view = createView([...place.sights, ...residents.slice(1).map((one) => one.at)], residents[0]!.at), world = createWorld(renderer, place, trip, players), sound = createSound();
   const map = createMap(place, words(language).map, turnMap);
   const wayTo = paths(ground), goal = createGoal(place, wayTo); // one for all, so that the map, the robin and the key never point to different places
-  const companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
+  const doors = createKeeper({ place, star, progress, view, sound });
+  const companion = createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }, players), sledge = createSledge({ place, star, progress, view, world, sound }), awake = createAwake();
   view.waits.push(row(place.roofs[1]!, ground.ways.find((way) => way.id === 'roof-twig')!.points.at(-10)!));
   let since = -1, ends = -1; // seconds since the big wish came true, and when the view that shows it is back with the star
 
@@ -89,9 +91,10 @@ function start(renderer: THREE.WebGLRenderer) {
     else if (!watching && acts && !sledge.now.riding) act();
     const rides = watching ? null : sledge.step(does.star, companion.robin, dt), riding = sledge.now.riding !== null;
     const events = rides ?? (watching ? stepStar(star, { x: 0, z: 0, jump: since > 0.2 && since < 0.5 }, ground, dt)
-      : stepStar(star, { ...inTheWorld(view, ground, star, walk), jump: jump || floats }, ground, dt));
+      : stepStar(star, { ...((!walk.x && !walk.y && doors.backs()) || inTheWorld(view, ground, star, walk)), jump: jump || floats }, ground, dt));
     if (!riding) find(events);
     if (events.includes('bounce')) bounce(spotAt(ground, star.p)?.id);
+    doors.step({ walks: Math.hypot(walk.x, walk.y) > 0, busy: watching || riding }, dt);
     lightUp(dt);
     let away = 0, lit = false;
     if (since > JOY && since < ends) away = moment.show(view.camera, world.child, since);
@@ -127,7 +130,7 @@ function start(renderer: THREE.WebGLRenderer) {
   function act() {
     const wish = canGive(progress, place, star.p);
     if (!wish) {
-      if (sledge.climbs()) return;
+      if (sledge.climbs() || doors.unlock()) return;
       shine(star);
       return sound.shine();
     }

@@ -1,5 +1,6 @@
 // What the robin does. With two players the second one flies it. With one it goes along with the star and shows what comes next.
 import type * as THREE from 'three';
+import type { Keeper } from './doors.ts';
 import { lifted, roomFor } from './draw/flight.ts';
 import { createRobinKeys } from './draw/robin-keys.ts';
 import { landing, type Helper } from './draw/things.ts';
@@ -28,13 +29,15 @@ export type Companion = {
 };
 type Game = {
   place: Place; star: Star; progress: Progress; view: View; world: World; sound: Sound;
+  doors: Pick<Keeper, 'open' | 'helps'>; // the little doors: the robin opens the high one, and the star's key those below
   wayTo(from: Vec, to: Vec): Vec[]; goal(progress: Progress, from: Vec): Goal; // ways to walk, and the one place to go to now
 };
 
 const BIRD = { x: 0.2, y: 0.4 }; // where the second player's bird starts on the picture: beside something that is still dark, touching nothing
 const THERE = 8; // metres from the end of the way at which the star has arrived
+const KNOCKS = 18, DOOR = 1.2; // metres from the star beyond which the robin opens no door, or nobody would see what is behind it, and half as high as one is
 
-export function createCompanion({ place, star, progress, view, world, sound, wayTo, goal }: Game, players: 1 | 2): Companion {
+export function createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }: Game, players: 1 | 2): Companion {
   const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint(), linger = newLinger();
   const top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
   const told = robin && createRobinKeys(); // its keys, for whoever flies it
@@ -54,11 +57,13 @@ export function createCompanion({ place, star, progress, view, world, sound, way
       const finished = won > before.won, forward = finished || open > before.open;
       if (forward || now.rides) bird.enough(); // on a ride it does not go on showing the way from before
       // Whoever stands where the key helps and does not press it is shown it. With two players the robin stays where it is flown.
-      const lingers = stepLinger(linger, helps() && !now.watching && !now.rides, dt) && !bird.asks;
-      if (lingers && robin) bird.ask(helps);
+      // A little door is nobody's goal: there the key is shown and nothing else.
+      const wished = helps(), opens = () => asks !== 'enter' && doors.helps();
+      const lingers = stepLinger(linger, (wished || opens()) && !now.watching && !now.rides, dt) && !bird.asks;
+      if (lingers && (robin || !wished)) bird.ask(wished ? helps : opens);
       if (!robin) {
-        if (lingers) call(true);
-        if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides }, dt) && !been) call(true);
+        if (lingers && wished) call(true);
+        if (stepHint(hint, { forward: forward || now.lit, finished, busy: now.watching || now.rides || view.looksIn }, dt) && !been) call(true);
         if (bird.beside(view.camera, star, world.hat, now.child, dt)) sound.chirp();
       }
       return { ...helper, beak: bird.beak, near: bird.near };
@@ -96,6 +101,7 @@ export function createCompanion({ place, star, progress, view, world, sound, way
     bird.steered(camera, it, inSight.find(({ id }) => id === it.errand)?.deep ?? null, star, dt);
     const near = busy || rides ? null : reach(it, inSight);
     asks = shows(it, near, progress, things);
+    if (!watching && !rides && (x || y)) knock(it); // only when it is flown there, and not when the way takes a door past it
     told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, asks, asking ? [companion.corner, asking] : [companion.corner], hand.pad, dt);
     return { reaches: near, carries: it.carries, wakes: wake(it) };
   }
@@ -115,6 +121,16 @@ export function createCompanion({ place, star, progress, view, world, sound, way
       sound.rings(i, string, last && string !== undefined && place.high.every((one, k) => one.string !== string || progress.rung.includes(k)));
     });
     return near;
+  }
+
+  // A door that hangs high opens when the robin flies into it.
+  function knock(it: Robin): void {
+    const { camera } = view, high = Math.tan((camera.fov * Math.PI) / 360);
+    for (const { n, at } of place.doors.filter((door) => door.high && !progress.doors.includes(door.n))) {
+      const middle = { ...at, y: at.y + DOOR }, { x, y, deep } = onPicture(camera, middle), far = Math.hypot(at.x - star.p.x, at.y - star.p.y, at.z - star.p.z);
+      if (far > KNOCKS || deep < 1 || hidden(ground.solids ?? [], camera.position, middle)) continue;
+      if (touches(it, [{ i: n, x, y, r: DOOR / (deep * high), far }], camera.aspect).on.length) doors.open(n);
+    }
   }
 
   // It chirps, and shows the way if there is one. Once the star has been to the top there is nothing left to go to, until there are more wishes.

@@ -10,6 +10,9 @@ import { trunkRadius } from './tree.ts';
 // `tells`: how fast the view comes round while they show the star something, 0 otherwise.
 type Waits = { at: Vec; out: Vec; faces?: number; tells?: number };
 
+/** What is to be seen through an open door: the middle of it, and which way the door faces. */
+export type Peep = { at: Vec; faces: number; side: 1 | -1; high?: true }; // side: on which side of the way straight out of it the star stood. The eye goes to the other. high: it hangs above everything, so the star is in nobody's way
+
 export type View = {
   camera: THREE.PerspectiveCamera;
   yaw: number; // the direction the view looks along the way
@@ -21,6 +24,9 @@ export type View = {
   meets: Vec | null; // somebody beside the way whom the star should see beside itself, and not hide with its own back
   told: Vec | null; // who shows the star something, or did last
   close: number; // 0 to 1: how far the view has come round and closer to see what they show
+  peep: Peep | null; // the door it looks through, until it is all the way back from there
+  looksIn: boolean; // whether it does now
+  into: number; // 0 to 1: how far it has gone there
   against: number; // seconds the star has been walking towards the view
   wide: number; // degrees that it is wider than at rest, on a ride
   swung: boolean; // the view has come round while "back" was held, so "back" goes on the same way until it is let go
@@ -36,7 +42,7 @@ const turnTo = (from: number, to: number, part: number) => from + Math.atan2(Mat
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
 export function createView(sights: Vec[] = [], meets: Vec | null = null): View {
-  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: [], meets, told: null, close: 0, against: 0, wide: 0, swung: false };
+  return { camera: new THREE.PerspectiveCamera(55, 1, 0.25, 420), yaw: 0, look: { x: 0, y: 0 }, on: null, back: false, sights, waits: [], meets, told: null, close: 0, peep: null, looksIn: false, into: 0, against: 0, wide: 0, swung: false };
 }
 
 const heading = (view: View) => vec(Math.sin(view.yaw), 0, Math.cos(view.yaw));
@@ -136,6 +142,7 @@ export function follow(view: View, g: Ground, star: Star, dt: number, calm = fal
     : onWay ? way + glance(view.sights, star, way) + meeting(view, star, way) : view.yaw + across(view, star, ahead, aside);
   view.yaw = turnTo(view.yaw, want, eased(quick || (speed > 0.5 ? 2.3 : 1), dt));
   view.close = lerp(view.close, told ? 1 : 0, eased(quick || (calm ? 1.4 : 2.3), dt));
+  view.into = lerp(view.into, view.looksIn ? 1 : 0, eased(calm ? 1.4 : 2.6, dt));
   if (speed > 0.5) {
     view.look.x *= Math.exp(-0.9 * dt);
     view.look.y *= Math.exp(-0.9 * dt);
@@ -164,9 +171,34 @@ function place(view: View, star: Star, part: number, high = star.p.y): void {
     eye.x *= least / far;
     eye.z *= least / far;
   }
+  if (view.peep && view.into > 0.001) {
+    const inside = lookIn(view.peep, star.p, camera.aspect);
+    eye.lerp(inside.eye, view.into);
+    aim.lerp(inside.aim, view.into);
+    zoom(view, inside.fov);
+  } else if (!view.looksIn) lookAway(view);
   camera.position.lerp(eye, part);
   aimed.lerp(aim, part);
   camera.lookAt(aimed);
+}
+
+const HOLDS = { wide: 1.95, high: 3 }; // metres that the picture takes in at the door: on a phone held upright its width decides
+const BEHIND = 1.9, FRONTAL = 5, HALF_STAR = 1.05, HALF_DOOR = 0.65, ASKEW = 0.7; // how far behind the star the eye goes, and from the door where the star does not count, half as wide as the star and as the door, and how far it may go round to the side
+/** Where the eye goes to look through a door over the star's shoulder, at what, and how narrowly. It goes straight in front if it can, and otherwise so far to the side that the star does not stand before what is to be seen. */
+export function lookIn({ at, faces, side, high }: Peep, star: Vec, aspect: number): { eye: THREE.Vector3; aim: THREE.Vector3; fov: number } {
+  const x = star.x - at.x, z = star.z - at.z, far = Math.hypot(x, z) || 1, off = turnTo(0, Math.atan2(x, z) - faces, 1), away = high ? FRONTAL : far + BEHIND;
+  const past = high ? 0 : Math.asin(Math.min((HALF_STAR + HALF_DOOR * (1 - far / away)) / far, 1)), turn = faces - side * clamp(past - side * off, 0, ASKEW);
+  return {
+    eye: vec(at.x + Math.sin(turn) * away, at.y + 0.5, at.z + Math.cos(turn) * away),
+    aim: vec(at.x, at.y, at.z),
+    fov: (Math.atan(Math.max(HOLDS.high, HOLDS.wide / aspect) / 2 / away) * 360) / Math.PI,
+  };
+}
+
+function lookAway(view: View): void {
+  if (!view.peep) return;
+  Object.assign(view, { peep: null, looksIn: false, into: 0 });
+  zoom(view);
 }
 
 /** For a row of houses, of which this is the one in the middle. */
@@ -201,6 +233,7 @@ export function lookAround(view: View, x: number, y: number): void {
 export function ride(view: View, { p, along, speed }: { p: Vec; along: Vec; speed: number }, ahead: Vec, roll: number, calm: boolean, dt: number): void {
   const { camera } = view, x = ahead.x - p.x, z = ahead.z - p.z;
   view.close = 0; // it has a place of its own here
+  lookAway(view);
   view.yaw = turnTo(view.yaw, Math.hypot(x, z) > 3 ? Math.atan2(x, z) : Math.atan2(along.x, along.z), eased(calm ? 2.6 : 4, dt));
   view.look.x *= Math.exp(-0.9 * dt);
   view.look.y *= Math.exp(-0.9 * dt);
@@ -225,14 +258,16 @@ function widen(view: View, to: number, dt: number): void {
   zoom(view);
 }
 
-function zoom({ camera, wide }: View): void {
-  camera.fov = 55 * (1 + 0.25 * (1 - smoothstep(camera.aspect, 0.6, 1.2))) + wide;
+// inside: how narrowly it looks through a door.
+function zoom({ camera, wide, into }: View, inside = camera.fov): void {
+  camera.fov = lerp(55 * (1 + 0.25 * (1 - smoothstep(camera.aspect, 0.6, 1.2))) + wide, inside, into);
   camera.updateProjectionMatrix();
 }
 
 // Back behind the star at once, after the view has been somewhere else.
 export function rejoin(view: View, star: Star): void {
   view.close = 0; // whom it had come closer to may be gone
+  lookAway(view);
   place(view, star, 1);
 }
 

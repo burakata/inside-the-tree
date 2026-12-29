@@ -22,7 +22,7 @@ import type { Sound } from '../src/sound/notes.ts';
 
 const anything: unknown = new Proxy(() => anything, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything), set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => anything }) }, window: { matchMedia: () => ({ matches: false }) } });
-const [{ createCompanion }, { createFlight }, { createLife }, { createSledge }] = await Promise.all([import('../src/companion.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts'), import('../src/draw/sledge.ts')]);
+const [{ createCompanion }, { createKeeper }, { createFlight }, { createLife }, { createSledge }] = await Promise.all([import('../src/companion.ts'), import('../src/doors.ts'), import('../src/draw/flight.ts'), import('../src/draw/life.ts'), import('../src/draw/sledge.ts')]);
 
 const { ground, mainLength, oven, residents: [child] } = cookieBough, trip = errand(ground, mainLength, child!.at, oven.at), place = { ...cookieBough, things: lying(cookieBough.things, 2) }, wayTo = paths(ground);
 const lamps = { add: () => {}, now: (_: unknown, into?: THREE.Vector3) => into?.set(0, 0, 0) } as unknown as Lamps;
@@ -35,7 +35,7 @@ function begin([wide, high]: readonly number[], p: Vec) {
   resize(view, wide!, high!);
   settle(view, ground, star);
   const { camera } = view, world = { robin, hat: new THREE.Vector3(), asks: (at: THREE.PerspectiveCamera) => life.asks(at) ?? sledge.asks(at) } as unknown as World;
-  const goal = createGoal(place, wayTo), companion = createCompanion({ place, star, progress, view, world, sound, wayTo, goal }, 2);
+  const goal = createGoal(place, wayTo), doors = createKeeper({ place, star, progress, view, sound }), companion = createCompanion({ place, star, progress, view, world, sound, doors, wayTo, goal }, 2);
   // Where the map's button is: 48 large, 16 from the upper right corner.
   const button: Box = { left: (wide! - 128) / high!, right: (wide! - 32) / high!, low: 1 - 128 / high!, high: 1 - 32 / high! };
   companion.corner = { ...button, right: wide! / high!, high: 1 };
