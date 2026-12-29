@@ -75,17 +75,17 @@ export function stepRobin(r: Robin, input: { x: number; y: number }, dt: number)
   r.y = to.y;
 }
 
-/** Until somebody has flown it, it makes room for what has to be read. `over`: where that is. */
-export function giveWay(r: Robin, over: Box, dt: number): void {
-  if (hasFlown(r) || r.errand || r.carries) return;
-  const { aspect } = r.room, x = r.x * aspect, { y } = r;
-  if (x + SIZE.across <= over.left || x - SIZE.across >= over.right || y + SIZE.up <= over.low || y - SIZE.up >= over.high) return;
-  // Left, right, down and up out of it, all in half heights: the shortest that ends in its room.
-  const [out] = [[over.left - SIZE.across, y], [over.right + SIZE.across, y], [x, over.low - SIZE.up], [x, over.high + SIZE.up]]
+/** Until somebody has flown it, it makes room for what has to be seen. `over`: where that is. `flown`: also once it has been. `large`: how much larger than usual it is drawn. */
+export function giveWay(r: Robin, over: Box[], dt: number, { flown = false, large = 1 } = {}): void {
+  if ((hasFlown(r) && !flown) || r.errand || r.carries) return;
+  const { aspect, corner } = r.room, x = r.x * aspect, { y } = r, across = SIZE.across * large, up = SIZE.up * large;
+  const hides = (u: number, v: number) => over.filter((it) => u + across > it.left + 1e-9 && u - across < it.right - 1e-9 && v + up > it.low + 1e-9 && v - up < it.high - 1e-9);
+  // Left, right, down and up out of it, or up beside the button in the corner, all in half heights: the shortest that ends in its room and before nothing else.
+  const [out] = hides(x, y).flatMap((it) => [[it.left - across, y], [it.right + across, y], [x, it.low - up], [x, it.high + up], [corner - it.high - up, it.high + up]])
     .map(([u, v]) => ({ x: u!, y: v!, far: Math.hypot(u! - x, v! - y) }))
     .filter((to) => {
       const at = held(r.room, to.x / aspect, to.y);
-      return Math.hypot(at.x * aspect - to.x, at.y - to.y) < 1e-9;
+      return Math.hypot(at.x * aspect - to.x, at.y - to.y) < 1e-9 && !hides(to.x, to.y).length;
     })
     .sort((a, b) => a.far - b.far);
   if (!out || !out.far) return;

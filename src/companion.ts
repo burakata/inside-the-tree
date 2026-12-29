@@ -1,10 +1,10 @@
 // What the robin does. With two players the second one flies it. With one it goes along with the star and shows what comes next.
 import type * as THREE from 'three';
 import type { Keeper } from './doors.ts';
-import { lifted, roomFor } from './draw/flight.ts';
-import { createRobinKeys } from './draw/robin-keys.ts';
+import { largeAt, lifted, roomFor } from './draw/flight.ts';
+import { createRobinKeys, starOn } from './draw/robin-keys.ts';
 import { landing, type Helper } from './draw/things.ts';
-import { onPicture, whereabouts, type View } from './draw/view.ts';
+import { onPicture, opening, whereabouts, type View } from './draw/view.ts';
 import type { World } from './draw/world.ts';
 import type { Hand } from './hands.ts';
 import type { Place } from './places/place.ts';
@@ -34,6 +34,7 @@ type Game = {
 };
 
 const BIRD = { x: 0.2, y: 0.4 }; // where the second player's bird starts on the picture: beside something that is still dark, touching nothing
+const WINGS = 1.5; // how much more room it leaves at a door for its wings, which reach further while they beat
 const THERE = 8; // metres from the end of the way at which the star has arrived
 const KNOCKS = 18, DOOR = 1.2; // metres from the star beyond which the robin opens no door, or nobody would see what is behind it, and half as high as one is
 
@@ -41,7 +42,7 @@ export function createCompanion({ place, star, progress, view, world, sound, doo
   const { things, ground, mainLength } = place, { robin: bird } = world, robin = players === 2 ? { ...newRobin(), ...BIRD } : null, hint = newHint(), linger = newLinger();
   const top = beside(ground, mainLength, 0).p; // top: where the way leads after the last wish
   const told = robin && createRobinKeys(); // its keys, for whoever flies it
-  let open = 0, won = 0, asks: ReturnType<typeof shows> = null, been = false; // been: the star has been to the top since the wish
+  let open = 0, won = 0, asks: ReturnType<typeof shows> = null, been = false, bounces = { low: Infinity, high: -Infinity }; // been: the star has been to the top since the wish. bounces: from where to where, while the view looks in
   if (told) bird.root.add(told.root);
 
   const companion: Companion = {
@@ -86,7 +87,12 @@ export function createCompanion({ place, star, progress, view, world, sound, doo
     const { x, y } = hand.walk, asking = world.asks(camera), busy = it.errand !== null || it.carries !== null;
     it.room = roomFor(camera, companion.corner);
     stepRobin(it, { x: x / camera.aspect, y }, dt); // as fast across as up
-    if (asking && !x && !y) giveWay(it, asking, dt);
+    const room = opening(view);
+    // A star that goes on bouncing needs its whole way up and down, or the robin would change its mind with every bounce.
+    bounces = room ? { low: Math.min(bounces.low, star.p.y), high: Math.max(bounces.high, star.p.y) } : { low: Infinity, high: -Infinity };
+    // Whoever has flown it to a door and lets go wants to look in as well.
+    if (room && !x && !y) giveWay(it, [room, { ...starOn(camera, { ...star.p, y: bounces.low }), high: starOn(camera, { ...star.p, y: bounces.high }).high }], dt, { flown: true, large: largeAt(camera) * WINGS });
+    else if (asking && !x && !y) giveWay(it, [asking], dt);
     if (hand.act && !busy) {
       it.errand = rides ? null : reach(it, inSight); // what is near is past before it could be fetched
       if (!it.errand) call(!watching && !rides);
@@ -103,7 +109,7 @@ export function createCompanion({ place, star, progress, view, world, sound, doo
     const near = busy || rides ? null : reach(it, inSight);
     asks = shows(it, near, progress, things);
     if (!watching && !rides && (x || y)) knock(it); // only when it is flown there, and not when the way takes a door past it
-    told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, asks, asking ? [companion.corner, asking] : [companion.corner], hand.pad, dt);
+    told!.show(camera, it, star.p, inSight.find(({ id }) => id === near) ?? null, view.looksIn ? null : asks, asking ? [companion.corner, asking] : [companion.corner], hand.pad, dt);
     return { reaches: near, carries: it.carries, wakes: wake(it) };
   }
 

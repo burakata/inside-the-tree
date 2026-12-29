@@ -1,6 +1,7 @@
 // The view behind the star. It turns with the way, so that pressing only forward follows it.
 import * as THREE from 'three';
 import { ahead, spotsAt, type Ground, type Spot, type Vec } from '../rules/ground.ts';
+import type { Box } from '../rules/robin.ts';
 import type { Star } from '../rules/star.ts';
 import { clamp, lerp, smoothstep, vec } from './shapes.ts';
 import { trunkRadius } from './tree.ts';
@@ -183,7 +184,7 @@ function place(view: View, star: Star, part: number, high = star.p.y): void {
 }
 
 const HOLDS = { wide: 1.95, high: 3 }; // metres that the picture takes in at the door: on a phone held upright its width decides
-const BEHIND = 1.9, FRONTAL = 5, HALF_STAR = 1.05, HALF_DOOR = 0.65, ASKEW = 0.7; // how far behind the star the eye goes, and from the door where the star does not count, half as wide as the star and as the door, and how far it may go round to the side
+const BEHIND = 1.9, FRONTAL = 5, HALF_STAR = 1.05, HALF_DOOR = 0.65, HALF_HIGH = 0.8, ASKEW = 0.7; // how far behind the star the eye goes, and from the door where the star does not count, half as wide as the star and as the door, and how far it may go round to the side
 /** Where the eye goes to look through a door over the star's shoulder, at what, and how narrowly. It goes straight in front if it can, and otherwise so far to the side that the star does not stand before what is to be seen. */
 export function lookIn({ at, faces, side, high }: Peep, star: Vec, aspect: number): { eye: THREE.Vector3; aim: THREE.Vector3; fov: number } {
   const x = star.x - at.x, z = star.z - at.z, far = Math.hypot(x, z) || 1, off = turnTo(0, Math.atan2(x, z) - faces, 1), away = high ? FRONTAL : far + BEHIND;
@@ -193,6 +194,15 @@ export function lookIn({ at, faces, side, high }: Peep, star: Vec, aspect: numbe
     aim: vec(at.x, at.y, at.z),
     fov: (Math.atan(Math.max(HOLDS.high, HOLDS.wide / aspect) / 2 / away) * 360) / Math.PI,
   };
+}
+
+/** Where the opening of the door is on the picture while the view looks in, in half heights of it. */
+export function opening({ camera, peep, looksIn }: View): Box | null {
+  if (!peep || !looksIn) return null;
+  const { at, faces } = peep, corners = [-HALF_DOOR, HALF_DOOR].flatMap((across) => [-HALF_HIGH, HALF_HIGH].map((up) => onPicture(camera, { x: at.x + Math.cos(faces) * across, y: at.y + up, z: at.z - Math.sin(faces) * across })));
+  if (corners.some(({ deep }) => deep < 1)) return null; // the view has yet to turn to it
+  const xs = corners.map(({ x }) => x * camera.aspect), ys = corners.map(({ y }) => y);
+  return { left: Math.min(...xs), right: Math.max(...xs), low: Math.min(...ys), high: Math.max(...ys) };
 }
 
 function lookAway(view: View): void {

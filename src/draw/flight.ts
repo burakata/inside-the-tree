@@ -39,6 +39,9 @@ const PATIENCE = 0.9, LOST = 14; // seconds the star stands still before it sits
 const turned = (from: number, to: number, part: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * part;
 const eased = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
 
+/** How much larger than usual it is on the picture: at a door the view narrows. */
+export const largeAt = ({ fov }: THREE.PerspectiveCamera): number => Math.max(1, Math.tan((55 * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360));
+
 /** How far out on the picture it may be flown, so that all of it is seen, and not behind the button in the `corner`. */
 export function roomFor({ aspect, fov }: THREE.PerspectiveCamera, corner: Box): Room {
   const metre = 1 / (HERE * Math.tan((fov * Math.PI) / 360));
