@@ -30,9 +30,11 @@ in a walnut shell.
 | **A mouse at the top** would love to slide down the garland. It leans out, takes fright and hides: it does not dare to go alone. | **Hop in,** and it goes round the whole tree, half a minute long. Lean left and right to light the bulbs: each one is a note of the carol. |
 | ![Three small houses with dark windows and a heap of snow on each chimney, and the people inside are cold](docs/mockups/cookie-bough/24-chimneys.jpg) | ![The star bounces in front of a house, snow flies off its chimney and the window is lit](docs/mockups/cookie-bough/25-bounce.jpg) |
 | **Three chimneys** are full of snow, and the people below them sit in the cold and dark. The houses stand at the end of a twig that leaves the stair above the bakery. | **Bounce** in front of a window, and the snow flies off: smoke rises, the light goes on and somebody waves. Go on bouncing for as long as you like. |
+| ![A small red door with the number 3 in a hollow log beside the way, open a crack](docs/mockups/cookie-bough/28-door.jpg) | ![Behind the open door three beetles play cards at a cotton reel](docs/mockups/cookie-bough/29-door-open.jpg) |
+| **Five little doors** with numbers are hidden beside the ways, like those of an Advent calendar. Light shows round the edges, and somebody inside peeps out. | **Look in:** behind each somebody else is busy. Nobody needs the doors to go on, and one that is open stays open. |
 
-**Still to come in Part 1:** little doors to open; the star's fall and the ending; title and pause screens in
-English and Turkish; saving; phones. Four more neighbourhoods follow in later
+**Still to come in Part 1:** things to touch along the way; the star's fall and the
+ending; title and pause screens in English and Turkish; saving; phones. Four more neighbourhoods follow in later
 parts: [what the game is](docs/prd.md).
 
 ## Play it
@@ -50,9 +52,9 @@ title screen asks: add `?players=2` to the end of the address and press Enter.
 | Keys | One player | Two players |
 |---|---|---|
 | W A S D | Walk. Holding only forward follows the way, up to the shell at the top. On the ride, A and D lean | The star walks, and leans on the ride |
-| The arrows | Walk, and lean | The robin flies, and lights what it touches high above the way and beside the garland. They are shown beside it until it has been flown a little |
-| Space | Jump. Keep it held to float. Onto the snow in front of the three small houses, and the star goes on bouncing until it walks away | The same |
-| E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back. Beside the walnut shell: hop in, as walking into it does | The same |
+| The arrows | Walk, and lean | The robin flies, and lights what it touches high above the way and beside the garland. It opens the door that hangs beside the roofs. They are shown beside it until it has been flown a little |
+| Space | Jump. Keep it held to float. Onto the snow in front of the three small houses, and the star goes on bouncing until it walks away. A bounce to the right of the right one opens the door that hangs there | The same |
+| E | Shine, which melts snow and lights the dark. Beside the child, with all three buttons: give them back. Beside the walnut shell: hop in, as walking into it does. In front of a little door: open it | The same |
 | Enter, also the one beside the numbers | The same as E | The robin fetches the small thing near it, or knocks the snow off it. The key is shown beside it then. Where there is nothing near, it shows the way |
 | Drag with the mouse | Look round | The same |
 | M, or the button at the top right | The map. The same again closes it, and so does Escape | The same |
@@ -69,7 +71,7 @@ stick and the buttons to whoever holds a controller.
 |---|---|---|
 | Left stick, or the cross | Walks. A little tilt walks slowly, and leans a little on the ride | Flies |
 | The lowest of the four round buttons | Jumps. Keep it held to float | Fetches, like Enter |
-| The other three | Shine, give the buttons back and hop into the shell, like E | Fetch, like Enter |
+| The other three | Shine, give the buttons back, open a door and hop into the shell, like E | Fetch, like Enter |
 | Right stick | Looks round | |
 | The menu button, on the right in the middle | The map | The map |
 

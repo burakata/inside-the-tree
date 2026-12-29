@@ -42,6 +42,11 @@ Taken on Burak's computer while walking, for holding beside the trial. At
 | [25-bounce.jpg](cookie-bough/25-bounce.jpg) | The star bounces, and the snow flies off the first chimney |
 | [26-warm.jpg](cookie-bough/26-warm.jpg) | Two players: all three are warm again, and the string that the robin lights hangs behind them |
 | [27-chimneys-phone.jpg](cookie-bough/27-chimneys-phone.jpg) | The same square at 390 px wide |
+| [28-door.jpg](cookie-bough/28-door.jpg) | Door 3 beside the main way: somebody pushes it open a crack from inside |
+| [29-door-open.jpg](cookie-bough/29-door-open.jpg) | It is open, and the view looks in over the star's shoulder: three beetles at cards |
+| [30-door-high.jpg](cookie-bough/30-door-high.jpg) | Door 21 hangs beside the three small houses, for a bounce or the robin |
+| [31-ladybird.jpg](cookie-bough/31-ladybird.jpg) | Behind it a ladybird knits, and the scarf hangs out |
+| [32-door-phone.jpg](cookie-bough/32-door-phone.jpg) | The choir behind door 12 at 390 px wide |
 
 ## First sketches, out of date
 Drawn on 23 December 2026, before Burak chose the world inside the tree. Kept

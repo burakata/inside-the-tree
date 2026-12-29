@@ -53,6 +53,7 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/awake.ts` | Keeps the screen on while a controller is in use |
 | `src/companion.ts` | What the robin does, for one player and for two |
 | `src/sledge.ts` | The ride: stepping in, sliding, arriving |
+| `src/doors.ts` | The little doors: who opens one, and when the view looks in |
 | `src/rules/ground.ts` | Where the star may stand |
 | `src/rules/star.ts` | How it moves |
 | `src/rules/lights.ts` | Which bulbs are on |
@@ -63,12 +64,14 @@ What the scope does not say but a player will meet. Each has its test below.
 | `src/rules/pads.ts` | Whose controller is which, and what its sticks and buttons mean |
 | `src/rules/ride.ts` | The ride down the garland, and later the one up in the bauble |
 | `src/rules/dare.ts` | What the mouse goes through before its first ride |
+| `src/rules/doors.ts` | Which little door is at hand, and which are open |
 | `src/rules/story.ts` | Fall, play, rise, ending |
 | `src/rules/save.ts` | The only door to the browser's storage |
 | `src/places/cookie-bough.ts` | This neighbourhood as data |
 | `src/draw/`, `src/sound/`, `src/screens/` | Picture, sound, the few screens |
 | `src/draw/garland.ts`, `src/draw/sledge.ts`, `src/draw/mouse.ts` | What is seen of the ride: tinsel, bulbs and wreaths; how shell and mouse move; how they are shaped |
-| `src/draw/felt.ts` | Soft shapes of felt, for the robin and the mouse |
+| `src/draw/felt.ts` | Soft shapes of felt, for the robin, the mouse and who lives behind the doors |
+| `src/draw/doors.ts`, `src/draw/door-scenes.ts`, `src/draw/puppets.ts` | What is seen of the doors: logs and doors; who lives behind them; how a whole room moves in one piece |
 | `tests/rules/`, `tests/acceptance/`, `tests/play/` | Rules, points A1 to A9, real keys in a real browser |
 | `tools/` | Build, play through, measure the speed |
 
@@ -586,9 +589,9 @@ Create `src/draw/doors.ts` (lead).
 ```ts
 export function openDoor(p: Progress, n: number): boolean; // true the first time
 ```
-- [ ] Doors 3 and 8 beside the main way, 12 on `quiet-twig`, 17 in the `hollow`,
+- [x] Doors 3 and 8 beside the main way, 12 on `quiet-twig`, 17 in the `hollow`,
       21 above the roofs, for a bounce or the robin.
-- [ ] Five tiny scenes: beetles at cards, a snail wrapping a present, a ladybird
+- [x] Five tiny scenes: beetles at cards, a snail wrapping a present, a ladybird
       knitting, ants singing carols, a caterpillar asleep in a matchbox.
 
 ### Step 4d: things to touch
